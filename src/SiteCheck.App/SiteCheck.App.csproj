@@ -1,7 +1,7 @@
 <!--
   CODEMAP FILE: src/SiteCheck.App/SiteCheck.App.csproj
   Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.2
-  Role: WinExe net8.0-windows WPF. Version properties pinned 1.9.2. Embeds LICENSE and lawful-use.md. ApplicationManifest + icon.
+  Role: WinExe net10.0-windows WPF. Version properties pinned 1.9.2. Embeds LICENSE and lawful-use.md. ApplicationManifest + icon.
   Called by: tools/publish.ps1 -o dist/Rampart.exe.
   Calls: ProjectReference SiteCheck.Core.
   Invariants: Do not bump Version unless a numbered release is intended. Catalogue rebuilds replace the v1.9.2 asset in place.
@@ -13,7 +13,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>

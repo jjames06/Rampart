@@ -36,7 +36,7 @@ The MAUI project in `src/SiteCheck.Maui` is the store app: same permission boxes
 
 ## Build desktop (Linux and macOS)
 
-From the repository root. `global.json` selects the .NET 10.0 SDK. The publish still targets net8.0:
+From the repository root. `global.json` selects the .NET 10.0 SDK. The publish targets net10.0:
 
 ```
 dotnet publish src/SiteCheck.Desktop/SiteCheck.Desktop.csproj -c Release -r linux-x64 --self-contained true -o dist/linux-x64
@@ -62,10 +62,10 @@ Windows SmartScreen on `Rampart.exe` is an unsigned-publisher warning. Defender 
 
 ```
 dotnet workload install maui-android
-dotnet publish src/SiteCheck.Maui/SiteCheck.Maui.csproj -c Release -f net8.0-android -p:AndroidPackageFormat=aab
+dotnet publish src/SiteCheck.Maui/SiteCheck.Maui.csproj -c Release -f net10.0-android -p:AndroidPackageFormat=aab
 ```
 
-The AAB lands under `bin/Release/net8.0-android/publish/`. Sign it with the upload keystore Jesse creates once and stores offline:
+The AAB lands under `bin/Release/net10.0-android/publish/`. Sign it with the upload keystore Jesse creates once and stores offline:
 
 ```
 keytool -genkey -v -keystore rampart-upload.jks -keyalg RSA -keysize 4096 -validity 10000 -alias rampart
@@ -77,7 +77,7 @@ Do not commit that keystore.
 
 ```
 dotnet workload install maui-ios
-dotnet publish src/SiteCheck.Maui/SiteCheck.Maui.csproj -c Release -f net8.0-ios -p:RuntimeIdentifier=ios-arm64 -p:CodesignKey="Apple Distribution: Jesse Mosier-Bowers (TEAMID)" -p:CodesignProvision="Rampart App Store"
+dotnet publish src/SiteCheck.Maui/SiteCheck.Maui.csproj -c Release -f net10.0-ios -p:RuntimeIdentifier=ios-arm64 -p:CodesignKey="Apple Distribution: Jesse Mosier-Bowers (TEAMID)" -p:CodesignProvision="Rampart App Store"
 ```
 
 Then upload the IPA with Transporter or `xcrun altool`.

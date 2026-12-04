@@ -17,7 +17,7 @@ $out = Join-Path $root "dist"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out | Out-Null
 
-# Single-file self-contained WPF. Compression is on so the public EXE stays a reasonable download.
+# Single-file self-contained WPF (bundles the .NET 10 runtime). Compression is on so the public EXE stays a reasonable download.
 # SmartScreen is publisher reputation (Authenticode), not this packer flag. Defender scan is clean either way.
 & $dotnet publish src\SiteCheck.App\SiteCheck.App.csproj -c Release -r win-x64 --self-contained true `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false `

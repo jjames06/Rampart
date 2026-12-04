@@ -10,6 +10,8 @@ Window polish. No change to what Rampart requests from a host, and no change to 
 - Fixed Check this hostname staying off after a finished check until a permission box was ticked again.
 - Lower idle cost: the shadow behind the main card no longer redraws the card on every spinner or caret frame, and the finding cards no longer carry a drop-shadow effect each.
 - Added contrast tests for the palette and the disabled states.
+- Build: Rampart now targets .NET 10 (the current long-term-support release) instead of .NET 8, which Microsoft stops supporting in November 2026. The Windows program is still self-contained, so people who run it do not install anything, and it now bundles the .NET 10 runtime. Avalonia moves from 12.2.0 to 12.2.1. No change to what Rampart requests from a host, and the version number stays 1.9.2 until a release is cut.
+- Tests, the continuous-integration workflows and the build notes now use .NET 10. The two package pins that worked around old test-library packages are no longer needed.
 
 ## 1.9.2 (November 26, 2026)
 

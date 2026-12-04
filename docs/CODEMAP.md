@@ -55,7 +55,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `src/SiteCheck.App/MainWindow.xaml.cs` | Windows WPF shell for Rampart.exe. Consent → Checker.RunAsync → FindingGuide → ReportProtect on save. |
 | `src/SiteCheck.App/DarkTitleBar.cs` | Asks Windows for a dark title bar (and the navy caption colour on Windows 11) so the frame matches the dark app. Cosmetic, best effort. |
 | `src/SiteCheck.App/ResponsiveCardPanel.cs` | Wrap panel for finding cards so the window reflows instead of a single tall stack. |
-| `src/SiteCheck.App/SiteCheck.App.csproj` | WinExe net8.0-windows WPF. Version properties pinned 1.9.2. Embeds LICENSE and lawful-use.md. ApplicationManifest + icon. |
+| `src/SiteCheck.App/SiteCheck.App.csproj` | WinExe net10.0-windows WPF. Version properties pinned 1.9.2. Embeds LICENSE and lawful-use.md. ApplicationManifest + icon. |
 | `src/SiteCheck.App/app.manifest` | Win32 application manifest (dpiAwareness, requestedExecutionLevel asinvoker). Rampart does not require admin. |
 | `src/SiteCheck.Core/Advice.cs` | Decide which findings get a NextStep. Incomplete HTTPS does not invent header chores. Wording follows advertised stack (Next.js, WordPress, Vercel, Cloudflare). |
 | `src/SiteCheck.Core/AdvisoryDb.cs` | Load embedded data/advisories.json and match advertised product versions against ranges. |
@@ -83,7 +83,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `src/SiteCheck.Core/ReportJson.cs` | Machine-readable sibling of ReportText for operators who archive JSON. |
 | `src/SiteCheck.Core/ReportProtect.cs` | Optional Windows DPAPI wrap of a saved report (CurrentUser). No-op on Linux/macOS/mobile. |
 | `src/SiteCheck.Core/ReportText.cs` | UTF-8 plaintext report for clipboard and Save. Includes findings, next steps, limits, authorization. |
-| `src/SiteCheck.Core/SiteCheck.Core.csproj` | Shared class library. net8.0, DnsClient, ProtectedData, embedded advisories.json. |
+| `src/SiteCheck.Core/SiteCheck.Core.csproj` | Shared class library. net10.0, DnsClient, ProtectedData, embedded advisories.json. |
 | `src/SiteCheck.Core/TlsFacts.cs` | Human labels for SslProtocols and leaf-certificate observations (expiry window, SAN vs hostname). |
 | `src/SiteCheck.Core/VersionCmp.cs` | Dotted version compare for advisory ranges (including x wildcards from Retire.js). |
 | `src/SiteCheck.Desktop/App.axaml` | Avalonia application XAML. Linux/macOS testing zips. Same palette intent as WPF App.xaml. |
@@ -134,7 +134,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | Path | Why it has no CODEMAP header |
 |------|------------------------------|
 | `data/advisories.json` | Generated. Run `node tools/build-advisories.mjs`. |
-| `global.json` | Selects the .NET 10.0 SDK so the Avalonia 12.1.3 source generators run. Projects stay on net8.0. |
+| `global.json` | Selects the .NET 10.0 SDK. Every project targets net10.0, and the Avalonia 12 source generators need its compiler. |
 | `dist/` | Publish output. |
 | `SiteCheck.sln` | Solution wrapper; projects above are the map. |
 
