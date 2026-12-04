@@ -34,9 +34,15 @@
       <Setter Property="Foreground" Value="#F8FAFC"/>
     </Style>
     <Style Selector="TextBox">
+      <Style.Resources>
+        <!-- Example hostname in the empty box: white at the theme's 50 percent opacity is 5.3:1 on the box instead of about 2.4:1. -->
+        <SolidColorBrush x:Key="TextControlPlaceholderForeground">#FFFFFF</SolidColorBrush>
+        <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#FFFFFF</SolidColorBrush>
+        <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#FFFFFF</SolidColorBrush>
+      </Style.Resources>
       <Setter Property="Background" Value="#070B14"/>
       <Setter Property="Foreground" Value="#F8FAFC"/>
-      <Setter Property="BorderBrush" Value="#243247"/>
+      <Setter Property="BorderBrush" Value="#5B6B85"/>
       <Setter Property="Padding" Value="14,12"/>
     </Style>
     <Style Selector="Button.primary">
@@ -51,6 +57,23 @@
       <Setter Property="BorderBrush" Value="#2DD4BF"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Padding" Value="18,11"/>
+    </Style>
+    <!-- Disabled buttons stay readable (7:1 text on a solid slate fill) instead of fading to a low-contrast label. -->
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#2B3A52"/>
+      <Setter Property="Foreground" Value="#C5D0DE"/>
+      <Setter Property="BorderBrush" Value="#5B6B85"/>
+    </Style>
+    <Style Selector="Button.ghost:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#B4C0D0"/>
+      <Setter Property="BorderBrush" Value="#5B6B85"/>
+    </Style>
+    <Style Selector="TextBox /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="#5B6B85"/>
+    </Style>
+    <Style Selector="TextBox /template/ TextBlock#PART_Watermark">
+      <Setter Property="Opacity" Value="1"/>
     </Style>
     <Style Selector="Expander">
       <Setter Property="Foreground" Value="#5EEAD4"/>
