@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.Core/AboutInfo.cs
-// Product: Rampart, read-only public-surface hostname checker, public pin 1.9.2
+// Product: Rampart, read-only public-surface hostname checker, public pin 1.9.3
 // Role: Text for the About Rampart window: version, publisher, licence, website, how to check the download.
 // Called by: SiteCheck.App MainWindow (About_Click). Any other shell can reuse it.
 // Calls: nothing.
@@ -19,7 +19,7 @@ public static class AboutInfo
     public const string Releases = "https://github.com/jjames06/Rampart/releases";
     public const string Email = "Info@operationlockedin.com";
 
-    /// <summary>Trims build metadata such as "+abc123" so the window shows "1.9.2".</summary>
+    /// <summary>Trims build metadata such as "+abc123" so the window shows "1.9.3".</summary>
     public static string CleanVersion(string? informationalVersion)
     {
         if (string.IsNullOrWhiteSpace(informationalVersion)) return "unknown";

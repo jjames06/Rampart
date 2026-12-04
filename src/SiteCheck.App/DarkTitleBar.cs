@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.App/DarkTitleBar.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.2
+// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
 // Role: Makes the Windows title bar match the dark app instead of showing a white bar above dark content.
 // Called by: MainWindow and the text windows it opens (About, Lawful use, Licence, Saved report).
 // Calls: dwmapi DwmSetWindowAttribute only. No registry writes, no settings changed.

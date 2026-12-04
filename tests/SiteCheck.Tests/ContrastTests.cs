@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/ContrastTests.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.2
+// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
 // Role: Guards WCAG AA contrast for the app palette, including the greyed-out (disabled) states.
 // Called by: dotnet test.
 // Calls: nothing outside the test project. Reads src/SiteCheck.App/App.xaml as text.

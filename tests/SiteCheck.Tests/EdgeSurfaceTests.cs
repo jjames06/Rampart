@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/EdgeSurfaceTests.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.2
+// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
 // Role: Locks Cloudflare NS vs CF-Ray vs Vercel vs origin classification.
 // Called by: dotnet test.
 // Calls: EdgeSurface.
