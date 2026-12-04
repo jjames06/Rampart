@@ -1,6 +1,6 @@
 # Architecture
 
-Rampart is a .NET 8 solution. **SiteCheck.Core** runs every check. Three shells present the same report:
+Rampart is a .NET 10 solution. **SiteCheck.Core** runs every check. Three shells present the same report:
 
 | Project | Binary | Platforms |
 |---|---|---|
