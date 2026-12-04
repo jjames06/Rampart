@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/PrivateIpTests.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.2
+// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
 // Role: Locks RFC1918/CGNAT/ULA/etc. classification.
 // Called by: dotnet test.
 // Calls: PrivateIp.

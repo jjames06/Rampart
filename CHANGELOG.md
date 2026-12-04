@@ -1,8 +1,8 @@
 # Rampart changelog
 
-## Unreleased
+## 1.9.3 (December 3, 2026)
 
-Window polish. No change to what Rampart requests from a host, and no change to the permission wording.
+Window polish and a move to .NET 10. No change to what Rampart checks, and no change to the permission wording. The only change to what a host sees is the version number in the User-Agent, which now reads 1.9.3.
 
 - The Windows title bar is now dark and matches the app (and dark Windows apps such as Task Manager) instead of a white bar over dark content. Windows 11 also gets the app's navy caption colour. Older Windows builds keep the standard bar. This only changes how the window frame is drawn.
 - Greyed-out buttons are readable. Check this hostname, Copy report and Save report used to fade to about 1.7:1 contrast when off. They now keep a solid fill and light text (7:1 or better), and a short line under the buttons says why they are off: enter a hostname, tick both permission boxes, or wait for a check to finish.
@@ -10,7 +10,7 @@ Window polish. No change to what Rampart requests from a host, and no change to 
 - Fixed Check this hostname staying off after a finished check until a permission box was ticked again.
 - Lower idle cost: the shadow behind the main card no longer redraws the card on every spinner or caret frame, and the finding cards no longer carry a drop-shadow effect each.
 - Added contrast tests for the palette and the disabled states.
-- Build: Rampart now targets .NET 10 (the current long-term-support release) instead of .NET 8, which Microsoft stops supporting in November 2026. The Windows program is still self-contained, so people who run it do not install anything, and it now bundles the .NET 10 runtime. Avalonia moves from 12.2.0 to 12.2.1. No change to what Rampart requests from a host, and the version number stays 1.9.2 until a release is cut.
+- Build: Rampart now targets .NET 10 (the current long-term-support release) instead of .NET 8, which Microsoft stops supporting in November 2026. The Windows program is still self-contained, so people who run it do not install anything, and it now bundles the .NET 10 runtime. Avalonia moves from 12.2.0 to 12.2.1. No change to what Rampart requests from a host, and the program is now version 1.9.3. This is a patch release with no new checks.
 - Tests, the continuous-integration workflows and the build notes now use .NET 10. The two package pins that worked around old test-library packages are no longer needed.
 
 ## 1.9.2 (November 26, 2026)
