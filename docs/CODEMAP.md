@@ -53,6 +53,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `src/SiteCheck.App/AssemblyInfo.cs` | WPF ThemeInfo: generic dictionary in this assembly, no theme-specific dictionaries. |
 | `src/SiteCheck.App/MainWindow.xaml` | Windows desktop layout: consent boxes, hostname, scope, findings grouped by FindingState, How to fix this expander, save/copy. |
 | `src/SiteCheck.App/MainWindow.xaml.cs` | Windows WPF shell for Rampart.exe. Consent → Checker.RunAsync → FindingGuide → ReportProtect on save. |
+| `src/SiteCheck.App/DarkTitleBar.cs` | Asks Windows for a dark title bar (and the navy caption colour on Windows 11) so the frame matches the dark app. Cosmetic, best effort. |
 | `src/SiteCheck.App/ResponsiveCardPanel.cs` | Wrap panel for finding cards so the window reflows instead of a single tall stack. |
 | `src/SiteCheck.App/SiteCheck.App.csproj` | WinExe net8.0-windows WPF. Version properties pinned 1.9.2. Embeds LICENSE and lawful-use.md. ApplicationManifest + icon. |
 | `src/SiteCheck.App/app.manifest` | Win32 application manifest (dpiAwareness, requestedExecutionLevel asinvoker). Rampart does not require admin. |

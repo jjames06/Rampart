@@ -35,6 +35,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        DarkTitleBar.Apply(this);
+        UpdateRunHint();
         HostBox.Focus();
     }
 
@@ -62,6 +64,33 @@ public partial class MainWindow : Window
         if (PermissionBox is null || LawBox is null || RunButton is null) return;
         var ok = PermissionBox.IsChecked == true && LawBox.IsChecked == true && _runCts is null;
         RunButton.IsEnabled = ok;
+        UpdateRunHint();
+    }
+
+    private void HostBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateRunHint();
+
+    /// <summary>
+    /// Explains in plain words why the buttons are greyed out. Never changes the permission wording
+    /// and never enables anything. The consent boxes stay the only gate.
+    /// </summary>
+    private void UpdateRunHint()
+    {
+        if (RunHint is null || PermissionBox is null || LawBox is null || HostBox is null) return;
+        var parts = new List<string>();
+        if (_runCts is null)
+        {
+            var bothTicked = PermissionBox.IsChecked == true && LawBox.IsChecked == true;
+            if (!bothTicked && string.IsNullOrWhiteSpace(HostBox.Text))
+                parts.Add("Check this hostname is off until you enter a hostname and tick both permission boxes.");
+            else if (!bothTicked)
+                parts.Add("Check this hostname is off until you tick both permission boxes.");
+            else if (string.IsNullOrWhiteSpace(HostBox.Text))
+                parts.Add("Check this hostname is off until you enter a hostname.");
+            if (_report is null)
+                parts.Add("Copy report and Save report turn on after a check finishes.");
+        }
+        RunHint.Text = string.Join(" ", parts);
+        RunHint.Visibility = parts.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private CheckScope SelectedScope() =>
@@ -142,9 +171,11 @@ public partial class MainWindow : Window
         }
         finally
         {
-            SetBusy(false);
+            // Clear the token source first so SetBusy(false) sees that no check is running
+            // and turns Check this hostname back on for the next run.
             _runCts?.Dispose();
             _runCts = null;
+            SetBusy(false);
         }
     }
 
@@ -312,6 +343,7 @@ public partial class MainWindow : Window
             VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto
         };
         window.Content = box;
+        DarkTitleBar.Apply(window);
         window.ShowDialog();
     }
 

@@ -1,5 +1,16 @@
 # Rampart changelog
 
+## Unreleased
+
+Window polish. No change to what Rampart requests from a host, and no change to the permission wording.
+
+- The Windows title bar is now dark and matches the app (and dark Windows apps such as Task Manager) instead of a white bar over dark content. Windows 11 also gets the app's navy caption colour. Older Windows builds keep the standard bar. This only changes how the window frame is drawn.
+- Greyed-out buttons are readable. Check this hostname, Copy report and Save report used to fade to about 1.7:1 contrast when off. They now keep a solid fill and light text (7:1 or better), and a short line under the buttons says why they are off: enter a hostname, tick both permission boxes, or wait for a check to finish.
+- The hostname box shows an example hostname while empty and has a clearer border.
+- Fixed Check this hostname staying off after a finished check until a permission box was ticked again.
+- Lower idle cost: the shadow behind the main card no longer redraws the card on every spinner or caret frame, and the finding cards no longer carry a drop-shadow effect each.
+- Added contrast tests for the palette and the disabled states.
+
 ## 1.9.2 (November 26, 2026)
 
 Security and catalogue release. No change to what Rampart requests from a host.

@@ -33,6 +33,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         PermissionBox.IsCheckedChanged += Consent_Changed;
         LawBox.IsCheckedChanged += Consent_Changed;
+        HostBox.TextChanged += (_, _) => UpdateRunHint();
         UpdateRunEnabled();
         HostBox.Focus();
     }
@@ -42,6 +43,31 @@ public partial class MainWindow : Window
     private void UpdateRunEnabled()
     {
         RunButton.IsEnabled = PermissionBox.IsChecked == true && LawBox.IsChecked == true && _runCts is null;
+        UpdateRunHint();
+    }
+
+    /// <summary>
+    /// Explains in plain words why the buttons are greyed out. Never changes the permission wording
+    /// and never enables anything. The consent boxes stay the only gate.
+    /// </summary>
+    private void UpdateRunHint()
+    {
+        var parts = new List<string>();
+        if (_runCts is null)
+        {
+            var bothTicked = PermissionBox.IsChecked == true && LawBox.IsChecked == true;
+            var noHost = string.IsNullOrWhiteSpace(HostBox.Text);
+            if (!bothTicked && noHost)
+                parts.Add("Check this hostname is off until you enter a hostname and tick both permission boxes.");
+            else if (!bothTicked)
+                parts.Add("Check this hostname is off until you tick both permission boxes.");
+            else if (noHost)
+                parts.Add("Check this hostname is off until you enter a hostname.");
+            if (_report is null)
+                parts.Add("Copy report and Save report turn on after a check finishes.");
+        }
+        RunHint.Text = string.Join(" ", parts);
+        RunHint.IsVisible = parts.Count > 0;
     }
 
     private CheckScope SelectedScope() =>

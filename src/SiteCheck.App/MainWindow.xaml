@@ -62,68 +62,76 @@
                 <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="16" LineHeight="26"
                            Text="A read-only public-surface assessment of a hostname you operate, or for which you have written permission. After both permission boxes are ticked, the program resolves public Internet addresses, reads TLS, requests a small set of public HTTPS paths (sign-in, admin, private files, advertised enterprise portals, and OpenID metadata), checks the www and apex pair, and asks DNS for mail records. Findings that need work include a How to fix this panel with full sentences and copyable lines for this hostname only. Operation Locked In does not authorize use against a hostname without that permission."/>
 
-                <Border Background="{StaticResource CardBrush}" CornerRadius="18" Padding="28" Margin="0,28,0,0" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Effect="{StaticResource CardShadow}">
-                    <StackPanel>
-                        <TextBlock Text="Hostname" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,8"/>
-                        <TextBox x:Name="HostBox" Style="{StaticResource HostBox}"/>
-                        <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="13" Margin="0,8,0,0"
-                                   Text="Type a public hostname. You may paste a full https address; only the hostname is kept. Example: www.example.com"/>
-                        <TextBlock Text="Scope" FontWeight="SemiBold" FontSize="13" Margin="0,18,0,10"/>
-                        <RadioButton x:Name="StandardScope" GroupName="Scope" IsChecked="True" Checked="Scope_Changed">
-                            <TextBlock TextWrapping="Wrap" LineHeight="22">Standard public-surface check. HTTPS, certificate, TLS, headers, cookies, homepage markup, public edge, mail records, sign-in and admin paths, private-file paths, the www and apex pair, the local CVE catalogue, and advertised enterprise portals.</TextBlock>
-                        </RadioButton>
-                        <RadioButton x:Name="AssessmentScope" GroupName="Scope" Checked="Scope_Changed">
-                            <TextBlock TextWrapping="Wrap" LineHeight="22">Authorized public-surface assessment. Adds RFC public files, the MTA-STS policy host, extra DNS (CAA, DKIM, DNSSEC, MTA-STS, BIMI, TLS-RPT), and Cloudflare dashboard settings visible on the homepage. Still read-only. Still no exploit traffic.</TextBlock>
-                        </RadioButton>
-                        <CheckBox x:Name="PermissionBox" Margin="0,8,0,0" Checked="Consent_Changed" Unchecked="Consent_Changed">
-                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" LineHeight="22" FontSize="14">
-                                I operate this hostname, or I have written permission from the person who operates it, to run this program against it.
-                            </TextBlock>
-                        </CheckBox>
-                        <CheckBox x:Name="LawBox" Margin="0,12,0,0" Checked="Consent_Changed" Unchecked="Consent_Changed">
-                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" LineHeight="22" FontSize="14">
-                                I will not use this program against any hostname I do not operate and for which I do not have written permission. Operation Locked In does not authorize, condone, or accept that use. I understand that using a computer system fraudulently and without colour of right can be a criminal offence in Canada under Criminal Code section 342.1, and that similar laws apply in other countries. This screen is not legal advice.
-                            </TextBlock>
-                        </CheckBox>
-                        <WrapPanel Margin="0,20,0,0">
-                            <Button x:Name="RunButton" Style="{StaticResource PrimaryButton}" Content="Check this hostname" Click="Run_Click" IsEnabled="False"/>
-                            <Button x:Name="CancelButton" Style="{StaticResource GhostButton}" Content="Stop this check" Margin="12,0,0,0" Click="Cancel_Click" Visibility="Collapsed"/>
-                            <Button x:Name="CopyButton" Style="{StaticResource GhostButton}" Content="Copy report" Margin="12,0,0,0" Click="Copy_Click" IsEnabled="False"/>
-                            <Button x:Name="SaveButton" Style="{StaticResource GhostButton}" Content="Save report" Margin="12,0,0,0" Click="Save_Click" IsEnabled="False"/>
-                            <Button x:Name="OpenButton" Style="{StaticResource GhostButton}" Content="Open report" Margin="12,0,0,0" Click="Open_Click"/>
-                        </WrapPanel>
-                        <CheckBox x:Name="ProtectFileBox" Margin="0,12,0,0">
-                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" FontSize="13" LineHeight="20">
-                                Protect a saved file for this Windows user only. Other accounts on this PC cannot read it. There is no recovery password.
-                            </TextBlock>
-                        </CheckBox>
-                        <!-- Shown only while a check runs (SetBusy). Spinner plus indeterminate bar so the run is visibly working. -->
-                        <Grid x:Name="BusyPanel" Margin="0,18,0,0" Visibility="Collapsed"
-                              AutomationProperties.Name="Check in progress" AutomationProperties.LiveSetting="Polite">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid x:Name="BusySpinner" Width="20" Height="20" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"
-                                  AutomationProperties.Name="Check in progress">
-                                <Grid.RenderTransform>
-                                    <RotateTransform x:Name="BusySpinnerRotate" Angle="0"/>
-                                </Grid.RenderTransform>
-                                <Ellipse Stroke="{StaticResource LineBrush}" StrokeThickness="3"/>
-                                <Path Stroke="{StaticResource TealBrush}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      Data="M 10,1.5 A 8.5,8.5 0 0 1 18.5,10"/>
+                <!-- The shadow sits on its own static Border behind the card. A DropShadowEffect on the card itself made WPF
+                     redraw the whole card, caret and spinner included, on every frame, which showed up as CPU and GPU use in Task Manager. -->
+                <Grid Margin="0,28,0,0">
+                    <Border Background="{StaticResource CardBrush}" CornerRadius="18" Effect="{StaticResource CardShadow}" IsHitTestVisible="False"/>
+                    <Border Background="{StaticResource CardBrush}" CornerRadius="18" Padding="28" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <TextBlock Text="Hostname" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,8"/>
+                            <TextBox x:Name="HostBox" Style="{StaticResource HostBox}" AutomationProperties.Name="Hostname" TextChanged="HostBox_TextChanged"/>
+                            <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="13" Margin="0,8,0,0"
+                                       Text="Type a public hostname. You may paste a full https address; only the hostname is kept. Example: www.example.com"/>
+                            <TextBlock Text="Scope" FontWeight="SemiBold" FontSize="13" Margin="0,18,0,10"/>
+                            <RadioButton x:Name="StandardScope" GroupName="Scope" IsChecked="True" Checked="Scope_Changed">
+                                <TextBlock TextWrapping="Wrap" LineHeight="22">Standard public-surface check. HTTPS, certificate, TLS, headers, cookies, homepage markup, public edge, mail records, sign-in and admin paths, private-file paths, the www and apex pair, the local CVE catalogue, and advertised enterprise portals.</TextBlock>
+                            </RadioButton>
+                            <RadioButton x:Name="AssessmentScope" GroupName="Scope" Checked="Scope_Changed">
+                                <TextBlock TextWrapping="Wrap" LineHeight="22">Authorized public-surface assessment. Adds RFC public files, the MTA-STS policy host, extra DNS (CAA, DKIM, DNSSEC, MTA-STS, BIMI, TLS-RPT), and Cloudflare dashboard settings visible on the homepage. Still read-only. Still no exploit traffic.</TextBlock>
+                            </RadioButton>
+                            <CheckBox x:Name="PermissionBox" Margin="0,8,0,0" Checked="Consent_Changed" Unchecked="Consent_Changed">
+                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" LineHeight="22" FontSize="14">
+                                    I operate this hostname, or I have written permission from the person who operates it, to run this program against it.
+                                </TextBlock>
+                            </CheckBox>
+                            <CheckBox x:Name="LawBox" Margin="0,12,0,0" Checked="Consent_Changed" Unchecked="Consent_Changed">
+                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" LineHeight="22" FontSize="14">
+                                    I will not use this program against any hostname I do not operate and for which I do not have written permission. Operation Locked In does not authorize, condone, or accept that use. I understand that using a computer system fraudulently and without colour of right can be a criminal offence in Canada under Criminal Code section 342.1, and that similar laws apply in other countries. This screen is not legal advice.
+                                </TextBlock>
+                            </CheckBox>
+                            <WrapPanel Margin="0,20,0,0">
+                                <Button x:Name="RunButton" Style="{StaticResource PrimaryButton}" Content="Check this hostname" Click="Run_Click" IsEnabled="False" AutomationProperties.HelpText="Turns on after you enter a hostname and tick both permission boxes."/>
+                                <Button x:Name="CancelButton" Style="{StaticResource GhostButton}" Content="Stop this check" Margin="12,0,0,0" Click="Cancel_Click" Visibility="Collapsed"/>
+                                <Button x:Name="CopyButton" Style="{StaticResource GhostButton}" Content="Copy report" Margin="12,0,0,0" Click="Copy_Click" IsEnabled="False"/>
+                                <Button x:Name="SaveButton" Style="{StaticResource GhostButton}" Content="Save report" Margin="12,0,0,0" Click="Save_Click" IsEnabled="False"/>
+                                <Button x:Name="OpenButton" Style="{StaticResource GhostButton}" Content="Open report" Margin="12,0,0,0" Click="Open_Click"/>
+                            </WrapPanel>
+                            <!-- Says why Check this hostname (and Copy/Save) are greyed out. Text is set in UpdateRunHint. -->
+                            <TextBlock x:Name="RunHint" Foreground="{StaticResource MutedBrush}" FontSize="13" LineHeight="20" Margin="0,10,0,0"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <CheckBox x:Name="ProtectFileBox" Margin="0,12,0,0">
+                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" FontSize="13" LineHeight="20">
+                                    Protect a saved file for this Windows user only. Other accounts on this PC cannot read it. There is no recovery password.
+                                </TextBlock>
+                            </CheckBox>
+                            <!-- Shown only while a check runs (SetBusy). Spinner plus indeterminate bar so the run is visibly working. -->
+                            <Grid x:Name="BusyPanel" Margin="0,18,0,0" Visibility="Collapsed"
+                                  AutomationProperties.Name="Check in progress" AutomationProperties.LiveSetting="Polite">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid x:Name="BusySpinner" Width="20" Height="20" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"
+                                      AutomationProperties.Name="Check in progress">
+                                    <Grid.RenderTransform>
+                                        <RotateTransform x:Name="BusySpinnerRotate" Angle="0"/>
+                                    </Grid.RenderTransform>
+                                    <Ellipse Stroke="{StaticResource LineBrush}" StrokeThickness="3"/>
+                                    <Path Stroke="{StaticResource TealBrush}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Data="M 10,1.5 A 8.5,8.5 0 0 1 18.5,10"/>
+                                </Grid>
+                                <TextBlock Grid.Column="1" Text="Check in progress" Foreground="{StaticResource TealSoftBrush}" FontSize="14" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" Margin="10,0,14,0"/>
+                                <ProgressBar x:Name="BusyBar" Grid.Column="2" Height="6" IsIndeterminate="True" VerticalAlignment="Center"
+                                             Foreground="{StaticResource TealBrush}" Background="{StaticResource LineBrush}" BorderThickness="0"
+                                             AutomationProperties.Name="Check in progress"/>
                             </Grid>
-                            <TextBlock Grid.Column="1" Text="Check in progress" Foreground="{StaticResource TealSoftBrush}" FontSize="14" FontWeight="SemiBold"
-                                       VerticalAlignment="Center" Margin="10,0,14,0"/>
-                            <ProgressBar x:Name="BusyBar" Grid.Column="2" Height="6" IsIndeterminate="True" VerticalAlignment="Center"
-                                         Foreground="{StaticResource TealBrush}" Background="{StaticResource LineBrush}" BorderThickness="0"
-                                         AutomationProperties.Name="Check in progress"/>
-                        </Grid>
-                        <TextBlock x:Name="StatusText" Foreground="{StaticResource TealSoftBrush}" FontWeight="SemiBold" Margin="0,14,0,0" LineHeight="24" FontSize="15"
-                                   Text="No check has been run yet. Enter a public hostname, tick both permission boxes, then choose Check this hostname or press Enter."/>
-                    </StackPanel>
-                </Border>
+                            <TextBlock x:Name="StatusText" Foreground="{StaticResource TealSoftBrush}" FontWeight="SemiBold" Margin="0,14,0,0" LineHeight="24" FontSize="15"
+                                       Text="No check has been run yet. Enter a public hostname, tick both permission boxes, then choose Check this hostname or press Enter."/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
 
                 <Border x:Name="SummaryBox" Visibility="Collapsed" Background="{StaticResource CardBrush}" CornerRadius="18" Padding="28" Margin="0,22,0,0" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
                     <StackPanel>
@@ -188,7 +196,7 @@
                                     </ItemsControl.ItemContainerStyle>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="{StaticResource CardBrush}" CornerRadius="18" Margin="8" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Effect="{StaticResource CardShadow}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                                            <Border Background="{StaticResource CardBrush}" CornerRadius="18" Margin="8" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                                                 <DockPanel>
                                                     <Border Width="5" Background="{Binding AccentBrush}" CornerRadius="18,0,0,18"/>
                                                     <StackPanel Margin="18,16,18,16">
