@@ -423,8 +423,8 @@ public static class Checker
     }
 
     /// <summary>
-    /// Pure part of a failed lookup. "No network interface up" is a reliable offline signal
-    /// (NetworkInterface.GetIsNetworkAvailable); "up" is not proof of a working connection,
+    /// Pure part of a failed lookup. "No network interface up, or none with an address beyond the local
+    /// link" is a reliable offline signal (NetworkAvailable, HasUsableAddress); "up" is not proof of a working connection,
     /// because virtual and VPN adapters count, so a "host not found" stays NoRecords and that
     /// message also asks the person to check the connection.
     /// </summary>
@@ -434,11 +434,44 @@ public static class Checker
         return code is SocketError.HostNotFound or SocketError.NoData ? LookupOutcome.NoRecords : LookupOutcome.LookupFailed;
     }
 
+    /// <summary>
+    /// Pure part of the offline test: true when at least one address can reach beyond the local link.
+    /// Loopback, IPv4 self-assigned (169.254.0.0/16), IPv6 link-local (fe80::/10) and the old IPv6
+    /// site-local range (fec0::/10, which Windows lists as placeholder DNS servers) do not count. An
+    /// adapter that is up with only these addresses got no address from the network (DHCP never answered),
+    /// and Windows then reports every lookup as "host not found", which says nothing about the hostname.
+    /// </summary>
+    public static bool HasUsableAddress(IEnumerable<IPAddress> unicast)
+    {
+        foreach (var a in unicast)
+        {
+            if (IPAddress.IsLoopback(a)) continue;
+            if (a.IsIPv4MappedToIPv6) { if (HasUsableAddress(new[] { a.MapToIPv4() })) return true; continue; }
+            if (a.AddressFamily == AddressFamily.InterNetwork)
+            {
+                var b = a.GetAddressBytes();
+                if (b[0] == 169 && b[1] == 254) continue;
+                if (b[0] == 0) continue;
+                return true;
+            }
+            if (a.AddressFamily == AddressFamily.InterNetworkV6)
+            {
+                if (a.IsIPv6LinkLocal || a.IsIPv6SiteLocal || a.Equals(IPAddress.IPv6None)) continue;
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static bool NetworkAvailable()
     {
         try
         {
-            return NetworkInterface.GetIsNetworkAvailable();
+            if (!NetworkInterface.GetIsNetworkAvailable()) return false;
+            var addresses = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses.Select(u => u.Address));
+            return HasUsableAddress(addresses);
         }
         catch (Exception)
         {
