@@ -2,7 +2,7 @@
 
 ## 1.9.4 (December 14, 2026)
 
-A security release. Rampart now uses the same, stricter rules as the site check on our website for which addresses it will refuse to contact, and it includes the December 8, 2026 .NET security fixes. What Rampart checks on a website, the permission wording and the way you use the window are the same as in 1.9.3. The only change a website sees is the version number in the User-Agent, which now reads 1.9.4.
+A security release. Rampart now uses the same, stricter rules as the site check on our website for which addresses it will refuse to contact, and it includes the December 8, 2026 .NET security fixes. It also makes the confirmation between checks clearer. What Rampart checks on a website and the wording of the two permission boxes are the same as in 1.9.3. The only change a website sees is the version number in the User-Agent, which now reads 1.9.4.
 
 - Stricter address rules. Rampart now contacts an IPv6 address only when it is in the public internet range (2000::/3) and is not one of the special-purpose blocks inside that range, such as Teredo (2001::/32), the documentation ranges (2001:db8::/32 and 3fff::/20) and 6to4 (2002::/16). Version 1.9.3 could still connect to some of these, including two address forms that lead back to your own computer or to a cloud metadata address (::ffff:0:7f00:1 and ::ffff:0:a9fe:a9fe).
 - Any IPv6 address that carries an IPv4 address inside it (mapped, compatible, NAT64 or 6to4) is now refused, whatever IPv4 address it carries. A real website publishes an ordinary IPv4 (A) record, and Rampart still uses that.
