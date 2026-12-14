@@ -292,6 +292,14 @@
             </Setter>
         </Style>
 
+        <!-- Lists of findings, next steps and limits are containers, not controls: an ItemsControl is focusable by
+             default, and Tab stopped on the empty findings list (no name, no visible focus). The buttons and
+             headers inside the lists stay tab stops. -->
+        <Style TargetType="ItemsControl">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+        </Style>
+
         <Style TargetType="ScrollBar">
             <Setter Property="Width" Value="10"/>
             <Setter Property="MinWidth" Value="10"/>

@@ -131,4 +131,13 @@ public class FocusRingTests
         Assert.Contains("NavigationMethod.Tab", code, StringComparison.Ordinal);
         Assert.Contains("NavigationMethod.Pointer", code, StringComparison.Ordinal);
     }
+    [Fact]
+    public void Lists_in_the_Windows_app_are_not_tab_stops()
+    {
+        // Found in the real exe: an ItemsControl is focusable by default, so Tab stopped on the
+        // empty, invisible findings list (no name, no bounds, no visible focus) before the footer.
+        var body = StyleBody(Read("src/SiteCheck.App/App.xaml"), "<Style TargetType=\"ItemsControl\">");
+        Assert.Contains("<Setter Property=\"Focusable\" Value=\"False\"/>", body, StringComparison.Ordinal);
+        Assert.Contains("<Setter Property=\"IsTabStop\" Value=\"False\"/>", body, StringComparison.Ordinal);
+    }
 }
