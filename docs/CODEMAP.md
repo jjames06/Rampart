@@ -138,7 +138,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `data/advisories.json` | Generated. Run `node tools/build-advisories.mjs`. |
 | `global.json` | Selects the .NET 10.0 SDK. Every project targets net10.0, and the Avalonia 12 source generators need its compiler. |
 | `dist/` | Publish output. |
-| `SiteCheck.sln` | Solution wrapper for Core, App, Desktop and Tests; projects above are the map. `SiteCheck.Maui` stays out because it needs the MAUI workloads. Builds on Windows only (the WPF app targets net10.0-windows). |
+| `SiteCheck.sln` | Solution wrapper for Core, App, Desktop and Tests; projects above are the map. `SiteCheck.Maui` stays out because it needs the MAUI workloads. The WPF app targets net10.0-windows, so on Linux or macOS the solution needs `-p:EnableWindowsTargeting=true`. |
 
 ## Licence
 
