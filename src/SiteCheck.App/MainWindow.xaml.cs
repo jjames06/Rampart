@@ -555,14 +555,21 @@ public partial class MainWindow : Window
     {
         var sections = new List<FindingSectionView>();
         FindingState? last = null;
-        foreach (var f in findings.OrderBy(x => ReportText.Rank(x.State)))
+        var ordered = findings.OrderBy(x => ReportText.Rank(x.State)).ToArray();
+        // Cards that share a title (one "Sign-in redirect" card per path, for example) get their
+        // position in the Copy button names, so every accessible name stays unique.
+        var repeats = ordered.GroupBy(x => x.Title).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+        var seen = new Dictionary<string, int>();
+        foreach (var f in ordered)
         {
             if (last != f.State)
             {
                 sections.Add(new FindingSectionView { Title = ReportText.SectionName(f.State) });
                 last = f.State;
             }
-            sections[^1].Cards.Add(ToView(f, FindingGuide.For(f, nextSteps)));
+            int? card = null;
+            if (repeats.Contains(f.Title)) card = seen[f.Title] = seen.GetValueOrDefault(f.Title) + 1;
+            sections[^1].Cards.Add(ToView(f, FindingGuide.For(f, nextSteps), card));
         }
         return sections;
     }
@@ -579,7 +586,7 @@ public partial class MainWindow : Window
         _ => "Incomplete"
     };
 
-    private static FindingView ToView(Finding f, NextStep? step)
+    private static FindingView ToView(Finding f, NextStep? step, int? card = null)
     {
         var hasFix = FindingGuide.ShowsHowTo(f, step);
         var hasWhen = FindingGuide.ShowsWhen(step);
@@ -595,7 +602,7 @@ public partial class MainWindow : Window
                 {
                     Text = line.Text,
                     Copy = line.Copy ?? "",
-                    CopyName = FindingGuide.CopyName(f.Title, number, line),
+                    CopyName = FindingGuide.CopyName(f.Title, number, line, card),
                     CopyHelp = FindingGuide.CopyHelp(line),
                     CopyVisibility = hasCopy ? Visibility.Visible : Visibility.Collapsed
                 });

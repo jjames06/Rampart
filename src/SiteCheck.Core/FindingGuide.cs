@@ -28,8 +28,17 @@ public static class FindingGuide
     /// this name says which line it copies, so a screen reader user can tell the buttons apart.
     /// number is the line's position in its How to fix this panel, counting from 1.
     /// </summary>
-    public static string CopyName(string findingTitle, int number, FixLine line) =>
-        "Copy fix line " + number + " for " + findingTitle + ": " + Short(line.Text, 90);
+    /// <remarks>
+    /// card is the 1-based position among cards that share this title (for example one
+    /// "Sign-in redirect" card per path). Pass it only when the title repeats, so every name stays unique.
+    /// An empty line text gives the name without a trailing colon.
+    /// </remarks>
+    public static string CopyName(string findingTitle, int number, FixLine line, int? card = null)
+    {
+        var name = "Copy fix line " + number + " for " + findingTitle + (card is null ? "" : ", card " + card);
+        var text = Short(line.Text ?? "", 90);
+        return text.Length == 0 ? name : name + ": " + text;
+    }
 
     /// <summary>The accessible help text of that Copy button: the start of what goes on the clipboard.</summary>
     public static string CopyHelp(FixLine line) =>
@@ -37,7 +46,7 @@ public static class FindingGuide
 
     private static string Short(string text, int max)
     {
-        var flat = string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).TrimEnd(':', ' ');
+        var flat = string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Trim(':', ' ');
         if (flat.Length <= max) return flat;
         var cut = flat.LastIndexOf(' ', max);
         return (cut > max / 2 ? flat[..cut] : flat[..max]).TrimEnd(':', ',', ' ') + "...";

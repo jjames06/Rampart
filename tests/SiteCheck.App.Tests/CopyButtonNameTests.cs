@@ -91,4 +91,44 @@ public class CopyButtonNameTests
                 && s.Help == "Puts this on the clipboard: https://example.com/.env");
         });
     }
+    [Fact]
+    public void Two_cards_with_the_same_title_still_give_every_copy_button_a_unique_name()
+    {
+        Ui.Run(() =>
+        {
+            var findings = new[]
+            {
+                new Finding("Sign-in redirect", FindingState.Attention, "/login sent Location to http://.", "How.", "Limits."),
+                new Finding("Sign-in redirect", FindingState.Attention, "/signin sent Location to http://.", "How.", "Limits.")
+            };
+            var steps = new[]
+            {
+                new NextStep("Send sign-in redirects to https://", "Body.", "Sign-in redirect", Lines: new[]
+                {
+                    new FixLine("Change that Location to https://.", "https://example.com/login")
+                })
+            };
+            var w = new MainWindow();
+            w.SectionList.ItemsSource = MainWindow.ToSections(findings, steps);
+            var content = (FrameworkElement)w.Content;
+            for (var pass = 0; pass < 3; pass++)
+            {
+                content.Measure(new Size(1280, 8000));
+                content.Arrange(new Rect(0, 0, 1280, 8000));
+                content.UpdateLayout();
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
+            }
+            var names = All<Button>(w)
+                .Where(b => b.Content as string == "Copy" && b.Visibility == Visibility.Visible)
+                .Select(b => UIElementAutomationPeer.CreatePeerForElement(b).GetName())
+                .ToArray();
+            w.Close();
+            Assert.Equal(2, names.Length);
+            Assert.Equal(new[]
+            {
+                "Copy fix line 1 for Sign-in redirect, card 1: Change that Location to https://.",
+                "Copy fix line 1 for Sign-in redirect, card 2: Change that Location to https://."
+            }, names);
+        });
+    }
 }

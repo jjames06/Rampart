@@ -65,7 +65,12 @@ public static class FixGuides
             if (!already && OptionalUntilAdvised(f.Title)) continue;
             var existing = filled.FirstOrDefault(s => s.Related.Equals(f.Title, StringComparison.OrdinalIgnoreCase));
             IReadOnlyList<FixLine>? lines;
-            if (f.State == FindingState.Incomplete)
+            var publicFile = PublicFileLines(f, hostname);
+            if (publicFile != null)
+            {
+                lines = publicFile;
+            }
+            else if (f.State == FindingState.Incomplete)
             {
                 lines = Fallback(f, hostname, nextJs, wordpress);
             }
@@ -144,6 +149,43 @@ public static class FixGuides
 
     private static string HowToBody(Finding f) =>
         "The card above is the observation from this run. The lines below are the steps for this hostname only. Copy one line at a time. Do not paste passwords into Rampart.";
+
+    /// <summary>
+    /// security.txt and robots.txt cards that are not a plain miss: a redirect Rampart did not
+    /// follow (RFC 9116 and RFC 9309 both allow one), or a 401 or 403 on a file meant for everyone.
+    /// Null for every other card, which keeps its usual lines.
+    /// </summary>
+    private static IReadOnlyList<FixLine>? PublicFileLines(Finding f, string hostname)
+    {
+        var robots = f.Title.Equals("robots.txt", StringComparison.OrdinalIgnoreCase);
+        if (!robots && !f.Title.Equals("security.txt", StringComparison.OrdinalIgnoreCase)) return null;
+        var url = "https://" + hostname + (robots ? "/robots.txt" : "/.well-known/security.txt");
+        if (f.State == FindingState.Incomplete && f.Observation.Contains("does not follow redirects", StringComparison.Ordinal))
+        {
+            return new[]
+            {
+                L("Open this address in a browser and note where the Location in the card sends you.", url),
+                L(robots
+                    ? "If the redirect ends at a robots.txt you control, crawlers that follow RFC 9309 will use it and nothing needs to change."
+                    : "If the redirect ends at a security.txt on a domain you control, RFC 9116 allows it. Researchers are asked to check that it is yours before they trust it."),
+                L(robots
+                    ? "To remove any doubt, serve robots.txt directly at this address with HTTP 200."
+                    : "To remove any doubt, serve the file directly at this address with HTTP 200. RFC 9116 says the /.well-known/ copy is the one that counts.")
+            };
+        }
+        if (f.State == FindingState.Attention && f.Observation.Contains("was refused", StringComparison.Ordinal))
+        {
+            return new[]
+            {
+                L("This file is meant for everyone. A 401 or 403 usually comes from a sign-in wall, a firewall or a CDN rule in front of the whole site.", url),
+                L("Allow an anonymous GET of this one address in that rule, then run the check again."),
+                L(robots
+                    ? "If you do not want a robots.txt, let the address answer 404 instead of a refusal."
+                    : "If you do not publish a security contact, let the address answer 404 instead of a refusal.")
+            };
+        }
+        return null;
+    }
 
     private static IReadOnlyList<FixLine> Fallback(Finding f, string hostname, bool nextJs, bool wordpress)
     {

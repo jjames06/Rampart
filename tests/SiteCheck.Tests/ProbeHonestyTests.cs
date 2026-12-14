@@ -204,7 +204,8 @@ public class ProbeHonestyTests
     public void Public_files_with_a_definite_status_are_not_found(int status)
     {
         var r = new Checker.HttpResult(status, new Dictionary<string, string>(), "", "");
-        Assert.Equal(FindingState.NotFound, Checker.PublicFileFinding("security.txt", r, "m").State);
+        // Round 8: a 401 or 403 on security.txt is a refusal of a file meant for everyone (Needs attention); 404 and 410 stay Not found.
+        Assert.Equal(status is 401 or 403 ? FindingState.Attention : FindingState.NotFound, Checker.PublicFileFinding("security.txt", r, "m").State);
         Assert.Equal(FindingState.NotFound, Checker.MtaStsFileFinding(r).State);
         Assert.Equal(FindingState.NotFound, Checker.ChangePasswordFinding(r).State);
     }

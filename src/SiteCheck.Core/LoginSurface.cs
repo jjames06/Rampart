@@ -91,7 +91,7 @@ public static class LoginSurface
         return new Finding(
             "Sign-in pages",
             FindingState.Present,
-            "Public sign-in or account paths that answered: " + string.Join("; ", live) + "." + NotConfirmedTail(rows),
+            "Public sign-in or account paths that answered: " + string.Join("; ", live) + ". Status per path: " + PathAnswer.StatusList(rows) + "." + NotConfirmedTail(rows),
             "GET allowlisted account paths on the same public address. Redirects are not followed. Passwords are not sent.",
             "This is not a login test and not a credential check. Only GET is used.");
     }
@@ -151,11 +151,17 @@ public static class LoginSurface
         return new Finding(
             "Admin pages",
             FindingState.Present,
-            "Admin paths that answered: " + string.Join("; ", live.Select(h => h.Path + " HTTP " + h.Status))
-                + ". Those responses look like a login wall or a redirect, not an open dashboard." + NotConfirmedTail(rows),
+            "Admin paths that answered: " + string.Join("; ", live.Select(Answered))
+                + ". Status per path: " + PathAnswer.StatusList(rows) + "." + NotConfirmedTail(rows),
             "GET allowlisted admin paths on the same public address. Redirects are not followed.",
-            "A 302 to a login page is expected. This is not a privilege check.");
+            "Rampart read only the first answer. It did not follow a redirect or sign in, so it cannot say what sits behind it. A 302 to a login page is the usual protection. This is not a privilege check.");
     }
+
+    /// <summary>What one live admin answer showed, and nothing more: where a redirect pointed, or that the capped body had no dashboard markup.</summary>
+    private static string Answered(LoginHit h) =>
+        h.Status is >= 300 and < 400
+            ? h.Path + " HTTP " + h.Status + " to " + (string.IsNullOrWhiteSpace(h.Location) ? "no Location header" : h.Location) + " (redirect not followed)"
+            : h.Path + " HTTP " + h.Status + " (Rampart did not see dashboard markup in the capped body)";
 
     /// <summary>When some paths answered and others did not, say which ones were not confirmed.</summary>
     private static string NotConfirmedTail(IReadOnlyList<(string Path, int? Status)> rows) =>

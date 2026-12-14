@@ -1007,7 +1007,7 @@ public static class Checker
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             var (headers, _) = ReadHeaders(response);
             var body = await ReadCappedBodyAsync(response, cap, ct);
-            return new HttpResult((int)response.StatusCode, headers, "Read " + path, body);
+            return new HttpResult((int)response.StatusCode, headers, "Read " + path, body, response.Headers.Location?.ToString());
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -1153,27 +1153,78 @@ public static class Checker
     }
 
     /// <summary>A public file answered 429, 5xx or another status that proves nothing: Incomplete, never NotFound.</summary>
-    private static Finding UnclearFileFinding(string title, string file, int? status, string method) =>
+    private static Finding UnclearFileFinding(string title, string file, int? status, string method, string? extra = null) =>
         new(title, FindingState.Incomplete,
-            file + " answered " + PathAnswer.Reason(status) + ", so Rampart could not tell whether it is published. " + PathAnswer.TryAgain,
+            file + " answered " + PathAnswer.Reason(status) + ", so Rampart could not tell whether it is published. "
+                + (extra is null ? "" : extra + " ") + PathAnswer.TryAgain,
             method,
             PathAnswer.UnclearCaveat);
 
+    /// <summary>Where a 3xx pointed, from the Location header, or a plain note when it had none.</summary>
+    private static string LocationOf(HttpResult result)
+    {
+        var loc = result.Location;
+        if (string.IsNullOrWhiteSpace(loc) && result.Headers.TryGetValue("location", out var h)) loc = h;
+        return string.IsNullOrWhiteSpace(loc) ? "no Location header" : "Location " + loc;
+    }
+
+    /// <summary>
+    /// security.txt and robots.txt. 2xx with a body is Present; 404 and 410 are Not found;
+    /// a redirect is not followed, so it is Could not complete with where it pointed (RFC 9116 and
+    /// RFC 9309 both allow one); 401 or 403 is Needs attention, because a file meant for everyone
+    /// was refused; anything else is Could not complete.
+    /// </summary>
     internal static Finding PublicFileFinding(string title, HttpResult result, string method)
     {
-        var ok = result.Status is >= 200 and < 300 && !string.IsNullOrWhiteSpace(result.Body);
+        var robots = title.Equals("robots.txt", StringComparison.OrdinalIgnoreCase);
         if (result.Status is null)
         {
             return new Finding(title, FindingState.Incomplete, result.Note, method,
                 "A timeout is not proof the file is missing.");
-        }        if (PathAnswer.Classify(result.Status) == PathAnswerKind.Unclear)
-        {
-            return UnclearFileFinding(title, title, result.Status, method);
         }
+
+        if (result.Status is >= 300 and < 400)
+        {
+            return new Finding(
+                title,
+                FindingState.Incomplete,
+                title + " answered HTTP " + result.Status + " with " + LocationOf(result) + ". Rampart does not follow redirects, so it did not read the file at that address. "
+                    + (robots
+                        ? "RFC 9309 says crawlers should follow up to five redirects, so a robots.txt there still counts."
+                        : "RFC 9116 allows security.txt to redirect, and asks people to check where a redirect leads before they trust the file."),
+                method,
+                "A redirect is neither a missing file nor a published one until the target is read.");
+        }
+
+        switch (PathAnswer.Classify(result.Status))
+        {
+            case PathAnswerKind.Unclear:
+                return UnclearFileFinding(title, title, result.Status, method,
+                    robots && result.Status is >= 500 and < 600
+                        ? "Under RFC 9309, crawlers treat a server error on robots.txt as \"do not crawl anything\" until it answers again."
+                        : null);
+            case PathAnswerKind.Refused:
+                return new Finding(
+                    title,
+                    FindingState.Attention,
+                    title + " was refused (HTTP " + result.Status + "). It is meant to be read by anyone, without signing in. "
+                        + (robots
+                            ? "Under RFC 9309 crawlers treat a refused robots.txt like a missing one, so no crawl rules apply."
+                            : "People who want to report a security problem cannot read it."),
+                    method,
+                    "A refusal can be a firewall or CDN rule rather than the site itself. Rampart did not sign in.");
+            case PathAnswerKind.NotFound:
+                return new Finding(title, FindingState.NotFound,
+                    title + " was not found (HTTP " + result.Status + ").",
+                    method,
+                    "This is a public RFC or convention file. Its absence is hygiene, not a breach.");
+        }
+
+        var ok = !string.IsNullOrWhiteSpace(result.Body);
         return new Finding(
             title,
             ok ? FindingState.Present : FindingState.NotFound,
-            ok ? $"{title} answered HTTP {result.Status} on this public address." : $"{title} was not a successful document (HTTP {result.Status}).",
+            ok ? $"{title} answered HTTP {result.Status} on this public address." : $"{title} answered HTTP {result.Status} with an empty body.",
             method,
             "This is a public RFC or convention file. Its absence is hygiene, not a breach.");
     }
@@ -1732,28 +1783,40 @@ public static class Checker
 
     internal static Finding MtaStsFileFinding(HttpResult result)
     {
-        var ok = result.Status is >= 200 and < 300
-            && result.Body != null
-            && result.Body.Contains("STSv1", StringComparison.OrdinalIgnoreCase);
+        const string where = "GET /.well-known/mta-sts.txt on the same public address.";
         if (result.Status is null)
         {
-            return new Finding("MTA-STS policy", FindingState.Incomplete, result.Note,
-                "GET /.well-known/mta-sts.txt on the same public address.",
+            return new Finding("MTA-STS policy", FindingState.Incomplete, result.Note, where,
                 "A timeout is not proof the file is missing.");
         }
-        if (PathAnswer.Classify(result.Status) == PathAnswerKind.Unclear)
+        if (result.Status is >= 300 and < 400)
         {
-            return UnclearFileFinding("MTA-STS policy", "mta-sts.txt", result.Status,
-                "GET /.well-known/mta-sts.txt on the same public address.");
+            return new Finding("MTA-STS policy", FindingState.NotFound,
+                "mta-sts.txt answered HTTP " + result.Status + " with " + LocationOf(result)
+                    + ". RFC 8461 section 3.3 says mail servers must not follow redirects for this policy and accept only HTTP 200, so a redirect counts as no policy.",
+                "Resolved mta-sts. plus the apex, then GET /.well-known/mta-sts.txt on that public hostname (RFC 8461), body capped, no redirect.",
+                "Serve the policy directly on the mta-sts subdomain with HTTP 200.");
         }
+        var kind = PathAnswer.Classify(result.Status);
+        if (kind == PathAnswerKind.Unclear)
+        {
+            return UnclearFileFinding("MTA-STS policy", "mta-sts.txt", result.Status, where);
+        }
+        var ok = kind == PathAnswerKind.Served
+            && result.Body != null
+            && result.Body.Contains("STSv1", StringComparison.OrdinalIgnoreCase);
+        // A real response carries the note "Read <path>"; a stop before the request (no address) carries its reason.
+        var stopNote = !string.IsNullOrWhiteSpace(result.Note) && !result.Note.StartsWith("Read ", StringComparison.Ordinal);
+        string observation;
+        if (ok) observation = "mta-sts.txt answered HTTP " + result.Status + " and named STSv1.";
+        else if (stopNote) observation = result.Note;
+        else if (kind == PathAnswerKind.Refused) observation = "mta-sts.txt was refused or not found (HTTP " + result.Status + "). Mail servers fetch it without signing in, so a refusal counts as no policy.";
+        else if (kind == PathAnswerKind.NotFound) observation = "mta-sts.txt was not found (HTTP " + result.Status + ").";
+        else observation = "mta-sts.txt answered HTTP " + result.Status + " but did not name STSv1, so it is not a valid policy.";
         return new Finding(
             "MTA-STS policy",
             ok ? FindingState.Present : FindingState.NotFound,
-            ok
-                ? "mta-sts.txt answered HTTP " + result.Status + " and named STSv1."
-                : (string.IsNullOrWhiteSpace(result.Note)
-                    ? "mta-sts.txt was not a successful STSv1 policy (HTTP " + result.Status + ")."
-                    : result.Note),
+            observation,
             "Resolved mta-sts. plus the apex, then GET /.well-known/mta-sts.txt on that public hostname (RFC 8461), body capped, no redirect.",
             "MTA-STS is for inbound SMTP on the apex. It does not replace SPF, DKIM, or DMARC. The policy host is a subdomain of the attested apex, not a third-party name.");
     }
@@ -1766,18 +1829,21 @@ public static class Checker
                 "GET /.well-known/change-password on the same public address.",
                 "A timeout is not proof the well-known URL is missing.");
         }
-        if (PathAnswer.Classify(result.Status) == PathAnswerKind.Unclear)
+        var kind = PathAnswer.Classify(result.Status);
+        if (kind == PathAnswerKind.Unclear)
         {
             return UnclearFileFinding("change-password", "change-password", result.Status,
                 "GET /.well-known/change-password on the same public address.");
         }
-        var ok = result.Status is >= 200 and < 400;
+        var ok = kind == PathAnswerKind.Served;
         return new Finding(
             "change-password",
             ok ? FindingState.Present : FindingState.NotFound,
             ok
                 ? "change-password answered HTTP " + result.Status + ". Browsers can send a person to this URL to update a saved password."
-                : "change-password was not found (HTTP " + result.Status + ").",
+                : kind == PathAnswerKind.Refused
+                    ? "change-password was refused or not found (HTTP " + result.Status + "). A browser cannot use it to send a person to the password page."
+                    : "change-password was not found (HTTP " + result.Status + ").",
             "GET /.well-known/change-password on the same public address. Redirects are not followed; a 3xx still counts as a published pointer.",
             "This well-known URL is useful when the site has accounts. A marketing site without logins can omit it.");
     }

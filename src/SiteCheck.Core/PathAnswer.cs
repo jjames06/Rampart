@@ -32,7 +32,7 @@ public static class PathAnswer
         "Run the check again later. If it keeps happening, the host or a firewall may be limiting requests from this computer.";
 
     public const string UnclearCaveat =
-        "No answer, a rate limit (HTTP 429) or a server error (HTTP 5xx) is not proof that a path is absent or present.";
+        "No answer, a rate limit (HTTP 429), a server error (HTTP 5xx) or any other unexpected status is not proof that a path is absent or present.";
 
     public static PathAnswerKind Classify(int? status) => status switch
     {
