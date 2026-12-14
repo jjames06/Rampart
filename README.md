@@ -70,7 +70,7 @@ Check only hostnames you operate or for which you have written permission. Unaut
 
 The GitHub release contains `Rampart.exe` (Windows), testing zips for Linux and macOS, and `LICENSE`, `NOTICE`, and `THIRD-PARTY.md`. On Windows, double-click the executable. If Microsoft Defender SmartScreen shows **Windows protected your PC**, that is an unsigned-publisher warning, not a malware finding. Choose **More info**, then **Run anyway**, for a copy from this repository. Then tick the permission box, enter a hostname such as `www.example.com`, and choose **Check this hostname** or press Enter. Choose **Stop this check** or press Escape if you need to cancel.
 
-To build from source, install the .NET 10.0 SDK. It includes the runtime that runs the tests. `global.json` selects SDK 10.0.404 or any later 10.0 feature release. That line ships Roslyn 5.0 or newer.
+To build from source, install the .NET 10.0 SDK. It includes the runtime that runs the tests. `global.json` selects SDK 10.0.405 (which bundles the .NET 10.0.16 runtime, the December 8, 2026 security release) or any later 10.0 feature release. That line ships Roslyn 5.0 or newer.
 
 Avalonia 12 needs Roslyn 4.14.0.0 or newer for its XAML source generator, and the generator in the Avalonia 12 package was built against 4.14.0.0. SDK 8.0.428 ships Roslyn 4.11.0.0, so the generator does not load and a Release build of SiteCheck.Desktop reports missing `InitializeComponent` and named controls.
 
