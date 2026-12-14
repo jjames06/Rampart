@@ -86,5 +86,20 @@ public class VersionPinTests
         var run = step.IndexOf("run: |", StringComparison.Ordinal);
         Assert.True(run >= 0, "the tag guard has no run block");
         Assert.DoesNotContain("${{", step[run..], StringComparison.Ordinal);
+        // Tag names are case-sensitive in git: V1.9.4 is not v1.9.4.
+        Assert.Contains("-cne \"v$version\"", step, StringComparison.Ordinal);
+        Assert.DoesNotContain("$env:REF_NAME -ne", step, StringComparison.Ordinal);
+        // The tag must point at a commit that is already on main.
+        Assert.Contains("git merge-base --is-ancestor HEAD origin/main", step, StringComparison.Ordinal);
+        var checkout = yml[..guard];
+        Assert.Contains("fetch-depth: 0", checkout, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Release_checklist_says_the_run_must_show_the_tag()
+    {
+        var doc = Read("docs/building.md");
+        Assert.Contains("## Release checklist", doc, StringComparison.Ordinal);
+        Assert.Contains("vX.Y.Z", doc, StringComparison.Ordinal);
     }
 }

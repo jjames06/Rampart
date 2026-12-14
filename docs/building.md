@@ -55,8 +55,17 @@ Unit tests cover hostname parsing (including international names and userinfo st
 dotnet test tests\SiteCheck.Tests\SiteCheck.Tests.csproj -c Release
 ```
 
+## Release checklist
+
+The release build (`.github/workflows/release-build.yml`) runs only by hand and never creates or edits a GitHub release.
+
+1. Merge the release pull request into `main`, then create the tag `vX.Y.Z` (lower-case `v`, matching `<Version>` in `src/SiteCheck.App/SiteCheck.App.csproj`) on that merged `main` commit.
+2. Start **Release build** from the tag `vX.Y.Z`, not from a branch. Before you use the artifact, open the run and confirm its ref shows the tag `vX.Y.Z`. The guard step stops a run from a branch, from a tag that does not match the version exactly, or from a tag whose commit is not on `main`.
+3. Start runs only from the new tag. Older refs (`release/1.9.2`, the tag `v1.9.3` and older branches) still carry this workflow without the guard, so a run started from one of them would build without these checks.
+4. Check the artifact files and `SHA256SUMS.txt`, attach them to the new release by hand, and publish the customer changelog and the website What's new at the same time. Never replace a file on a published release.
+
 ## Signing
 
-The grey **Windows protected your PC** box is Microsoft Defender SmartScreen (unrecognized publisher), not a Defender malware finding. A Defender scan of `Rampart.exe` reports no threats. The public 1.9.4 EXE was `NotSigned`.
+The grey **Windows protected your PC** box is Microsoft Defender SmartScreen (unrecognized publisher), not a Defender malware finding. A Defender scan of `Rampart.exe` reports no threats. Every published Rampart EXE so far (up to 1.9.3) is `NotSigned`.
 
 Sign with an OV/EV Authenticode certificate or Microsoft Trusted Signing, then publish the signed `Rampart.exe` as the next version (never replace a file on a published release). Until that certificate is on this PC, `tools\sign-windows.ps1` warns and the handbook still says **More info**, then **Run anyway**. See [signing.md](signing.md).
