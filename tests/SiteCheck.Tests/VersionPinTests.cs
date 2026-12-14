@@ -86,9 +86,17 @@ public class VersionPinTests
         var run = step.IndexOf("run: |", StringComparison.Ordinal);
         Assert.True(run >= 0, "the tag guard has no run block");
         Assert.DoesNotContain("${{", step[run..], StringComparison.Ordinal);
-        // Tag names are case-sensitive in git: V1.9.4 is not v1.9.4.
-        Assert.Contains("-cne \"v$version\"", step, StringComparison.Ordinal);
+        // Tag names are case-sensitive in git: V1.9.4 is not v1.9.4. PowerShell -ceq and -cne
+        // compare by culture, which ignores invisible characters (a soft hyphen, a zero-width
+        // space or joiner), so a tag such as "v1.9.4" plus U+00AD matched. Ordinal compare, and
+        // a plain ASCII vX.Y.Z shape first.
+        Assert.Contains("[string]::Equals($env:REF_NAME, \"v$version\", [StringComparison]::Ordinal)", step, StringComparison.Ordinal);
+        Assert.Contains("$env:REF_NAME -cnotmatch '^v[0-9]+\\.[0-9]+\\.[0-9]+\\z'", step, StringComparison.Ordinal);
+        Assert.DoesNotContain("-cne", step, StringComparison.Ordinal);
         Assert.DoesNotContain("$env:REF_NAME -ne", step, StringComparison.Ordinal);
+        var shape = step.IndexOf("-cnotmatch", StringComparison.Ordinal);
+        var equals = step.IndexOf("[string]::Equals(", StringComparison.Ordinal);
+        Assert.True(shape < equals, "Check the tag shape before comparing it with the version.");
         // The tag must point at a commit that is already on main.
         Assert.Contains("git merge-base --is-ancestor HEAD origin/main", step, StringComparison.Ordinal);
         var checkout = yml[..guard];

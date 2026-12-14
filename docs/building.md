@@ -60,7 +60,7 @@ dotnet test tests\SiteCheck.Tests\SiteCheck.Tests.csproj -c Release
 The release build (`.github/workflows/release-build.yml`) runs only by hand and never creates or edits a GitHub release.
 
 1. Merge the release pull request into `main`, then create the tag `vX.Y.Z` (lower-case `v`, matching `<Version>` in `src/SiteCheck.App/SiteCheck.App.csproj`) on that merged `main` commit.
-2. Start **Release build** from the tag `vX.Y.Z`, not from a branch. Before you use the artifact, open the run and confirm its ref shows the tag `vX.Y.Z`. The guard step stops a run from a branch, from a tag that does not match the version exactly, or from a tag whose commit is not on `main`.
+2. Start **Release build** from the tag `vX.Y.Z`, not from a branch. Before you use the artifact, open the run and confirm its ref shows the tag `vX.Y.Z`. The guard step stops a run from a branch, from a tag that is not plain `vX.Y.Z` (ASCII digits, no hidden characters such as a soft hyphen or zero-width space), from a tag that does not match the version exactly (compared character by character), or from a tag whose commit is not on `main`. Type the tag; do not paste it from a document.
 3. Start runs only from the new tag. Older refs (`release/1.9.2`, the tag `v1.9.3` and older branches) still carry this workflow without the guard, so a run started from one of them would build without these checks.
 4. Check the artifact files and `SHA256SUMS.txt`, attach them to the new release by hand, and publish the customer changelog and the website What's new at the same time. Never replace a file on a published release.
 
