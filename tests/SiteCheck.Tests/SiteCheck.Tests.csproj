@@ -32,6 +32,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Shared address parity table; the website keeps the same rows (see the file header). -->
+    <None Include="data\address-parity.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\SiteCheck.Core\SiteCheck.Core.csproj" />
   </ItemGroup>
 

@@ -91,7 +91,7 @@ public static class Checker
         var publicIps = await ResolvePublicAsync(hostname, cancellationToken);
         if (publicIps.Count == 0)
         {
-            throw new CheckException("That hostname has no public Internet address, or it only points at a private address. This program does not contact private networks.");
+            throw new CheckException("That hostname has no public Internet address, or it only points at private or reserved addresses. Rampart did not connect to it, so nothing was sent. Check that the hostname is spelled correctly and that its public DNS records (A or AAAA) point at a public address, then try again.");
         }
 
         var orderedIps = publicIps
@@ -396,6 +396,7 @@ public static class Checker
     {
         try
         {
+            PrivateIp.EnsureAllowed(ip);
             using var tcp = new TcpClient(ip.AddressFamily);
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeoutMs);
@@ -532,6 +533,7 @@ public static class Checker
             },
             ConnectCallback = async (_, token) =>
             {
+                PrivateIp.EnsureAllowed(ip);
                 var socket = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
                 try
                 {
@@ -611,6 +613,7 @@ public static class Checker
                 ConnectTimeout = TimeSpan.FromMilliseconds(TimeoutMs),
                 ConnectCallback = async (_, token) =>
                 {
+                    PrivateIp.EnsureAllowed(ip);
                     var socket = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
                     try
                     {

@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.Core/Hostname.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
-// Role: Parse operator input into a DNS hostname. Strips scheme/path, lowercases, rejects IPs, localhost, home suffixes, ports, control characters.
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Role: Parse operator input into a DNS hostname. Strips scheme/path, lowercases, rejects IPs (in any spelling, including number-only names such as 127.1 or 0x7f.1), localhost, home suffixes, ports, control characters.
 // Called by: Checker.RunAsync first line. Tests in HostnameTests.
 // Calls: None beyond string/Uri parsing.
 // Invariants: An IP is never a hostname here. Rejecting private names is the first half of 'this program does not contact private networks' (PrivateIp is the second).
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -14,7 +14,7 @@ namespace SiteCheck.Core;
 
 /// <summary>
 /// See docs/CODEMAP.md.
-/// Public DNS hostnames only. No IP literals, ports, or home-network suffixes.
+/// Public DNS hostnames only. No IP literals (in any spelling), number-only names, ports, or home-network suffixes.
 /// International names are converted to ASCII (punycode) before checks run.
 /// </summary>
 public static class Hostname
@@ -23,6 +23,13 @@ public static class Hostname
 
     private static readonly Regex Label = new(
         "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)$",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    // A last label that is all digits, or 0x plus hex digits, makes the whole name read as an IPv4
+    // address to many parsers and resolvers (127.1 is 127.0.0.1). No real top-level domain looks
+    // like that (RFC 3696 section 2), and the WHATWG URL standard treats such a host as IPv4.
+    private static readonly Regex NumericLastLabel = new(
+        @"^(?:[0-9]+|0x[0-9a-f]*)\z",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static readonly string[] BlockedSuffixes =
@@ -58,6 +65,8 @@ public static class Hostname
             }
         }
         if (Regex.IsMatch(s, @"^\d+\.\d+\.\d+\.\d+$")) return null;
+        if (System.Net.IPAddress.TryParse(s, out _)) return null;
+        if (NumericLastLabel.IsMatch(s[(s.LastIndexOf('.') + 1)..])) return null;
         if (s.StartsWith('[') || s.Contains('%')) return null;
         foreach (var suffix in BlockedSuffixes)
         {
