@@ -1,10 +1,10 @@
 # CODEMAP FILE: .github/workflows/ci.yml
-# Product: Rampart — read-only public-surface hostname checker, public pin 1.9.2
-# Role: CI. Runs SiteCheck.Tests on Windows. Builds SiteCheck.Desktop in Release on Windows and Linux.
-# Called by: GitHub Actions.
-# Calls: actions/checkout, actions/setup-dotnet, dotnet test, dotnet build.
-# Invariants: No live network against customer hosts. Do not bump 1.9.2 here. global.json selects the .NET 10.0 SDK. Every project targets net10.0.
-# Sisters: Bastion (bastion-hardening). Storefront bastion-web /rampart.
+# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.3
+# Role: CI. On Windows, builds SiteCheck.sln in Release (Core, the WPF Rampart.exe app, SiteCheck.Desktop and SiteCheck.Tests) and runs the tests. On Linux, runs the tests and builds SiteCheck.Desktop in Release.
+# Called by: GitHub Actions (push to main, pull requests to main, manual run).
+# Calls: actions/checkout, actions/setup-dotnet, dotnet build, dotnet test.
+# Invariants: Read-only token. No live network against customer hosts. Do not bump 1.9.3 here. global.json selects the .NET 10.0 SDK. Every project targets net10.0. SiteCheck.sln is not built on Linux because the WPF app targets net10.0-windows.
+# Sisters: codeql.yml (code scanning), release-build.yml (manual release assets). Bastion (bastion-hardening). Storefront bastion-web /rampart.
 # Map: docs/CODEMAP.md
 name: CI
 
@@ -13,15 +13,44 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       # v7.0.1: drops vulnerable uuid and moves undici off 5.29.0. SHA pin, not a floating tag.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # v6.1.0: Nov 2026 security bump (undici 6.29.1, fast-xml-parser 5.10.1, brace-expansion 5.0.12).
       # global.json installs the .NET 10.0 SDK. Every project targets net10.0, so the SDK also supplies the test runtime.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build SiteCheck.sln (Core, Rampart.exe WPF app, Desktop, Tests)
+        run: dotnet build SiteCheck.sln -c Release --nologo
+      - name: Test
+        run: dotnet test tests/SiteCheck.Tests/SiteCheck.Tests.csproj -c Release --nologo --no-build
+
+  desktop-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # v7.0.1: drops vulnerable uuid and moves undici off 5.29.0. SHA pin, not a floating tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # v6.1.0: Nov 2026 security bump (undici 6.29.1, fast-xml-parser 5.10.1, brace-expansion 5.0.12).
+      # global.json installs the .NET 10.0 SDK.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -29,16 +58,9 @@ jobs:
         run: dotnet test tests/SiteCheck.Tests/SiteCheck.Tests.csproj -c Release --nologo
       - name: Build SiteCheck.Desktop
         run: dotnet build src/SiteCheck.Desktop/SiteCheck.Desktop.csproj -c Release --nologo
-
-  desktop-linux:
-    runs-on: ubuntu-latest
-    steps:
-      # v7.0.1: drops vulnerable uuid and moves undici off 5.29.0. SHA pin, not a floating tag.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # v6.1.0: Nov 2026 security bump (undici 6.29.1, fast-xml-parser 5.10.1, brace-expansion 5.0.12).
-      # global.json installs the .NET 10.0 SDK.
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-      - name: Build SiteCheck.Desktop
-        run: dotnet build src/SiteCheck.Desktop/SiteCheck.Desktop.csproj -c Release --nologo
+      # Temporary probe, removed before review: does SiteCheck.sln build on Linux with Windows targeting enabled?
+      - name: Probe SiteCheck.sln on Linux
+        continue-on-error: true
+        run: |
+          dotnet build SiteCheck.sln -c Release --nologo || echo "PROBE: plain sln build failed"
+          dotnet build SiteCheck.sln -c Release --nologo -p:EnableWindowsTargeting=true || echo "PROBE: EnableWindowsTargeting sln build failed"

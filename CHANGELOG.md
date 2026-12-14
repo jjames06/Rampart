@@ -1,5 +1,15 @@
 # Rampart changelog
 
+## Unreleased (repository only, no change to Rampart.exe)
+
+Build and repository housekeeping. Rampart.exe, the Avalonia testing copies and the phone copies are unchanged, and the version stays 1.9.3.
+
+- Added CodeQL code scanning (`.github/workflows/codeql.yml`) with the security-extended queries, for the C# code and for the GitHub Actions workflows. It runs on every push to main, on pull requests and once a week.
+- Hardened the CI and release-build workflows: a read-only token that is not left in the checkout, a time limit on every job, and no overlapping runs. The release build still runs only by hand and still never creates or edits a GitHub release.
+- `SiteCheck.sln` now includes `tests/SiteCheck.Tests`, so one `dotnet build SiteCheck.sln` builds Core, the Windows app, the Avalonia desktop app and the tests. CI now builds the solution (including the WPF app) on Windows and also runs the tests on Linux. The phone project stays out of the solution because it needs the .NET MAUI workloads.
+- Dependabot groups minor and patch updates for NuGet and GitHub Actions.
+- The issue and pull request templates, the workflow headers and the signing notes now name 1.9.3 as the current version.
+
 ## 1.9.3 (December 3, 2026)
 
 Window polish and a move to .NET 10. No change to what Rampart checks, and no change to the permission wording. The only change to what a host sees is the version number in the User-Agent, which now reads 1.9.3.

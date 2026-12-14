@@ -4,7 +4,7 @@
 
 That box is **Microsoft Defender SmartScreen**, not a malware detection.
 
-A scan of the public `Rampart.exe` with Windows Defender (`MpCmdRun -Scan -ScanType 3`) reports **no threats**. SmartScreen still blocks **first run of an unrecognized publisher**. Rampart 1.9.2 was shipped **without an Authenticode signature** (`Get-AuthenticodeSignature` status `NotSigned`). Windows then has no trusted publisher to attach reputation to.
+A scan of the public `Rampart.exe` with Windows Defender (`MpCmdRun -Scan -ScanType 3`) reports **no threats**. SmartScreen still blocks **first run of an unrecognized publisher**. Rampart 1.9.3, like 1.9.2 before it, was shipped **without an Authenticode signature** (`Get-AuthenticodeSignature` status `NotSigned`). Windows then has no trusted publisher to attach reputation to.
 
 Choosing **More info**, then **Run anyway**, is the correct path for a copy from this repository or from https://www.operationlockedin.com/rampart until a signed build is on the v1.9.3 release.
 
