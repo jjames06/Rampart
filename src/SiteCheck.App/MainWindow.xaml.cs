@@ -107,7 +107,8 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Asks screen readers to read a live region now. WPF does not raise LiveRegionChanged by
-    /// itself; it is queued after the text change so Narrator does not drop it.
+    /// itself; it is queued after the text change (and after any focus retry, which runs at
+    /// Loaded priority) so Narrator does not drop it and reads the newly focused control first.
     /// </summary>
     private static void Announce(FrameworkElement element)
     {
@@ -118,19 +119,28 @@ public partial class MainWindow : Window
         });
     }
 
+    /// <summary>
+    /// Announces with the given UIA live setting. Assertive interrupts the screen reader (Microsoft
+    /// Learn, AutomationLiveSetting), so it is kept for the answer to an unticked press; the note
+    /// after a check is polite, so it never cuts off the name of the box that just took focus.
+    /// </summary>
+    private static void Announce(FrameworkElement element, AutomationLiveSetting live)
+    {
+        AutomationProperties.SetLiveSetting(element, live);
+        Announce(element);
+    }
+
     private void SetStatus(string text)
     {
         StatusText.Text = text;
         Announce(StatusText);
     }
 
-    /// <summary>Clears both boxes on purpose after a check and says why (ConsentFlow.ClearedNote).</summary>
+    /// <summary>Clears both boxes on purpose after a check. The note is set and announced by Run_Click after focus moves.</summary>
     private void ClearConsentForNextCheck()
     {
         PermissionBox.IsChecked = false;
         LawBox.IsChecked = false;
-        ConsentNote.Text = ConsentFlow.ClearedNote;
-        Announce(ConsentNote);
     }
 
     private CheckScope SelectedScope() =>
@@ -144,11 +154,12 @@ public partial class MainWindow : Window
         {
             case StartDecision.NeedConsent:
                 // Do not silently do nothing: name the box and move keyboard focus to it.
-                // Shown once, in the note beside the boxes, and announced once (assertive live region).
+                // Shown once, in the note beside the boxes, and announced once. Assertive: it answers
+                // the press just made, and the box that takes focus has a long name.
                 // The status line keeps what it said before, so the sentence does not appear twice.
                 var missing = ConsentFlow.MissingConsentMessage(owner, law);
                 ConsentNote.Text = missing;
-                Announce(ConsentNote);
+                Announce(ConsentNote, AutomationLiveSetting.Assertive);
                 (owner ? LawBox : PermissionBox).Focus();
                 return;
             case StartDecision.NeedHostname:
@@ -233,11 +244,14 @@ public partial class MainWindow : Window
             // Per-check confirmation: every check that reached the network needs a fresh tick of
             // both boxes. A refused hostname started nothing, so the boxes stay as they were.
             if (ConsentFlow.ClearsConsent(outcome)) ClearConsentForNextCheck();
+            // The note fits what happened: cleared, or kept after a refused hostname.
+            ConsentNote.Text = ConsentFlow.NoteAfterCheck(outcome);
             // Stop this check is now hidden. Move focus to the next step (the first box, or the
-            // hostname box after a refused hostname), then announce the status line so a screen
-            // reader reads the result after the field it lands on.
+            // hostname box after a refused hostname), then announce the status line and the note,
+            // both polite, so a screen reader reads the field it lands on first.
             MoveFocus(ConsentFlow.FocusAfterCheck(outcome));
             Announce(StatusText);
+            Announce(ConsentNote, AutomationLiveSetting.Polite);
         }
     }
 
@@ -428,7 +442,12 @@ public partial class MainWindow : Window
             FontFamily = new FontFamily("Consolas"),
             FontSize = 12,
             Padding = new Thickness(20),
-            VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto
+            VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
+            // The text fills the window, so the app focus ring is drawn just inside it, and the
+            // caret shows where keyboard reading starts.
+            FocusVisualStyle = (Style)FindResource("KeyboardFocusRingInset"),
+            IsReadOnlyCaretVisible = true,
+            CaretBrush = (Brush)FindResource("TealBrush")
         };
         window.Content = box;
         // Without this, UI Automation named the window after its whole text (a screen reader

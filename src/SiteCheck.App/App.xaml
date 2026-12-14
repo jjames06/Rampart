@@ -59,6 +59,51 @@
             <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
         </Style>
 
+        <!-- One keyboard focus indicator for the whole app (WCAG 2.2 SC 2.4.7, 1.4.11 and 2.4.13 Focus Appearance):
+             a 2 px #F8FAFC outline drawn 2 px outside the whole control (Margin -4 = 2 px gap + 2 px line).
+             It sits on the card (#162033, 15.6:1), the footer (#0C1220, 17.9:1) or the window (#070B14, 18.8:1),
+             so the change from the unfocused state is the same ratio. WPF draws FocusVisualStyle only for
+             keyboard focus, never after a mouse click. It replaces the default dotted rectangle (#0B1019, about 1.02:1). -->
+        <Style x:Key="KeyboardFocusRing" TargetType="Control">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-4" BorderBrush="#F8FAFC" BorderThickness="2" CornerRadius="6" SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- The same ring with round ends for the pill buttons (corner radius 22 plus the 4 px it sits outside). -->
+        <Style x:Key="KeyboardFocusRingPill" TargetType="Control">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-4" BorderBrush="#F8FAFC" BorderThickness="2" CornerRadius="26" SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- The same ring for the hostname box (corner radius 12 plus 4). -->
+        <Style x:Key="KeyboardFocusRingField" TargetType="Control">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-4" BorderBrush="#F8FAFC" BorderThickness="2" CornerRadius="16" SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- The same ring drawn just inside a control that fills its window (the About, Lawful use, Licence and saved-report text). -->
+        <Style x:Key="KeyboardFocusRingInset" TargetType="Control">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="4" BorderBrush="#F8FAFC" BorderThickness="2" CornerRadius="6" SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="PrimaryButton" TargetType="Button">
             <Setter Property="Background" Value="{StaticResource TealBrush}"/>
             <Setter Property="Foreground" Value="#070B14"/>
@@ -69,6 +114,7 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="MinHeight" Value="44"/>
             <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusRingPill}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -88,9 +134,6 @@
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#5B6B85"/>
                                 <Setter TargetName="cp" Property="TextElement.Foreground" Value="#C5D0DE"/>
                             </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="bd" Property="BorderBrush" Value="#F8FAFC"/>
-                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -107,6 +150,7 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="MinHeight" Value="44"/>
             <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusRingPill}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -122,10 +166,6 @@
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#5B6B85"/>
                                 <Setter TargetName="cp" Property="TextElement.Foreground" Value="#B4C0D0"/>
                             </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="bd" Property="BorderThickness" Value="2"/>
-                                <Setter TargetName="bd" Property="BorderBrush" Value="#F8FAFC"/>
-                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -139,6 +179,7 @@
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Padding" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusRing}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -161,6 +202,7 @@
             <Setter Property="Padding" Value="14,12"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="MaxLength" Value="253"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusRingField}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
@@ -179,7 +221,8 @@
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="bd" Property="Opacity" Value="0.75"/>
                             </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
+                            <!-- Teal border while typing (mouse or keyboard). Not the focus indicator: the keyboard ring is KeyboardFocusRingField. -->
+                            <Trigger Property="IsFocused" Value="True">
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#2DD4BF"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -193,6 +236,7 @@
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusRing}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
@@ -208,9 +252,6 @@
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="on" Property="Visibility" Value="Visible"/>
                             </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="dot" Property="BorderBrush" Value="#F8FAFC"/>
-                            </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.75"/>
                             </Trigger>
@@ -224,6 +265,7 @@
             <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusRing}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
@@ -241,10 +283,6 @@
                                 <Setter TargetName="box" Property="Background" Value="#2DD4BF"/>
                                 <Setter TargetName="chk" Property="Visibility" Value="Visible"/>
                             </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="box" Property="BorderBrush" Value="#F8FAFC"/>
-                                <Setter TargetName="box" Property="BorderThickness" Value="2"/>
-                            </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.75"/>
                             </Trigger>
@@ -259,10 +297,48 @@
             <Setter Property="MinWidth" Value="10"/>
         </Style>
 
+        <!-- The default Expander template sets its own header focus rectangle (dark, dotted) and a dark arrow, both
+             close to invisible on the card. This template keeps the same parts (HeaderSite toggle, ExpandSite content)
+             and gives the header the app focus ring and a teal arrow (#5EEAD4, 11.0:1 on the card). -->
         <Style TargetType="Expander">
             <Setter Property="Foreground" Value="{StaticResource TealSoftBrush}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <DockPanel>
+                            <ToggleButton x:Name="HeaderSite" DockPanel.Dock="Top" HorizontalAlignment="Left" MinHeight="24" Cursor="Hand"
+                                          FocusVisualStyle="{StaticResource KeyboardFocusRing}"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                          Foreground="{TemplateBinding Foreground}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                                            <Path x:Name="arrow" Data="M 1,1.5 L 5,5.5 L 9,1.5" Stroke="#5EEAD4" StrokeThickness="2"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="7"
+                                                  VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <ContentPresenter VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="arrow" Property="Data" Value="M 1,5.5 L 5,1.5 L 9,5.5"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed" Focusable="False"/>
+                        </DockPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Application.Resources>
 </Application>

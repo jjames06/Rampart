@@ -187,4 +187,25 @@ public class ConsentFlowTests
             Assert.Matches(name + @"\??\.IsEnabled = !busy;", code);
         }
     }
+    [Theory]
+    [InlineData(RunOutcome.Finished)]
+    [InlineData(RunOutcome.Stopped)]
+    [InlineData(RunOutcome.Failed)]
+    public void Note_after_a_check_that_started_says_the_boxes_cleared(RunOutcome outcome)
+    {
+        Assert.Equal(ConsentFlow.ClearedNote, ConsentFlow.NoteAfterCheck(outcome));
+    }
+
+    [Fact]
+    public void Note_after_a_refused_hostname_fits_two_ticked_boxes()
+    {
+        // The boxes stay ticked after a refused hostname, so the note must not say they were cleared.
+        var note = ConsentFlow.NoteAfterCheck(RunOutcome.HostnameRefused);
+        Assert.Equal(ConsentFlow.KeptNote, note);
+        Assert.DoesNotContain("cleared", note, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Nothing was checked", note, StringComparison.Ordinal);
+        Assert.Contains("stay ticked", note, StringComparison.Ordinal);
+        Assert.DoesNotContain(EmDash, note);
+        Assert.DoesNotContain(EnDash, note);
+    }
 }

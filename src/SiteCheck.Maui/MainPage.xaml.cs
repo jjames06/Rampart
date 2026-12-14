@@ -90,7 +90,7 @@ public partial class MainPage : ContentPage
         var ct = _runCts.Token;
         SetBusy(true);
         // The focused control was just turned off; move focus to Stop this check.
-        FocusElement(ConsentFlow.FocusWhenCheckStarts).Focus();
+        MoveFocus(ConsentFlow.FocusWhenCheckStarts);
         FindingsHost.Children.Clear();
         SummaryText.IsVisible = false;
         StatusText.Text = "Resolving public Internet addresses.";
@@ -134,7 +134,7 @@ public partial class MainPage : ContentPage
             _runCts = null;
             SetBusy(false);
             // Stop this check is now hidden: move focus to the next step, then announce the result.
-            FocusElement(ConsentFlow.FocusAfterCheck(outcome)).Focus();
+            MoveFocus(ConsentFlow.FocusAfterCheck(outcome));
             if (ConsentFlow.ClearsConsent(outcome))
             {
                 PermissionBox.IsChecked = false;
@@ -146,6 +146,21 @@ public partial class MainPage : ContentPage
                 SemanticScreenReader.Default.Announce(StatusText.Text);
             }
         }
+    }
+
+    /// <summary>
+    /// Moves focus to the target. Stop this check is made visible a moment before, and the first
+    /// Focus() can be refused until layout runs, so a refused move is tried once more on the next
+    /// dispatcher turn, only if the control is still visible and on (as WPF and Avalonia do).
+    /// </summary>
+    private void MoveFocus(FocusTarget target)
+    {
+        var element = FocusElement(target);
+        if (element.Focus()) return;
+        Dispatcher.Dispatch(() =>
+        {
+            if (element.IsVisible && element.IsEnabled) element.Focus();
+        });
     }
 
     private VisualElement FocusElement(FocusTarget target) => target switch

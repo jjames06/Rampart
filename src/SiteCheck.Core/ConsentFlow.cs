@@ -78,6 +78,17 @@ public static class ConsentFlow
     public const string FirstUseNote =
         "Tick both permission boxes before each check. They clear after every check, so you confirm again before each check.";
 
+    /// <summary>
+    /// Shown near the boxes after a refused hostname. Nothing was checked and the boxes stay ticked,
+    /// so the cleared note would contradict what the person sees.
+    /// </summary>
+    public const string KeptNote =
+        "Nothing was checked, so both permission boxes stay ticked. Correct the hostname, then choose Check this hostname. The boxes clear after each check that runs.";
+
+    /// <summary>The note beside the boxes after a press that reached Checker: cleared, or kept after a refused hostname.</summary>
+    public static string NoteAfterCheck(RunOutcome outcome) =>
+        ClearsConsent(outcome) ? ClearedNote : KeptNote;
+
     public const string HostnameMissingMessage = "Enter a public hostname such as www.example.com, then choose Check this hostname.";
 
     /// <summary>

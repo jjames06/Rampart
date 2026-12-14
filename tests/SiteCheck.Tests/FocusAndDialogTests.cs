@@ -127,6 +127,77 @@ public class FocusAndDialogTests
         Assert.Contains("Key.Escape", body, StringComparison.Ordinal);
         Assert.Contains("window.Close()", body, StringComparison.Ordinal);
         Assert.Contains("window.Closed", body, StringComparison.Ordinal);
-        Assert.Contains(".Focus()", body, StringComparison.Ordinal);
+        Assert.Contains("opener?.Focus(", body, StringComparison.Ordinal);
+    }
+    private static string FinallyOfRun(string code, string runSignature, string nextMethod)
+    {
+        var fin = code.IndexOf("finally", code.IndexOf(runSignature, StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.True(fin >= 0);
+        return code[fin..code.IndexOf(nextMethod, fin, StringComparison.Ordinal)];
+    }
+
+    [Fact]
+    public void Windows_note_after_a_check_is_polite_and_comes_after_the_focus_move()
+    {
+        // UIA Assertive interrupts the screen reader; right after focus moves it can cut off the
+        // name of the box that just took focus. After a check the note is not urgent: polite, and
+        // raised only after the move. The unticked press keeps assertive (it answers the press).
+        var code = Read(Wpf);
+        var block = FinallyOfRun(code, "private async void Run_Click", "private UIElement FocusElement");
+        var focus = block.IndexOf("ConsentFlow.FocusAfterCheck(outcome)", StringComparison.Ordinal);
+        var note = block.IndexOf("Announce(ConsentNote, AutomationLiveSetting.Polite)", StringComparison.Ordinal);
+        Assert.True(focus >= 0 && note > focus, "The note must be announced politely after focus moves.");
+        Assert.DoesNotContain("AutomationLiveSetting.Assertive", block, StringComparison.Ordinal);
+        var start = code.IndexOf("case StartDecision.NeedConsent:", StringComparison.Ordinal);
+        var branch = code[start..code.IndexOf("case StartDecision.NeedHostname:", start, StringComparison.Ordinal)];
+        Assert.Contains("Announce(ConsentNote, AutomationLiveSetting.Assertive)", branch, StringComparison.Ordinal);
+        // Clearing the boxes no longer raises its own announcement before the move.
+        var clear = Method(code, "private void ClearConsentForNextCheck(");
+        Assert.DoesNotContain("Announce(", clear, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_status_is_set_after_focus_moves_at_the_end_of_a_check()
+    {
+        // Avalonia announces a live region when its text changes, so the result is written after
+        // the focus move (and after the move's retry), as WPF and MAUI announce it after the move.
+        var code = Read(Avalonia);
+        var block = FinallyOfRun(code, "private async void Run_Click", "private Control FocusElement");
+        var focus = block.IndexOf("ConsentFlow.FocusAfterCheck(outcome)", StringComparison.Ordinal);
+        var status = block.IndexOf("ShowResultAfterFocus(result)", StringComparison.Ordinal);
+        Assert.True(focus >= 0 && status > focus, "The status must be set after focus moves.");
+        var show = Method(code, "private void ShowResultAfterFocus(");
+        Assert.Contains("DispatcherPriority.Background", show, StringComparison.Ordinal);
+        Assert.Contains("StatusText.Text = result", show, StringComparison.Ordinal);
+        var run = Method(code, "private async void Run_Click(");
+        var tryAt = run.IndexOf("try", StringComparison.Ordinal);
+        var finAt = run.IndexOf("finally", StringComparison.Ordinal);
+        var body = run[tryAt..finAt];
+        Assert.DoesNotContain("StatusText.Text = SummaryBody.Text", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("StatusText.Text = ex.Message", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Maui_retries_a_refused_focus_move_after_layout()
+    {
+        // Stop this check is made visible a moment before focus moves to it; the first Focus()
+        // can be refused until layout runs, so it is tried once more, as WPF and Avalonia do.
+        var code = Read(Maui);
+        var move = Method(code, "private void MoveFocus(");
+        Assert.Contains("Dispatcher.Dispatch(", move, StringComparison.Ordinal);
+        Assert.Contains("IsVisible", move, StringComparison.Ordinal);
+        Assert.Contains("IsEnabled", move, StringComparison.Ordinal);
+        Assert.Contains("MoveFocus(ConsentFlow.FocusWhenCheckStarts)", code, StringComparison.Ordinal);
+        Assert.Contains("MoveFocus(ConsentFlow.FocusAfterCheck(outcome))", code, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(Wpf)]
+    [InlineData(Avalonia)]
+    public void Note_beside_the_boxes_after_a_check_fits_the_outcome(string file)
+    {
+        // After a refused hostname the boxes stay ticked, so "the boxes are cleared after every
+        // check" would be wrong next to two ticked boxes.
+        Assert.Contains("ConsentNote.Text = ConsentFlow.NoteAfterCheck(outcome)", Read(file), StringComparison.Ordinal);
     }
 }

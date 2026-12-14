@@ -28,10 +28,16 @@ public partial class MainWindow : Window
 {
     private CheckReport? _report;
     private CancellationTokenSource? _runCts;
+    // True when the last input was a key press, false after a pointer press. A focus move made by
+    // code passes NavigationMethod.Tab only after a key press, so the focus ring shows for keyboard
+    // users and not after a click.
+    private bool _keyboardLast = true;
 
     public MainWindow()
     {
         InitializeComponent();
+        AddHandler(KeyDownEvent, (_, _) => _keyboardLast = true, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, (_, _) => _keyboardLast = false, RoutingStrategies.Tunnel, handledEventsToo: true);
         PermissionBox.IsCheckedChanged += Consent_Changed;
         LawBox.IsCheckedChanged += Consent_Changed;
         HostBox.TextChanged += (_, _) => UpdateRunHint();
@@ -76,11 +82,11 @@ public partial class MainWindow : Window
                 // Shown once, in the note beside the boxes; the status line keeps what it said before.
                 var missing = ConsentFlow.MissingConsentMessage(owner, law);
                 ConsentNote.Text = missing;
-                (owner ? LawBox : PermissionBox).Focus();
+                (owner ? LawBox : PermissionBox).Focus(HowFocusMoves());
                 return;
             case StartDecision.NeedHostname:
                 StatusText.Text = ConsentFlow.HostnameMissingMessage;
-                HostBox.Focus();
+                HostBox.Focus(HowFocusMoves());
                 return;
         }
 
@@ -97,6 +103,9 @@ public partial class MainWindow : Window
         _report = null;
         var progress = new Progress<string>(msg => StatusText.Text = msg);
         var outcome = RunOutcome.Failed;
+        // The result for the status line. It is written only after focus moves (ShowResultAfterFocus),
+        // because Avalonia announces the live region when its text changes.
+        string result = "The check did not finish. Confirm the hostname is public, that you have permission, and try again.";
         try
         {
             var report = await Checker.RunAsync(host, progress, ct, SelectedScope());
@@ -114,24 +123,24 @@ public partial class MainWindow : Window
                 : $"{report.NextSteps.Count} next step{(report.NextSteps.Count == 1 ? "" : "s")} apply to this run.";
             SummaryBody.Text = $"Checked {report.CheckedAt:yyyy-MM-dd HH:mm} UTC using {string.Join(", ", report.PublicAddresses)}. {attn} need attention, {missing} not found, {incomplete} could not complete, {present} present. {extra}";
             SummaryBox.IsVisible = true;
-            StatusText.Text = SummaryBody.Text;
+            result = SummaryBody.Text;
             CopyButton.IsEnabled = true;
             SaveButton.IsEnabled = true;
         }
         catch (OperationCanceledException)
         {
             outcome = RunOutcome.Stopped;
-            StatusText.Text = "The check was stopped. Nothing further was requested from the hostname.";
+            result = "The check was stopped. Nothing further was requested from the hostname.";
         }
         catch (CheckException ex)
         {
             outcome = ConsentFlow.OutcomeForRefusal(host);
-            StatusText.Text = ex.Message;
+            result = ex.Message;
         }
         catch (Exception)
         {
             outcome = RunOutcome.Failed;
-            StatusText.Text = "The check did not finish. Confirm the hostname is public, that you have permission, and try again.";
+            result = "The check did not finish. Confirm the hostname is public, that you have permission, and try again.";
         }
         finally
         {
@@ -142,13 +151,32 @@ public partial class MainWindow : Window
             {
                 PermissionBox.IsChecked = false;
                 LawBox.IsChecked = false;
-                ConsentNote.Text = ConsentFlow.ClearedNote;
             }
+            // The note fits what happened: cleared, or kept after a refused hostname.
+            ConsentNote.Text = ConsentFlow.NoteAfterCheck(outcome);
             UpdateRunEnabled();
-            // Stop this check is now hidden: move focus to the next step.
+            // Stop this check is now hidden: move focus to the next step, then write the result so
+            // it is announced after the focused control, as in the Windows and phone apps.
             MoveFocus(ConsentFlow.FocusAfterCheck(outcome));
+            ShowResultAfterFocus(result);
         }
     }
+
+    /// <summary>
+    /// Writes the result to the status line after focus has moved. Background priority runs after
+    /// the focus retry in MoveFocus (Loaded), so the live region changes last. Skipped if a new
+    /// check has already started.
+    /// </summary>
+    private void ShowResultAfterFocus(string result)
+    {
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (_runCts is null) StatusText.Text = result;
+        }, Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    /// <summary>Tab after a key press (the focus ring shows), Pointer after a click (it does not).</summary>
+    private NavigationMethod HowFocusMoves() => _keyboardLast ? NavigationMethod.Tab : NavigationMethod.Pointer;
 
     private Control FocusElement(FocusTarget target) => target switch
     {
@@ -161,10 +189,11 @@ public partial class MainWindow : Window
     private void MoveFocus(FocusTarget target)
     {
         var element = FocusElement(target);
-        if (element.Focus()) return;
+        var how = HowFocusMoves();
+        if (element.Focus(how)) return;
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            if (element.IsEffectivelyVisible && element.IsEffectivelyEnabled) element.Focus();
+            if (element.IsEffectivelyVisible && element.IsEffectivelyEnabled) element.Focus(how);
         }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
@@ -265,7 +294,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             window.Close();
         };
-        window.Closed += (_, _) => opener?.Focus();
+        window.Closed += (_, _) => opener?.Focus(HowFocusMoves());
         window.Show(this);
     }
 
