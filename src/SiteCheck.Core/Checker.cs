@@ -1169,13 +1169,17 @@ public static class Checker
     }
 
     /// <summary>
-    /// security.txt and robots.txt. 2xx with a body is Present; 404 and 410 are Not found;
-    /// a redirect is not followed, so it is Could not complete with where it pointed (RFC 9116 and
-    /// RFC 9309 both allow one); 401 or 403 is Needs attention, because a file meant for everyone
-    /// was refused; anything else is Could not complete.
+    /// security.txt and robots.txt. A redirect (301, 302, 303, 307, 308) is not followed, so it is
+    /// Could not complete with where it pointed (RFC 9116 and RFC 9309 both allow one).
+    /// robots.txt: any 4xx except 429 is Not found, because RFC 9309 section 2.3.1.3 treats it as
+    /// unavailable (crawlers may crawl everything, as with no file). security.txt: 404 or 410 is
+    /// Not found, 401 or 403 is Not found worded "refused or not found", and a 200 is Present only
+    /// when it is a plain text file with a Contact line (RFC 9116 section 2.5.3). Anything else is
+    /// Could not complete.
     /// </summary>
     internal static Finding PublicFileFinding(string title, HttpResult result, string method)
     {
+        const string hygiene = "This is a public RFC or convention file. Its absence is hygiene, not a breach.";
         var robots = title.Equals("robots.txt", StringComparison.OrdinalIgnoreCase);
         if (result.Status is null)
         {
@@ -1183,51 +1187,88 @@ public static class Checker
                 "A timeout is not proof the file is missing.");
         }
 
-        if (result.Status is >= 300 and < 400)
+        var status = result.Status.Value;
+        if (status is 301 or 302 or 303 or 307 or 308)
         {
             return new Finding(
                 title,
                 FindingState.Incomplete,
-                title + " answered HTTP " + result.Status + " with " + LocationOf(result) + ". Rampart does not follow redirects, so it did not read the file at that address. "
+                title + " answered HTTP " + status + " with " + LocationOf(result) + ". Rampart does not follow redirects, so it did not read the file at that address. "
                     + (robots
-                        ? "RFC 9309 says crawlers should follow up to five redirects, so a robots.txt there still counts."
+                        ? "RFC 9309 section 2.3.1.2 says crawlers \"SHOULD follow at least five consecutive redirects\", so a robots.txt at the end of the redirect still counts."
                         : "RFC 9116 allows security.txt to redirect, and asks people to check where a redirect leads before they trust the file."),
                 method,
                 "A redirect is neither a missing file nor a published one until the target is read.");
         }
 
-        switch (PathAnswer.Classify(result.Status))
+        if (robots && status is >= 400 and < 500 && status != 429)
+        {
+            var what = status switch
+            {
+                401 or 403 => "robots.txt was refused (HTTP " + status + "). ",
+                404 or 410 => "robots.txt was not found (HTTP " + status + "). ",
+                _ => "robots.txt answered HTTP " + status + ". "
+            };
+            return new Finding(title, FindingState.NotFound,
+                what + "RFC 9309 section 2.3.1.3 treats any 4xx answer as unavailable: crawlers may then crawl everything, the same as with no robots.txt.",
+                method,
+                status is 401 or 403
+                    ? "A refusal can be a firewall or CDN rule rather than the site itself. Rampart did not sign in. " + hygiene
+                    : hygiene);
+        }
+
+        var kind = status is >= 300 and < 400 ? PathAnswerKind.Unclear : PathAnswer.Classify(status);
+        switch (kind)
         {
             case PathAnswerKind.Unclear:
-                return UnclearFileFinding(title, title, result.Status, method,
-                    robots && result.Status is >= 500 and < 600
+                return UnclearFileFinding(title, title, status, method,
+                    robots && status is >= 500 and < 600
                         ? "Under RFC 9309, crawlers treat a server error on robots.txt as \"do not crawl anything\" until it answers again."
                         : null);
             case PathAnswerKind.Refused:
-                return new Finding(
-                    title,
-                    FindingState.Attention,
-                    title + " was refused (HTTP " + result.Status + "). It is meant to be read by anyone, without signing in. "
-                        + (robots
-                            ? "Under RFC 9309 crawlers treat a refused robots.txt like a missing one, so no crawl rules apply."
-                            : "People who want to report a security problem cannot read it."),
+                return new Finding(title, FindingState.NotFound,
+                    title + " was refused or not found (HTTP " + status + "). It is meant to be read by anyone without signing in, so people who want to report a security problem cannot read it.",
                     method,
-                    "A refusal can be a firewall or CDN rule rather than the site itself. Rampart did not sign in.");
+                    "A refusal can be a firewall or CDN rule rather than the site itself. Rampart did not sign in. " + hygiene);
             case PathAnswerKind.NotFound:
                 return new Finding(title, FindingState.NotFound,
-                    title + " was not found (HTTP " + result.Status + ").",
+                    title + " was not found (HTTP " + status + ").",
                     method,
-                    "This is a public RFC or convention file. Its absence is hygiene, not a breach.");
+                    hygiene);
         }
 
-        var ok = !string.IsNullOrWhiteSpace(result.Body);
-        return new Finding(
-            title,
-            ok ? FindingState.Present : FindingState.NotFound,
-            ok ? $"{title} answered HTTP {result.Status} on this public address." : $"{title} answered HTTP {result.Status} with an empty body.",
-            method,
-            "This is a public RFC or convention file. Its absence is hygiene, not a breach.");
+        if (string.IsNullOrWhiteSpace(result.Body))
+        {
+            return new Finding(title, FindingState.NotFound,
+                title + " answered HTTP " + status + " with an empty body.", method, hygiene);
+        }
+
+        if (!robots)
+        {
+            if (result.Body.TrimStart().StartsWith("<", StringComparison.Ordinal))
+            {
+                return new Finding(title, FindingState.NotFound,
+                    "security.txt answered HTTP " + status + " with an HTML page, not a security.txt file. RFC 9116 asks for a plain text file, so this does not count as published.",
+                    method,
+                    "Many sites answer every address with their main web page. " + hygiene);
+            }
+            if (!SecurityTxtContact.IsMatch(result.Body))
+            {
+                return new Finding(title, FindingState.NotFound,
+                    "security.txt answered HTTP " + status + " but has no Contact line, which RFC 9116 section 2.5.3 requires, so it is not a valid file.",
+                    method,
+                    hygiene);
+            }
+        }
+
+        return new Finding(title, FindingState.Present,
+            title + " answered HTTP " + status + " on this public address.", method, hygiene);
     }
+
+    private static readonly System.Text.RegularExpressions.Regex SecurityTxtContact = new(
+        @"^[ \t]*Contact:[ \t]*\S",
+        System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant,
+        TimeSpan.FromMilliseconds(100));
 
     private static async Task<Finding> LookupDnssecAsync(string hostname, CancellationToken ct)
     {

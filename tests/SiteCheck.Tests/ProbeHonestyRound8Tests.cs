@@ -73,21 +73,7 @@ public class ProbeHonestyRound8Tests
         Assert.Contains("https://www.example.com/robots.txt", f.Observation);
     }
 
-    [Theory]
-    [InlineData("security.txt", 401)]
-    [InlineData("security.txt", 403)]
-    [InlineData("robots.txt", 401)]
-    [InlineData("robots.txt", 403)]
-    public void A_refused_public_file_needs_attention_and_says_refused(string title, int status)
-    {
-        var f = Checker.PublicFileFinding(title, R(status), "m");
-        Assert.Equal(FindingState.Attention, f.State);
-        Assert.Contains("refused", f.Observation);
-        Assert.Contains("HTTP " + status, f.Observation);
-        var steps = FixGuides.Ensure(new[] { f }, Array.Empty<NextStep>(), "example.com", Origin, false, false, false, false);
-        var step = Assert.Single(steps, s => s.Related == title);
-        Assert.Contains(step.Lines!, l => l.Text.Contains("401 or 403", StringComparison.Ordinal));
-    }
+    // Round 9: a refused security.txt or robots.txt is Not found (see ProbeHonestyRound9Tests).
 
     [Theory]
     [InlineData("security.txt", 404)]

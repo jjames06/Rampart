@@ -152,7 +152,7 @@ public static class FixGuides
 
     /// <summary>
     /// security.txt and robots.txt cards that are not a plain miss: a redirect Rampart did not
-    /// follow (RFC 9116 and RFC 9309 both allow one), or a 401 or 403 on a file meant for everyone.
+    /// follow (RFC 9116 and RFC 9309 both allow one), or a 401 or 403 (Not found, worded refused) on a file meant for everyone.
     /// Null for every other card, which keeps its usual lines.
     /// </summary>
     private static IReadOnlyList<FixLine>? PublicFileLines(Finding f, string hostname)
@@ -173,7 +173,7 @@ public static class FixGuides
                     : "To remove any doubt, serve the file directly at this address with HTTP 200. RFC 9116 says the /.well-known/ copy is the one that counts.")
             };
         }
-        if (f.State == FindingState.Attention && f.Observation.Contains("was refused", StringComparison.Ordinal))
+        if (f.State == FindingState.NotFound && f.Observation.Contains("refused", StringComparison.Ordinal))
         {
             return new[]
             {

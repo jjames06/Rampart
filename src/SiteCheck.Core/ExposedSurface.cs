@@ -40,7 +40,7 @@ public static class ExposedSurface
             return new Finding(
                 "Private files",
                 FindingState.Attention,
-                "These paths answered 200 with a non-HTML body, or with a page that looks like real phpinfo or server status output: " + string.Join(", ", leaked) + ". Status per path: " + PathAnswer.StatusList(mine.Select(h => (h.Path, h.Status))) + ".",
+                "These paths answered 200 with a non-HTML body, or with a page Rampart recognises as phpinfo() or Apache server-status output: " + string.Join(", ", leaked) + ". Status per path: " + PathAnswer.StatusList(mine.Select(h => (h.Path, h.Status))) + ".",
                 "GET each allowlisted path on the same public address, redirects disabled, body capped at 8 KB.",
                 "A custom backup name is not found this way. Other HTML responses, including HTML 404 pages that still return 200, are not counted as leaks, because Rampart cannot tell a real page from a friendly error page by the body alone.");
         }
@@ -63,7 +63,7 @@ public static class ExposedSurface
             return new Finding(
                 "Private files",
                 FindingState.Incomplete,
-                "No path that answered returned a non-HTML 200 body or a phpinfo or server status page, but "
+                "No path that answered returned a non-HTML 200 body or a page Rampart recognises as phpinfo() or Apache server-status output, but "
                     + PathAnswer.CouldNotConfirm("every private-file path", rows),
                 "GET each allowlisted path on the same public address, redirects disabled, body capped at 8 KB.",
                 PathAnswer.UnclearCaveat);
@@ -72,7 +72,7 @@ public static class ExposedSurface
         return new Finding(
             "Private files",
             FindingState.Present,
-            "No path returned a non-HTML 200 body or a phpinfo or server status page: " + PathAnswer.StatusList(rows) + ".",
+            "No path returned a non-HTML 200 body or a page Rampart recognises as phpinfo() or Apache server-status output: " + PathAnswer.StatusList(rows) + ".",
             "GET each allowlisted path on the same public address, redirects disabled, body capped at 8 KB.",
             PathAnswer.AnyRefused(rows)
                 ? "A 401 or 403 is a refusal, not proof the file is absent, but it was not served to a signed-out visitor. A custom backup filename is not found this way."
@@ -88,14 +88,27 @@ public static class ExposedSurface
     }
 
     /// <summary>
-    /// Real phpinfo() output: its own title ("phpinfo()" or "PHP 8.3.6 - phpinfo()") plus the
-    /// "PHP Version" heading and its e/v table cells. An article or soft 404 that only names
-    /// phpinfo in prose has none of that structure.
+    /// Real phpinfo() output, recognised by its own title ("phpinfo()" or "PHP 8.3.6 - phpinfo()")
+    /// plus either (a) the "PHP Version" heading and its e/v table cells, or (b) in the first 2 KB,
+    /// PHP's fixed robots meta tag and its ".e" table cell style. (b) covers pages where a large
+    /// logo, such as PHP's April 1 image, pushes the table past the 8 KB body cap. An article or
+    /// soft 404 that only names phpinfo in prose has neither combination.
     /// </summary>
-    internal static bool LooksLikePhpInfo(string body) =>
-        PhpInfoTitle.IsMatch(body)
-        && body.Contains("PHP Version", StringComparison.Ordinal)
-        && body.Contains("<td class=\"e\">", StringComparison.Ordinal);
+    internal static bool LooksLikePhpInfo(string body)
+    {
+        if (!PhpInfoTitle.IsMatch(body)) return false;
+        if (body.Contains("PHP Version", StringComparison.Ordinal)
+            && body.Contains("<td class=\"e\">", StringComparison.Ordinal)) return true;
+        var head = body.Length > 2048 ? body[..2048] : body;
+        return PhpInfoTitle.IsMatch(head)
+            && head.Contains("<meta name=\"ROBOTS\" content=\"NOINDEX,NOFOLLOW,NOARCHIVE\"", StringComparison.Ordinal)
+            && PhpInfoStyle.IsMatch(head);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex PhpInfoStyle = new(
+        @"\.e\s*\{\s*background-color:\s*#(ccf|ccccff)\b",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.IgnoreCase,
+        TimeSpan.FromMilliseconds(100));
 
     /// <summary>Apache mod_status: its fixed title plus the "Apache Server Status for" heading and the "Server Version:" line.</summary>
     internal static bool LooksLikeApacheStatus(string body) =>

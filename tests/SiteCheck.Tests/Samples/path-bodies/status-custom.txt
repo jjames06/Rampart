@@ -1,0 +1,1 @@
+<html><head><title>Server Status</title></head><body><h1>Server status</h1><p>Uptime 12 days. Requests/sec 4.1. Workers busy 3 idle 47.</p><table><tr><td>pid</td><td>client</td><td>vhost</td><td>request</td></tr></table></body></html>
