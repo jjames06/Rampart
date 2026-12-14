@@ -37,6 +37,17 @@ public enum StartDecision
     NeedHostname,
 }
 
+/// <summary>Where keyboard focus is when Enter is pressed. The shell maps its own controls to this.</summary>
+public enum EnterTarget
+{
+    /// <summary>The hostname box.</summary>
+    HostnameBox,
+    /// <summary>Either permission box.</summary>
+    PermissionBox,
+    /// <summary>Any other control (buttons, links, scope choices, the protect box, results).</summary>
+    Other,
+}
+
 /// <summary>
 /// See docs/CODEMAP.md. The confirmation is per check: "I operate this hostname" is a statement
 /// about one site, so it is asked again for every check. The two boxes are the only gate, the
@@ -54,6 +65,14 @@ public static class ConsentFlow
         "Tick both permission boxes before each check. They clear after every check, so you confirm again for each site.";
 
     public const string HostnameMissingMessage = "Enter a public hostname such as www.example.com, then choose Check this hostname.";
+
+    /// <summary>
+    /// True when Enter should act as Check this hostname: only from the hostname box or a
+    /// permission box, and never while a check runs. Every other control keeps its own Enter
+    /// behaviour, so Enter on Save report opens the save dialog instead of the permission prompt.
+    /// </summary>
+    public static bool EnterStartsCheck(EnterTarget focus, bool running) =>
+        !running && focus is EnterTarget.HostnameBox or EnterTarget.PermissionBox;
 
     /// <summary>Decide what a press of Check this hostname does. Consent is checked first.</summary>
     public static StartDecision Decide(bool ownerTicked, bool lawTicked, string? hostText)

@@ -147,4 +147,26 @@ public class ConsentFlowTests
             Assert.DoesNotContain("IsEnabled=\"False\"", tag, StringComparison.Ordinal);
         }
     }
+    [Theory]
+    [InlineData(EnterTarget.HostnameBox, false, true)]
+    [InlineData(EnterTarget.PermissionBox, false, true)]
+    [InlineData(EnterTarget.Other, false, false)]
+    [InlineData(EnterTarget.HostnameBox, true, false)]
+    [InlineData(EnterTarget.PermissionBox, true, false)]
+    public void Enter_starts_a_check_only_from_the_hostname_or_permission_boxes(EnterTarget focus, bool running, bool expected)
+    {
+        // Enter on Save report, Copy report, Open report, Stop this check or a footer link must
+        // activate that control, not run the permission prompt.
+        Assert.Equal(expected, ConsentFlow.EnterStartsCheck(focus, running));
+    }
+
+    [Fact]
+    public void Windows_shell_does_not_treat_Enter_as_Check_everywhere()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "SiteCheck.sln"))) dir = dir.Parent;
+        var code = File.ReadAllText(Path.Combine(dir!.FullName, "src/SiteCheck.App/MainWindow.xaml.cs"));
+        Assert.DoesNotContain("e.Key == Key.Enter && RunButton.IsEnabled", code, StringComparison.Ordinal);
+        Assert.Contains("ConsentFlow.EnterStartsCheck(", code, StringComparison.Ordinal);
+    }
 }

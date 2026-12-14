@@ -1,7 +1,7 @@
 // CODEMAP FILE: src/SiteCheck.App/MainWindow.xaml.cs
 // Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
 // Role: Windows WPF shell for Rampart.exe. Consent → Checker.RunAsync → FindingGuide → ReportProtect on save.
-// Called by: User. Enter runs, Escape cancels.
+// Called by: User. Enter in the hostname box or a permission box runs a check (ConsentFlow.EnterStartsCheck); Escape stops a running check.
 // Calls: SiteCheck.Core only for the actual check.
 // Invariants: Must stay in lockstep with Desktop and Maui (same cards, same how-to). Do not add Windows-only findings.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
@@ -52,11 +52,21 @@ public partial class MainWindow : Window
             Cancel_Click(sender, e);
             return;
         }
-        if (e.Key == Key.Enter && RunButton.IsEnabled)
+        // Enter means Check this hostname only from the hostname box or a permission box.
+        // Everywhere else (Save report, Copy report, Open report, Stop this check, footer links)
+        // the focused control keeps its own Enter behaviour.
+        if (e.Key == Key.Enter && ConsentFlow.EnterStartsCheck(EnterTargetOf(), _runCts is not null))
         {
             e.Handled = true;
             Run_Click(sender, e);
         }
+    }
+
+    private EnterTarget EnterTargetOf()
+    {
+        if (HostBox?.IsKeyboardFocusWithin == true) return EnterTarget.HostnameBox;
+        if (PermissionBox?.IsKeyboardFocusWithin == true || LawBox?.IsKeyboardFocusWithin == true) return EnterTarget.PermissionBox;
+        return EnterTarget.Other;
     }
 
     private void Consent_Changed(object sender, RoutedEventArgs e)
