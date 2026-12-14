@@ -1152,13 +1152,23 @@ public static class Checker
         return new SpfResult(names, found.Length == 0 ? null : string.Join(", ", found));
     }
 
-    private static Finding PublicFileFinding(string title, HttpResult result, string method)
+    /// <summary>A public file answered 429, 5xx or another status that proves nothing: Incomplete, never NotFound.</summary>
+    private static Finding UnclearFileFinding(string title, string file, int? status, string method) =>
+        new(title, FindingState.Incomplete,
+            file + " answered " + PathAnswer.Reason(status) + ", so Rampart could not tell whether it is published. " + PathAnswer.TryAgain,
+            method,
+            PathAnswer.UnclearCaveat);
+
+    internal static Finding PublicFileFinding(string title, HttpResult result, string method)
     {
         var ok = result.Status is >= 200 and < 300 && !string.IsNullOrWhiteSpace(result.Body);
         if (result.Status is null)
         {
             return new Finding(title, FindingState.Incomplete, result.Note, method,
                 "A timeout is not proof the file is missing.");
+        }        if (PathAnswer.Classify(result.Status) == PathAnswerKind.Unclear)
+        {
+            return UnclearFileFinding(title, title, result.Status, method);
         }
         return new Finding(
             title,
@@ -1720,7 +1730,7 @@ public static class Checker
             "Omitting the header entirely is also correct.");
     }
 
-    private static Finding MtaStsFileFinding(HttpResult result)
+    internal static Finding MtaStsFileFinding(HttpResult result)
     {
         var ok = result.Status is >= 200 and < 300
             && result.Body != null
@@ -1730,6 +1740,11 @@ public static class Checker
             return new Finding("MTA-STS policy", FindingState.Incomplete, result.Note,
                 "GET /.well-known/mta-sts.txt on the same public address.",
                 "A timeout is not proof the file is missing.");
+        }
+        if (PathAnswer.Classify(result.Status) == PathAnswerKind.Unclear)
+        {
+            return UnclearFileFinding("MTA-STS policy", "mta-sts.txt", result.Status,
+                "GET /.well-known/mta-sts.txt on the same public address.");
         }
         return new Finding(
             "MTA-STS policy",
@@ -1743,13 +1758,18 @@ public static class Checker
             "MTA-STS is for inbound SMTP on the apex. It does not replace SPF, DKIM, or DMARC. The policy host is a subdomain of the attested apex, not a third-party name.");
     }
 
-    private static Finding ChangePasswordFinding(HttpResult result)
+    internal static Finding ChangePasswordFinding(HttpResult result)
     {
         if (result.Status is null)
         {
             return new Finding("change-password", FindingState.Incomplete, result.Note,
                 "GET /.well-known/change-password on the same public address.",
                 "A timeout is not proof the well-known URL is missing.");
+        }
+        if (PathAnswer.Classify(result.Status) == PathAnswerKind.Unclear)
+        {
+            return UnclearFileFinding("change-password", "change-password", result.Status,
+                "GET /.well-known/change-password on the same public address.");
         }
         var ok = result.Status is >= 200 and < 400;
         return new Finding(

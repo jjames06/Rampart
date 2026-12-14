@@ -3,7 +3,7 @@
 // Role: Allowlisted GET of paths that should 404: /.env, /.git/HEAD, phpinfo, wp-config, server-status, etc. Kits bake these 404s in @oli/site-kit blocked-paths.
 // Called by: Checker. Tests in ExposedSurfaceTests.
 // Calls: Shared ProbeNamedPathsAsync.
-// Invariants: GET only. A 200 with secret-shaped body is Attention. A 403 is not proof of absence. Never follow to an open directory index exploit.
+// Invariants: GET only. A 200 with secret-shaped body is Attention. A 403 is not proof of absence. No answer, 429 or 5xx on any path is Incomplete (PathAnswer), never Present. Never follow to an open directory index exploit.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
 // Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
@@ -45,22 +45,38 @@ public static class ExposedSurface
                 "A custom backup name is not found this way. HTML responses, including HTML 404 pages that still return 200, are treated as not leaked.");
         }
 
+        var rows = mine.Select(h => (h.Path, h.Status)).ToArray();
         if (mine.Length == 0 || mine.All(h => h.Status is null))
         {
             return new Finding(
                 "Private files",
                 FindingState.Incomplete,
-                "None of the private-file paths completed.",
+                "Rampart could not confirm any private-file path. None of the requests completed"
+                    + (mine.Length == 0 ? ". " : ": " + PathAnswer.StatusList(rows) + ". ")
+                    + PathAnswer.TryAgain,
                 "GET each allowlisted path on the same public address, redirects disabled, body capped at 8 KB.",
-                "A timeout is not proof a file is present.");
+                "A timeout is not proof a file is present or absent.");
+        }
+
+        if (PathAnswer.AnyUnclear(rows))
+        {
+            return new Finding(
+                "Private files",
+                FindingState.Incomplete,
+                "No private file was served on the paths that answered, but "
+                    + PathAnswer.CouldNotConfirm("every private-file path", rows),
+                "GET each allowlisted path on the same public address, redirects disabled, body capped at 8 KB.",
+                PathAnswer.UnclearCaveat);
         }
 
         return new Finding(
             "Private files",
             FindingState.Present,
-            "Common private-file paths did not return a short 200 body: " + string.Join(", ", Paths) + ".",
+            "Common private-file paths did not return a short 200 body: " + PathAnswer.StatusList(rows) + ".",
             "GET each allowlisted path on the same public address, redirects disabled, body capped at 8 KB.",
-            "A custom backup filename is not found this way.");
+            PathAnswer.AnyRefused(rows)
+                ? "A 401 or 403 is a refusal, not proof the file is absent, but it was not served to a signed-out visitor. A custom backup filename is not found this way."
+                : "A custom backup filename is not found this way.");
     }
 
     public static bool LooksLeaked(FileHit hit)

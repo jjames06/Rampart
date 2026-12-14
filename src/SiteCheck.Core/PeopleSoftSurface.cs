@@ -49,12 +49,30 @@ public static class PeopleSoftSurface
             .ToArray();
         var cookieHint = cookies.Any(c => c.StartsWith("PSJSESSIONID", StringComparison.OrdinalIgnoreCase));
 
+        var rows = hits
+            .Where(h => Paths.Contains(h.Path, StringComparer.Ordinal))
+            .Select(h => (h.Path, h.Status))
+            .ToArray();
+        if (live.Length == 0 && !cookieHint && (rows.Length == 0 || PathAnswer.AnyUnclear(rows)))
+        {
+            return new Finding(
+                "Oracle PeopleSoft",
+                FindingState.Incomplete,
+                rows.Length == 0
+                    ? "Rampart could not confirm the PeopleSoft paths: none of the requests completed. " + PathAnswer.TryAgain
+                    : "No PeopleSoft portal chrome was seen on the paths that answered, and no PSJSESSIONID cookie was present, but "
+                        + PathAnswer.CouldNotConfirm("every PeopleSoft path", rows),
+                "GET allowlisted PeopleSoft paths on the same public address, redirects disabled. Cookies were also read.",
+                PathAnswer.UnclearCaveat);
+        }
+
         if (live.Length == 0 && !cookieHint)
         {
             return new Finding(
                 "Oracle PeopleSoft",
                 FindingState.Present,
-                "No common public PeopleSoft portal paths answered with PeopleSoft portal chrome, and no PSJSESSIONID cookie was present.",
+                "No common public PeopleSoft portal paths answered with PeopleSoft portal chrome, and no PSJSESSIONID cookie was present. Status per path: "
+                    + PathAnswer.StatusList(rows) + ".",
                 "GET allowlisted PeopleSoft paths on the same public address, redirects disabled. Cookies were also read. Copy that names PeopleSoft on a brochure is ignored.",
                 "A renamed portal URL is not found this way. Absence is not clearance for other Oracle products.");
         }

@@ -161,8 +161,9 @@ public static class FixGuides
         }
         if (f.State == FindingState.Incomplete)
         {
-            lines.Add(L("The network step did not finish. Confirm the hostname is public, that this computer can reach port 443, and that a firewall is not blocking Rampart."));
-            lines.Add(L("Run the check again after the host answers. A timeout is not proof the control is missing."));
+            lines.Add(L("The network step did not finish, or the host answered with a rate limit (HTTP 429), a server error (HTTP 5xx) or another status that proves nothing. When the card is about paths, it lists each path and what it answered."));
+            lines.Add(L("Confirm the hostname is public, that this computer can reach port 443, and that a firewall is not blocking Rampart."));
+            lines.Add(L("Run the check again later, after the host answers normally. A timeout or an error is not proof the control is missing or present."));
             return lines;
         }
         if (nextJs)
