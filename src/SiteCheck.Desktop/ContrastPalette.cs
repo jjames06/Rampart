@@ -143,8 +143,11 @@ public static class ContrastPalette
 
     private static readonly object Absent = new();
 
-    /// <summary>The example text's opacity: the theme's 0.5 in normal mode, full strength in high contrast.</summary>
-    public const string PlaceholderOpacityKey = "PlaceholderOpacity";
+    /// <summary>
+    /// The Fluent theme's opacity for the hostname box's example text. Not set in normal mode (the theme's 0.5);
+    /// 1 in high contrast. It is a theme resource because the template's own value wins over any style.
+    /// </summary>
+    public const string PlaceholderOpacityKey = "TextControlPlaceholderOpacity";
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IResourceDictionary, Dictionary<string, object?>> Snapshots = new();
 
@@ -176,7 +179,9 @@ public static class ContrastPalette
             return taken;
         });
         var opacity = snapshot[PlaceholderOpacityKey];
-        if (opacity != Absent) resources[PlaceholderOpacityKey] = highContrast ? 1.0 : opacity;
+        if (highContrast) resources[PlaceholderOpacityKey] = 1.0;
+        else if (opacity == Absent) resources.Remove(PlaceholderOpacityKey);
+        else resources[PlaceholderOpacityKey] = opacity;
         foreach (var (key, role) in Roles.Concat(FluentRoles))
         {
             var normal = snapshot[key];

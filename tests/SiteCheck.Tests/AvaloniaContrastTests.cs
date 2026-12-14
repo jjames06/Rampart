@@ -12,6 +12,7 @@ using SiteCheck.Desktop;
 
 namespace SiteCheck.Tests;
 
+[Collection("avalonia")]
 public class AvaloniaContrastTests
 {
     private static string Read(string file)
@@ -69,35 +70,38 @@ public class AvaloniaContrastTests
     [Fact]
     public void Normal_mode_keeps_the_exact_App_axaml_colours_and_high_contrast_uses_the_system_roles()
     {
-        var expected = AxamlColours();
-        var res = LoadAppResources();
-        void CheckNormal(string when)
+        AvaloniaHeadless.Run(() =>
         {
-            foreach (var (key, value) in expected)
+            var expected = AxamlColours();
+            var res = LoadAppResources();
+            void CheckNormal(string when)
+            {
+                foreach (var (key, value) in expected)
+                {
+                    Assert.True(res.TryGetValue(key, out var v), key);
+                    var brush = Assert.IsAssignableFrom<ISolidColorBrush>(v);
+                    Assert.True(string.Equals(value, Hex(brush.Color), StringComparison.OrdinalIgnoreCase), $"{when}: {key} is {Hex(brush.Color)}, App.axaml says {value}");
+                }
+                foreach (var key in ContrastPalette.FluentRoles.Keys) Assert.False(res.ContainsKey(key), $"{when}: {key} should be left to the Fluent theme");
+            }
+            CheckNormal("start");
+            ContrastPalette.Apply(res, highContrast: false, Simulated);
+            CheckNormal("normal apply");
+
+            ContrastPalette.Apply(res, highContrast: true, Simulated);
+            foreach (var (key, role) in ContrastPalette.Roles.Concat(ContrastPalette.FluentRoles))
             {
                 Assert.True(res.TryGetValue(key, out var v), key);
-                var brush = Assert.IsAssignableFrom<ISolidColorBrush>(v);
-                Assert.True(string.Equals(value, Hex(brush.Color), StringComparison.OrdinalIgnoreCase), $"{when}: {key} is {Hex(brush.Color)}, App.axaml says {value}");
+                Assert.Equal(ContrastPalette.ColorFor(role, Simulated), Assert.IsAssignableFrom<ISolidColorBrush>(v).Color);
             }
-            foreach (var key in ContrastPalette.FluentRoles.Keys) Assert.False(res.ContainsKey(key), $"{when}: {key} should be left to the Fluent theme");
-        }
-        CheckNormal("start");
-        ContrastPalette.Apply(res, highContrast: false, Simulated);
-        CheckNormal("normal apply");
+            Assert.Equal(Simulated.WindowText, ((ISolidColorBrush)res["FocusRingBrush"]!).Color);
+            Assert.Equal(Simulated.Window, ((ISolidColorBrush)res["CardBrush"]!).Color);
+            Assert.Equal(Simulated.Highlight, ((ISolidColorBrush)res["CheckBoxCheckBackgroundFillChecked"]!).Color);
+            Assert.Equal(Simulated.GrayText, ((ISolidColorBrush)res["GhostDisabledTextBrush"]!).Color);
 
-        ContrastPalette.Apply(res, highContrast: true, Simulated);
-        foreach (var (key, role) in ContrastPalette.Roles.Concat(ContrastPalette.FluentRoles))
-        {
-            Assert.True(res.TryGetValue(key, out var v), key);
-            Assert.Equal(ContrastPalette.ColorFor(role, Simulated), Assert.IsAssignableFrom<ISolidColorBrush>(v).Color);
-        }
-        Assert.Equal(Simulated.WindowText, ((ISolidColorBrush)res["FocusRingBrush"]!).Color);
-        Assert.Equal(Simulated.Window, ((ISolidColorBrush)res["CardBrush"]!).Color);
-        Assert.Equal(Simulated.Highlight, ((ISolidColorBrush)res["CheckBoxCheckBackgroundFillChecked"]!).Color);
-        Assert.Equal(Simulated.GrayText, ((ISolidColorBrush)res["GhostDisabledTextBrush"]!).Color);
-
-        ContrastPalette.Apply(res, highContrast: false, Simulated);
-        CheckNormal("after high contrast");
+            ContrastPalette.Apply(res, highContrast: false, Simulated);
+            CheckNormal("after high contrast");
+        });
     }
 
     private static double L(Color c)
@@ -148,18 +152,19 @@ public class AvaloniaContrastTests
     }
 
     [Fact]
-    public void The_placeholder_is_drawn_at_full_strength_in_high_contrast()
+    public void The_placeholder_opacity_resource_is_full_strength_only_in_high_contrast()
     {
-        var axaml = Read("src/SiteCheck.Desktop/App.axaml");
-        Assert.Matches("Selector=\"TextBox /template/ [^#\"]*#PART_Placeholder\">\\s*<Setter Property=\"Opacity\" Value=\"\\{DynamicResource PlaceholderOpacity\\}\"", axaml);
-        var res = LoadAppResources();
-        Assert.Equal(0.5, Assert.IsType<double>(res["PlaceholderOpacity"]));
-        ContrastPalette.Apply(res, highContrast: true, Simulated);
-        Assert.Equal(1.0, Assert.IsType<double>(res["PlaceholderOpacity"]));
-        Assert.Equal(Simulated.WindowText, ((ISolidColorBrush)res["TextControlPlaceholderForeground"]!).Color);
-        Assert.True(Ratio(Simulated.WindowText, Simulated.Window) >= 4.5);
-        ContrastPalette.Apply(res, highContrast: false, Simulated);
-        Assert.Equal(0.5, Assert.IsType<double>(res["PlaceholderOpacity"]));
+        AvaloniaHeadless.Run(() =>
+        {
+            // What is drawn is checked in AvaloniaDrawnTests; this locks the resource the template reads.
+            var res = LoadAppResources();
+            Assert.False(res.ContainsKey(ContrastPalette.PlaceholderOpacityKey), "normal mode leaves the theme's opacity");
+            ContrastPalette.Apply(res, highContrast: true, Simulated);
+            Assert.Equal(1.0, Assert.IsType<double>(res[ContrastPalette.PlaceholderOpacityKey]));
+            Assert.Equal(Simulated.WindowText, ((ISolidColorBrush)res["TextControlPlaceholderForeground"]!).Color);
+            ContrastPalette.Apply(res, highContrast: false, Simulated);
+            Assert.False(res.ContainsKey(ContrastPalette.PlaceholderOpacityKey));
+        });
     }
 
     [Fact]

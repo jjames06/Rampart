@@ -47,8 +47,8 @@
     <SolidColorBrush x:Key="ProgressLineBrush">Transparent</SolidColorBrush>
     <!-- Example hostname in the empty box: white at the theme's 50 percent opacity is 5.3:1 on the box instead of about 2.4:1.
          Set here (Application.Resources is read before the Fluent theme) so high contrast can swap them too. In high
-         contrast the opacity goes to 1 (ContrastPalette), because WindowText at 50 percent was about 2.6:1 in Desert. -->
-    <x:Double x:Key="PlaceholderOpacity">0.5</x:Double>
+         contrast ContrastPalette also sets the theme's TextControlPlaceholderOpacity to 1, because WindowText at the
+         theme's 50 percent was about 2.6:1 in Desert. A style cannot do this: the template's own value wins over styles. -->
     <SolidColorBrush x:Key="TextControlPlaceholderForeground">#FFFFFF</SolidColorBrush>
     <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#FFFFFF</SolidColorBrush>
     <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#FFFFFF</SolidColorBrush>
@@ -117,10 +117,6 @@
     </Style>
     <Style Selector="TextBox /template/ Border#PART_BorderElement">
       <Setter Property="BorderBrush" Value="{DynamicResource FieldLineBrush}"/>
-    </Style>
-    <!-- Avalonia 12 names the example text PART_Placeholder (the old PART_Watermark style matched nothing). -->
-    <Style Selector="TextBox /template/ :is(Visual)#PART_Placeholder">
-      <Setter Property="Opacity" Value="{DynamicResource PlaceholderOpacity}"/>
     </Style>
     <!-- The scope choices are long sentences: wrap them instead of running past the window edge. -->
     <Style Selector="RadioButton /template/ ContentPresenter#PART_ContentPresenter">
