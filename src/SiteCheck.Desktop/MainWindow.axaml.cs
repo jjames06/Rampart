@@ -43,7 +43,9 @@ public partial class MainWindow : Window
         HostBox.TextChanged += (_, _) => UpdateRunHint();
         ConsentNote.Text = ConsentFlow.FirstUseNote;
         UpdateRunEnabled();
-        HostBox.Focus();
+        // Focus() in the constructor runs before the window is shown and does nothing, so focus
+        // started on the window itself. Move it to the hostname box once the window is open.
+        Opened += (_, _) => HostBox.Focus(NavigationMethod.Unspecified);
     }
 
     private void Consent_Changed(object? sender, RoutedEventArgs e)

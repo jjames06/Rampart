@@ -27,11 +27,12 @@
     <FluentTheme />
     <!-- One keyboard focus indicator, the same as the Windows app (WCAG 2.2 SC 2.4.7, 1.4.11, 2.4.13):
          a 2 px #F8FAFC outline 2 px outside the whole control. Avalonia draws the focus adorner only
-         for keyboard navigation, never after a pointer press. -->
+         for keyboard navigation, never after a pointer press. The adorner layer clips an adorner to
+         the control's bounds by default, which hid a ring drawn outside it, so clipping is off. -->
     <Style Selector=":is(Control)">
       <Setter Property="FocusAdorner">
         <FocusAdornerTemplate>
-          <Border Margin="-4" BorderBrush="#F8FAFC" BorderThickness="2" CornerRadius="6"/>
+          <Border AdornerLayer.IsClipEnabled="False" Margin="-4" BorderBrush="#F8FAFC" BorderThickness="2" CornerRadius="6"/>
         </FocusAdornerTemplate>
       </Setter>
     </Style>

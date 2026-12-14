@@ -119,6 +119,18 @@ public class FocusRingTests
         Assert.Contains($"BorderBrush=\"{Ring}\"", block, StringComparison.Ordinal);
         Assert.Contains("BorderThickness=\"2\"", block, StringComparison.Ordinal);
         Assert.Contains("Margin=\"-4\"", block, StringComparison.Ordinal);
+        // Found when the Avalonia app was run on Windows: the adorner layer clips an adorner to the
+        // control's bounds by default, so a ring drawn outside the control did not show at all.
+        Assert.Contains("AdornerLayer.IsClipEnabled=\"False\"", block, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_starts_with_focus_in_the_hostname_box()
+    {
+        // Found in the same run: HostBox.Focus() in the constructor runs before the window is shown
+        // and does nothing, so focus started on the window. Focus moves when the window opens.
+        var code = Read("src/SiteCheck.Desktop/MainWindow.axaml.cs");
+        Assert.Contains("Opened += (_, _) => HostBox.Focus(", code, StringComparison.Ordinal);
     }
 
     [Fact]
