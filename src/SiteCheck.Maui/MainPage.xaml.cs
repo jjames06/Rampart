@@ -30,7 +30,14 @@ public partial class MainPage : ContentPage
 
     private void Consent_Changed(object? sender, CheckedChangedEventArgs e)
     {
-        RunButton.IsEnabled = PermissionBox.IsChecked && LawBox.IsChecked && _runCts is null;
+        // Pressable while no check runs, so a press can say what is missing (ConsentFlow.Decide is the gate).
+        RunButton.IsEnabled = _runCts is null;
+    }
+
+    private void Say(string text)
+    {
+        StatusText.Text = text;
+        SemanticScreenReader.Default.Announce(text);
     }
 
     private CheckScope SelectedScope() =>
@@ -45,18 +52,21 @@ public partial class MainPage : ContentPage
 
     private async void Run_Clicked(object? sender, EventArgs e)
     {
-        if (!PermissionBox.IsChecked || !LawBox.IsChecked)
-        {
-            StatusText.Text = "Tick both permission boxes.";
-            return;
-        }
-
+        var owner = PermissionBox.IsChecked;
+        var law = LawBox.IsChecked;
         var host = HostBox.Text?.Trim() ?? "";
-        if (string.IsNullOrWhiteSpace(host))
+        switch (ConsentFlow.Decide(owner, law, host))
         {
-            StatusText.Text = "Enter a public hostname such as www.example.com.";
-            return;
+            case StartDecision.NeedConsent:
+                Say(ConsentFlow.MissingConsentMessage(owner, law));
+                (owner ? LawBox : PermissionBox).Focus();
+                return;
+            case StartDecision.NeedHostname:
+                Say(ConsentFlow.HostnameMissingMessage);
+                HostBox.Focus();
+                return;
         }
+        var outcome = RunOutcome.Failed;
 
         _runCts?.Cancel();
         _runCts?.Dispose();
@@ -72,6 +82,7 @@ public partial class MainPage : ContentPage
         try
         {
             _report = await Checker.RunAsync(host, progress, ct, SelectedScope());
+            outcome = RunOutcome.Finished;
             var attn = _report.Findings.Count(f => f.State == FindingState.Attention);
             var missing = _report.Findings.Count(f => f.State == FindingState.NotFound);
             var incomplete = _report.Findings.Count(f => f.State == FindingState.Incomplete);
@@ -88,14 +99,17 @@ public partial class MainPage : ContentPage
         }
         catch (OperationCanceledException)
         {
+            outcome = RunOutcome.Stopped;
             StatusText.Text = "The check was stopped. Nothing further was requested from the hostname.";
         }
         catch (CheckException ex)
         {
+            outcome = ConsentFlow.OutcomeForRefusal(host);
             StatusText.Text = ex.Message;
         }
         catch (Exception)
         {
+            outcome = RunOutcome.Failed;
             StatusText.Text = "The check did not finish. Confirm the hostname is public, that you have permission, and try again.";
         }
         finally
@@ -103,7 +117,17 @@ public partial class MainPage : ContentPage
             CancelButton.IsVisible = false;
             _runCts?.Dispose();
             _runCts = null;
-            RunButton.IsEnabled = PermissionBox.IsChecked && LawBox.IsChecked;
+            RunButton.IsEnabled = true;
+            if (ConsentFlow.ClearsConsent(outcome))
+            {
+                PermissionBox.IsChecked = false;
+                LawBox.IsChecked = false;
+                Say(StatusText.Text + " " + ConsentFlow.ClearedNote);
+            }
+            else
+            {
+                SemanticScreenReader.Default.Announce(StatusText.Text);
+            }
         }
     }
 

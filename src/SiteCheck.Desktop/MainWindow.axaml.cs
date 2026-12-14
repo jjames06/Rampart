@@ -34,40 +34,31 @@ public partial class MainWindow : Window
         PermissionBox.IsCheckedChanged += Consent_Changed;
         LawBox.IsCheckedChanged += Consent_Changed;
         HostBox.TextChanged += (_, _) => UpdateRunHint();
+        ConsentNote.Text = ConsentFlow.FirstUseNote;
         UpdateRunEnabled();
         HostBox.Focus();
     }
 
-    private void Consent_Changed(object? sender, RoutedEventArgs e) => UpdateRunEnabled();
+    private void Consent_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (PermissionBox.IsChecked == true && LawBox.IsChecked == true && ConsentNote.Text != ConsentFlow.ClearedNote)
+            ConsentNote.Text = ConsentFlow.FirstUseNote;
+        UpdateRunEnabled();
+    }
 
     private void UpdateRunEnabled()
     {
-        RunButton.IsEnabled = PermissionBox.IsChecked == true && LawBox.IsChecked == true && _runCts is null;
+        // Pressable while no check runs, so a press can say what is missing (ConsentFlow.Decide is the gate).
+        RunButton.IsEnabled = _runCts is null;
         UpdateRunHint();
     }
 
-    /// <summary>
-    /// Explains in plain words why the buttons are greyed out. Never changes the permission wording
-    /// and never enables anything. The consent boxes stay the only gate.
-    /// </summary>
+    /// <summary>Says in plain words what each check needs (ConsentFlow.Hint). Never runs anything.</summary>
     private void UpdateRunHint()
     {
-        var parts = new List<string>();
-        if (_runCts is null)
-        {
-            var bothTicked = PermissionBox.IsChecked == true && LawBox.IsChecked == true;
-            var noHost = string.IsNullOrWhiteSpace(HostBox.Text);
-            if (!bothTicked && noHost)
-                parts.Add("Check this hostname is off until you enter a hostname and tick both permission boxes.");
-            else if (!bothTicked)
-                parts.Add("Check this hostname is off until you tick both permission boxes.");
-            else if (noHost)
-                parts.Add("Check this hostname is off until you enter a hostname.");
-            if (_report is null)
-                parts.Add("Copy report and Save report turn on after a check finishes.");
-        }
-        RunHint.Text = string.Join(" ", parts);
-        RunHint.IsVisible = parts.Count > 0;
+        var text = ConsentFlow.Hint(PermissionBox.IsChecked == true, LawBox.IsChecked == true, HostBox.Text, _report is not null, _runCts is not null);
+        RunHint.Text = text;
+        RunHint.IsVisible = text.Length > 0;
     }
 
     private CheckScope SelectedScope() =>
@@ -75,18 +66,21 @@ public partial class MainWindow : Window
 
     private async void Run_Click(object? sender, RoutedEventArgs e)
     {
-        if (PermissionBox.IsChecked != true || LawBox.IsChecked != true)
-        {
-            StatusText.Text = "Tick both permission boxes. Operation Locked In does not authorize use against a hostname without the operator's permission.";
-            return;
-        }
-
+        var owner = PermissionBox.IsChecked == true;
+        var law = LawBox.IsChecked == true;
         var host = HostBox.Text?.Trim() ?? "";
-        if (string.IsNullOrWhiteSpace(host))
+        switch (ConsentFlow.Decide(owner, law, host))
         {
-            StatusText.Text = "Enter a public hostname such as www.example.com.";
-            HostBox.Focus();
-            return;
+            case StartDecision.NeedConsent:
+                var missing = ConsentFlow.MissingConsentMessage(owner, law);
+                ConsentNote.Text = missing;
+                StatusText.Text = missing;
+                (owner ? LawBox : PermissionBox).Focus();
+                return;
+            case StartDecision.NeedHostname:
+                StatusText.Text = ConsentFlow.HostnameMissingMessage;
+                HostBox.Focus();
+                return;
         }
 
         _runCts?.Cancel();
@@ -99,9 +93,11 @@ public partial class MainWindow : Window
         SummaryBox.IsVisible = false;
         _report = null;
         var progress = new Progress<string>(msg => StatusText.Text = msg);
+        var outcome = RunOutcome.Failed;
         try
         {
             var report = await Checker.RunAsync(host, progress, ct, SelectedScope());
+            outcome = RunOutcome.Finished;
             _report = report;
             SectionList.ItemsSource = ToSections(report.Findings, report.NextSteps);
             SummaryTitle.Text = report.Hostname;
@@ -121,21 +117,30 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException)
         {
+            outcome = RunOutcome.Stopped;
             StatusText.Text = "The check was stopped. Nothing further was requested from the hostname.";
         }
         catch (CheckException ex)
         {
+            outcome = ConsentFlow.OutcomeForRefusal(host);
             StatusText.Text = ex.Message;
         }
         catch (Exception)
         {
+            outcome = RunOutcome.Failed;
             StatusText.Text = "The check did not finish. Confirm the hostname is public, that you have permission, and try again.";
         }
         finally
         {
-            SetBusy(false);
             _runCts?.Dispose();
             _runCts = null;
+            SetBusy(false);
+            if (ConsentFlow.ClearsConsent(outcome))
+            {
+                PermissionBox.IsChecked = false;
+                LawBox.IsChecked = false;
+                ConsentNote.Text = ConsentFlow.ClearedNote;
+            }
             UpdateRunEnabled();
         }
     }
@@ -154,7 +159,7 @@ public partial class MainWindow : Window
         LawBox.IsEnabled = !busy;
         StandardScope.IsEnabled = !busy;
         AssessmentScope.IsEnabled = !busy;
-        RunButton.IsEnabled = !busy && PermissionBox.IsChecked == true && LawBox.IsChecked == true;
+        RunButton.IsEnabled = !busy;
         CancelButton.IsVisible = busy;
         BusyPanel.IsVisible = busy;
         if (busy)

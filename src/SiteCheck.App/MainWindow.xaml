@@ -89,14 +89,19 @@
                                     I will not use this program against any hostname I do not operate and for which I do not have written permission. Operation Locked In does not authorize, condone, or accept that use. I understand that using a computer system fraudulently and without colour of right can be a criminal offence in Canada under Criminal Code section 342.1, and that similar laws apply in other countries. This screen is not legal advice.
                                 </TextBlock>
                             </CheckBox>
+                            <!-- Per-check confirmation note (ConsentFlow). Says the boxes clear after every check, or names the box still to tick.
+                                 Assertive live region: MainWindow raises LiveRegionChanged after each change so screen readers announce it. -->
+                            <TextBlock x:Name="ConsentNote" Foreground="{StaticResource AmberBrush}" FontSize="14" FontWeight="SemiBold" LineHeight="22"
+                                       TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Assertive"
+                                      />
                             <WrapPanel Margin="0,20,0,0">
-                                <Button x:Name="RunButton" Style="{StaticResource PrimaryButton}" Content="Check this hostname" Click="Run_Click" IsEnabled="False" AutomationProperties.HelpText="Turns on after you enter a hostname and tick both permission boxes."/>
+                                <Button x:Name="RunButton" Style="{StaticResource PrimaryButton}" Content="Check this hostname" Click="Run_Click" AutomationProperties.HelpText="Runs the check. Both permission boxes must be ticked for each check; if one is not, this says which and moves to it."/>
                                 <Button x:Name="CancelButton" Style="{StaticResource GhostButton}" Content="Stop this check" Margin="12,0,0,0" Click="Cancel_Click" Visibility="Collapsed"/>
                                 <Button x:Name="CopyButton" Style="{StaticResource GhostButton}" Content="Copy report" Margin="12,0,0,0" Click="Copy_Click" IsEnabled="False"/>
                                 <Button x:Name="SaveButton" Style="{StaticResource GhostButton}" Content="Save report" Margin="12,0,0,0" Click="Save_Click" IsEnabled="False"/>
                                 <Button x:Name="OpenButton" Style="{StaticResource GhostButton}" Content="Open report" Margin="12,0,0,0" Click="Open_Click"/>
                             </WrapPanel>
-                            <!-- Says why Check this hostname (and Copy/Save) are greyed out. Text is set in UpdateRunHint. -->
+                            <!-- Says what each check needs and why Copy/Save are greyed out. Text is set in UpdateRunHint from ConsentFlow.Hint. -->
                             <TextBlock x:Name="RunHint" Foreground="{StaticResource MutedBrush}" FontSize="13" LineHeight="20" Margin="0,10,0,0"
                                        AutomationProperties.LiveSetting="Polite"/>
                             <CheckBox x:Name="ProtectFileBox" Margin="0,12,0,0">
@@ -128,6 +133,7 @@
                                              AutomationProperties.Name="Check in progress"/>
                             </Grid>
                             <TextBlock x:Name="StatusText" Foreground="{StaticResource TealSoftBrush}" FontWeight="SemiBold" Margin="0,14,0,0" LineHeight="24" FontSize="15"
+                                       AutomationProperties.LiveSetting="Polite"
                                        Text="No check has been run yet. Enter a public hostname, tick both permission boxes, then choose Check this hostname or press Enter."/>
                         </StackPanel>
                     </Border>

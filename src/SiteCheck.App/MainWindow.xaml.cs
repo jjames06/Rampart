@@ -13,10 +13,13 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using SiteCheck.Core;
 
@@ -36,6 +39,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DarkTitleBar.Apply(this);
+        ConsentNote.Text = ConsentFlow.FirstUseNote;
         UpdateRunHint();
         HostBox.Focus();
     }
@@ -55,42 +59,68 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Consent_Changed(object sender, RoutedEventArgs e) => UpdateRunEnabled();
+    private void Consent_Changed(object sender, RoutedEventArgs e)
+    {
+        // Once the missing box is ticked, the "tick the first box" prompt is no longer true.
+        if (ConsentNote is not null && PermissionBox?.IsChecked == true && LawBox?.IsChecked == true
+            && ConsentNote.Text != ConsentFlow.ClearedNote)
+        {
+            ConsentNote.Text = ConsentFlow.FirstUseNote;
+        }
+        UpdateRunEnabled();
+    }
 
     private void Scope_Changed(object sender, RoutedEventArgs e) => UpdateRunEnabled();
 
     private void UpdateRunEnabled()
     {
         if (PermissionBox is null || LawBox is null || RunButton is null) return;
-        var ok = PermissionBox.IsChecked == true && LawBox.IsChecked == true && _runCts is null;
-        RunButton.IsEnabled = ok;
+        // The button stays pressable while no check runs, so a press can say what is missing
+        // (ConsentFlow.Decide is the gate). It is off only while a check is running.
+        RunButton.IsEnabled = _runCts is null;
         UpdateRunHint();
     }
 
     private void HostBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateRunHint();
 
     /// <summary>
-    /// Explains in plain words why the buttons are greyed out. Never changes the permission wording
-    /// and never enables anything. The consent boxes stay the only gate.
+    /// Says in plain words what each check needs. Text comes from ConsentFlow.Hint. Never changes
+    /// the permission wording and never runs anything. The consent boxes stay the only gate.
     /// </summary>
     private void UpdateRunHint()
     {
         if (RunHint is null || PermissionBox is null || LawBox is null || HostBox is null) return;
-        var parts = new List<string>();
-        if (_runCts is null)
+        var text = ConsentFlow.Hint(PermissionBox.IsChecked == true, LawBox.IsChecked == true, HostBox.Text, _report is not null, _runCts is not null);
+        RunHint.Text = text;
+        RunHint.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Asks screen readers to read a live region now. WPF does not raise LiveRegionChanged by
+    /// itself; it is queued after the text change so Narrator does not drop it.
+    /// </summary>
+    private static void Announce(FrameworkElement element)
+    {
+        element.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
         {
-            var bothTicked = PermissionBox.IsChecked == true && LawBox.IsChecked == true;
-            if (!bothTicked && string.IsNullOrWhiteSpace(HostBox.Text))
-                parts.Add("Check this hostname is off until you enter a hostname and tick both permission boxes.");
-            else if (!bothTicked)
-                parts.Add("Check this hostname is off until you tick both permission boxes.");
-            else if (string.IsNullOrWhiteSpace(HostBox.Text))
-                parts.Add("Check this hostname is off until you enter a hostname.");
-            if (_report is null)
-                parts.Add("Copy report and Save report turn on after a check finishes.");
-        }
-        RunHint.Text = string.Join(" ", parts);
-        RunHint.Visibility = parts.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            var peer = UIElementAutomationPeer.FromElement(element) ?? UIElementAutomationPeer.CreatePeerForElement(element);
+            peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        });
+    }
+
+    private void SetStatus(string text)
+    {
+        StatusText.Text = text;
+        Announce(StatusText);
+    }
+
+    /// <summary>Clears both boxes on purpose after a check and says why (ConsentFlow.ClearedNote).</summary>
+    private void ClearConsentForNextCheck()
+    {
+        PermissionBox.IsChecked = false;
+        LawBox.IsChecked = false;
+        ConsentNote.Text = ConsentFlow.ClearedNote;
+        Announce(ConsentNote);
     }
 
     private CheckScope SelectedScope() =>
@@ -98,17 +128,22 @@ public partial class MainWindow : Window
 
     private async void Run_Click(object sender, RoutedEventArgs e)
     {
-        if (PermissionBox.IsChecked != true || LawBox.IsChecked != true)
+        var owner = PermissionBox.IsChecked == true;
+        var law = LawBox.IsChecked == true;
+        switch (ConsentFlow.Decide(owner, law, HostBox.Text))
         {
-            StatusText.Text = "Tick both permission boxes. Operation Locked In does not authorize use against a hostname without the operator's permission.";
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(HostBox.Text))
-        {
-            StatusText.Text = "Enter a public hostname such as www.example.com.";
-            HostBox.Focus();
-            return;
+            case StartDecision.NeedConsent:
+                // Do not silently do nothing: name the box and move keyboard focus to it.
+                var missing = ConsentFlow.MissingConsentMessage(owner, law);
+                ConsentNote.Text = missing;
+                StatusText.Text = missing;
+                Announce(ConsentNote);
+                (owner ? LawBox : PermissionBox).Focus();
+                return;
+            case StartDecision.NeedHostname:
+                SetStatus(ConsentFlow.HostnameMissingMessage);
+                HostBox.Focus();
+                return;
         }
 
         _runCts?.Cancel();
@@ -127,9 +162,12 @@ public partial class MainWindow : Window
         _report = null;
 
         var progress = new Progress<string>(msg => StatusText.Text = msg);
+        var outcome = RunOutcome.Failed;
+        var hostText = HostBox.Text;
         try
         {
-            var report = await Checker.RunAsync(HostBox.Text, progress, ct, SelectedScope());
+            var report = await Checker.RunAsync(hostText, progress, ct, SelectedScope());
+            outcome = RunOutcome.Finished;
             _report = report;
             SectionList.ItemsSource = ToSections(report.Findings, report.NextSteps);
             if (report.NextSteps.Count > 0)
@@ -159,14 +197,17 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException)
         {
+            outcome = RunOutcome.Stopped;
             StatusText.Text = "The check was stopped. Nothing further was requested from the hostname.";
         }
         catch (CheckException ex)
         {
+            outcome = ConsentFlow.OutcomeForRefusal(hostText);
             StatusText.Text = ex.Message;
         }
         catch (Exception)
         {
+            outcome = RunOutcome.Failed;
             StatusText.Text = "The check did not finish. Confirm the hostname is public, that you have permission, and try again.";
         }
         finally
@@ -176,6 +217,10 @@ public partial class MainWindow : Window
             _runCts?.Dispose();
             _runCts = null;
             SetBusy(false);
+            Announce(StatusText);
+            // Per-check confirmation: every check that reached the network needs a fresh tick of
+            // both boxes. A refused hostname started nothing, so the boxes stay as they were.
+            if (ConsentFlow.ClearsConsent(outcome)) ClearConsentForNextCheck();
         }
     }
 

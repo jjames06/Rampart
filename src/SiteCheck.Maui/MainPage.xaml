@@ -36,7 +36,7 @@
             <Label x:Name="LawLabel" LineBreakMode="WordWrap"/>
 
             <HorizontalStackLayout Spacing="8">
-                <Button x:Name="RunButton" Text="Check this hostname" Clicked="Run_Clicked" IsEnabled="False"/>
+                <Button x:Name="RunButton" Text="Check this hostname" Clicked="Run_Clicked"/>
                 <Button x:Name="CancelButton" Text="Stop this check" Clicked="Cancel_Clicked" IsVisible="False" BackgroundColor="Transparent" TextColor="#5EEAD4" BorderColor="#2DD4BF" BorderWidth="1"/>
                 <Button x:Name="SaveButton" Text="Share report" Clicked="Save_Clicked" IsEnabled="False" BackgroundColor="Transparent" TextColor="#5EEAD4" BorderColor="#2DD4BF" BorderWidth="1"/>
             </HorizontalStackLayout>

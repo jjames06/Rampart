@@ -52,13 +52,16 @@
             <RadioButton Name="AssessmentScope" GroupName="Scope" Content="Authorized public-surface assessment. Adds RFC public files, the MTA-STS policy host, extra DNS, and Cloudflare homepage extras. Still read-only."/>
             <CheckBox Name="PermissionBox" Content="I operate this hostname, or I have written permission from the person who operates it, to run this program against it."/>
             <CheckBox Name="LawBox" Content="I will not use this program against any hostname I do not operate and for which I do not have written permission. Operation Locked In does not authorize that use. Unauthorized use can be an offence in Canada under Criminal Code section 342.1. This screen is not legal advice."/>
+            <!-- Per-check confirmation note (ConsentFlow): the boxes clear after every check, or the box still to tick. -->
+            <TextBlock Name="ConsentNote" Foreground="#FBBF24" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0"
+                       AutomationProperties.LiveSetting="Assertive"/>
             <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,12,0,0">
-              <Button Name="RunButton" Classes="primary" Content="Check this hostname" Click="Run_Click" IsEnabled="False"/>
+              <Button Name="RunButton" Classes="primary" Content="Check this hostname" Click="Run_Click"/>
               <Button Name="CancelButton" Classes="ghost" Content="Stop this check" Click="Cancel_Click" IsVisible="False"/>
               <Button Name="CopyButton" Classes="ghost" Content="Copy report" Click="Copy_Click" IsEnabled="False"/>
               <Button Name="SaveButton" Classes="ghost" Content="Save report" Click="Save_Click" IsEnabled="False"/>
             </StackPanel>
-            <!-- Says why Check this hostname (and Copy/Save) are greyed out. Text is set in UpdateRunHint. -->
+            <!-- Says what each check needs and why Copy/Save are greyed out. Text is set in UpdateRunHint from ConsentFlow.Hint. -->
             <TextBlock Name="RunHint" Foreground="#C5D0DE" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"/>
             <CheckBox Name="ProtectFileBox" Margin="0,10,0,0"
                       Content="Protect a saved file for this Windows user only. Other accounts cannot read it. Linux and macOS testing copies save ordinary text."/>
@@ -70,6 +73,7 @@
                            Foreground="#2DD4BF" Background="#243247" AutomationProperties.Name="Check in progress"/>
             </DockPanel>
             <TextBlock Name="StatusText" Foreground="#5EEAD4" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" Margin="0,8,0,0"
+                       AutomationProperties.LiveSetting="Polite"
                        Text="No check has been run yet. Enter a public hostname, tick both permission boxes, then choose Check this hostname."/>
           </StackPanel>
         </Border>
