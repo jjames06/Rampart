@@ -41,4 +41,19 @@ public class LawfulUseTests
         Assert.Contains("wls-wsat", refused, StringComparison.Ordinal);
         Assert.Contains("Exploit payloads", refused, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Lawful_use_page_speaks_as_the_company()
+    {
+        // docs/lawful-use.md is embedded in the Windows app (Lawful use). Company voice is "we".
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "SiteCheck.sln"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+        var text = File.ReadAllText(Path.Combine(dir!.FullName, "docs/lawful-use.md"));
+        var hiring = text[text.IndexOf("## If you are hiring Operation Locked In", StringComparison.Ordinal)..];
+        Assert.Contains("We will confirm what the work will cost before we begin.", hiring, StringComparison.Ordinal);
+        Assert.DoesNotContain("I will", hiring, StringComparison.Ordinal);
+        Assert.DoesNotContain("before I begin", hiring, StringComparison.Ordinal);
+        Assert.DoesNotContain("a small set", text, StringComparison.Ordinal);
+    }
 }

@@ -6,7 +6,7 @@ Rampart exists to help a person **protect a public website they operate**, or a 
 
 ## What this program is
 
-Rampart is a **read-only public-surface assessment**. After you attest permission, it resolves public Internet addresses, reads TLS, requests a small set of public HTTPS paths, and asks DNS for mail and certificate-authority records. It then lists only the next steps that apply to what that run found.
+Rampart is a **read-only public-surface assessment**. After you attest permission, it resolves public Internet addresses, reads TLS, requests a fixed allowlist of public HTTPS paths, and asks DNS for mail and certificate-authority records. It then lists only the next steps that apply to what that run found.
 
 Every run also GETs a short allowlist of common public account, sign-in, and admin URLs on the same hostname (for example `/account/sign-in` and `/wp-login.php`). Redirects are not followed. Passwords are never sent. That is how Rampart notices a login form that posts to `http://`, a login page that can be framed, or an admin URL that looks like an open dashboard.
 
@@ -73,4 +73,4 @@ The saved report repeats those attestations, the time in UTC, the scope name, th
 
 ## If you are hiring Operation Locked In
 
-Please call or email. I will confirm what the work will cost before I begin. An authorized assessment with Rampart can sit inside a quoted website or IT job. It does not replace a scoped penetration test. If you need intrusive testing, that is a separate written engagement with a defined scope, and it is not this executable.
+Please call or email. We will confirm what the work will cost before we begin. An authorized assessment with Rampart can sit inside a quoted website or IT job. It does not replace a scoped penetration test. If you need intrusive testing, that is a separate written engagement with a defined scope, and it is not this executable.
