@@ -277,6 +277,23 @@ public partial class MainWindow : Window
         });
     }
 
+    private bool _bringingIntoView;
+
+    /// <summary>
+    /// When Tab (or a focus move) scrolls a control into view, scroll 12 px further on every side,
+    /// so the focus ring drawn 4 px outside the control is not cut off at the edge of the view.
+    /// </summary>
+    private void Content_RequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)
+    {
+        if (_bringingIntoView || e.TargetObject is not FrameworkElement target) return;
+        var area = e.TargetRect.IsEmpty ? new Rect(target.RenderSize) : e.TargetRect;
+        area.Inflate(12, 12);
+        e.Handled = true;
+        _bringingIntoView = true;
+        try { target.BringIntoView(area); }
+        finally { _bringingIntoView = false; }
+    }
+
     private void Cancel_Click(object sender, RoutedEventArgs e)
     {
         try

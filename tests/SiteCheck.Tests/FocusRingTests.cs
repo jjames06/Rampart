@@ -140,4 +140,18 @@ public class FocusRingTests
         Assert.Contains("<Setter Property=\"Focusable\" Value=\"False\"/>", body, StringComparison.Ordinal);
         Assert.Contains("<Setter Property=\"IsTabStop\" Value=\"False\"/>", body, StringComparison.Ordinal);
     }
+    [Fact]
+    public void Windows_scrolls_far_enough_to_show_the_whole_focus_ring()
+    {
+        // Found in the real exe: Tab to a card header at the bottom of the view scrolled only far
+        // enough to show the control, so the ring 4 px outside it was cut off at the edge.
+        var xaml = Read("src/SiteCheck.App/MainWindow.xaml");
+        Assert.Contains("RequestBringIntoView=\"Content_RequestBringIntoView\"", xaml, StringComparison.Ordinal);
+        var code = Read("src/SiteCheck.App/MainWindow.xaml.cs");
+        var at = code.IndexOf("private void Content_RequestBringIntoView(", StringComparison.Ordinal);
+        Assert.True(at >= 0);
+        var body = code[at..code.IndexOf("\n    }", at, StringComparison.Ordinal)];
+        Assert.Contains(".Inflate(", body, StringComparison.Ordinal);
+        Assert.Contains("e.Handled = true", body, StringComparison.Ordinal);
+    }
 }
