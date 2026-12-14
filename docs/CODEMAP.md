@@ -48,7 +48,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 
 | File | Role |
 |------|------|
-| `src/SiteCheck.App/App.xaml` | WPF Application resources: Operation Locked In navy/teal/amber palette. StartupUri MainWindow.xaml. |
+| `src/SiteCheck.App/App.xaml` | WPF Application resources: Operation Locked In navy/teal/amber palette. StartupUri MainWindow.xaml. The one keyboard focus ring (`KeyboardFocusRing`, `...Pill`, `...Field`, `...Inset`: 2 px #F8FAFC, 2 px outside the control) used as FocusVisualStyle by every focusable style, and an Expander template whose header uses it. |
 | `src/SiteCheck.App/App.xaml.cs` | WPF Application subclass. DispatcherUnhandledException so a failed check does not vanish the window. |
 | `src/SiteCheck.App/AssemblyInfo.cs` | WPF ThemeInfo: generic dictionary in this assembly, no theme-specific dictionaries. |
 | `src/SiteCheck.App/MainWindow.xaml` | Windows desktop layout: consent boxes, hostname, scope, findings grouped by FindingState, How to fix this expander, save/copy. |
@@ -87,7 +87,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `src/SiteCheck.Core/SiteCheck.Core.csproj` | Shared class library. net10.0, DnsClient, ProtectedData, embedded advisories.json. |
 | `src/SiteCheck.Core/TlsFacts.cs` | Human labels for SslProtocols and leaf-certificate observations (expiry window, SAN vs hostname). |
 | `src/SiteCheck.Core/VersionCmp.cs` | Dotted version compare for advisory ranges (including x wildcards from Retire.js). |
-| `src/SiteCheck.Desktop/App.axaml` | Avalonia application XAML. Linux/macOS testing zips. Same palette intent as WPF App.xaml. |
+| `src/SiteCheck.Desktop/App.axaml` | Avalonia application XAML. Linux/macOS testing zips. Same palette intent as WPF App.xaml. Sets the same focus ring app-wide as the FocusAdorner. |
 | `src/SiteCheck.Desktop/App.axaml.cs` | Avalonia application host. Creates MainWindow. |
 | `src/SiteCheck.Desktop/MainWindow.axaml` | Avalonia layout mirroring WPF: consent, findings, how-to, save. |
 | `src/SiteCheck.Desktop/MainWindow.axaml.cs` | Avalonia code-behind. Same Core call graph as WPF. |
@@ -120,8 +120,9 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `tests/SiteCheck.Tests/PrivateIpParityTests.cs` | Runs the shared address parity table `tests/SiteCheck.Tests/data/address-parity.tsv`. The company website (bastion-web) tests the same rows against its `private-ip.ts`. |
 | `tests/SiteCheck.Tests/ConsentFlowTests.cs` | Locks the per-check confirmation rule, its messages, the unchanged attestation wording, live-region markup, a Check button that is never disabled in markup, Enter only from the hostname or permission boxes, and inputs locked while a check runs in all three shells. |
 | `tests/SiteCheck.Tests/ConsentWordingLockTests.cs` | Locks the permission box text in the WPF and Avalonia layout files to the exact 1.9.3 wording. |
-| `tests/SiteCheck.Tests/ProxyTests.cs` | Locks direct connections: pinned handlers never use a proxy, proxy detection, the stop only when neither 443 nor 80 answers, the proxy note in the report, and the proxy lookup off the calling thread with cancel. |
-| `tests/SiteCheck.Tests/FocusAndDialogTests.cs` | Locks keyboard focus around a check in all three shells, the missing-box message shown and announced once, and text windows that close on Escape and return focus to their button. |
+| `tests/SiteCheck.Tests/ProxyTests.cs` | Locks direct connections: pinned handlers never use a proxy, proxy detection, the stop only when neither 443 nor 80 answers, the proxy note in the report, and the proxy lookup off the calling thread with cancel. A 407 or Proxy-Authenticate answer on port 80 counts as no answer from the site; the port 80 step (`Checker.Port80StepAsync`) asks port 80 once and stops or goes on to the report; a later HTTPS answer gives the proxy-ignored note. |
+| `tests/SiteCheck.Tests/FocusAndDialogTests.cs` | Locks keyboard focus around a check in all three shells, the missing-box message shown and announced once, and text windows that close on Escape and return focus to their button. Announcement order after a check (WPF polite note after the focus move, Avalonia result written after it), the MAUI focus retry, and the note after a refused hostname. |
+| `tests/SiteCheck.Tests/FocusRingTests.cs` | Locks the one keyboard focus ring (WCAG 2.2 SC 2.4.7, 1.4.11, 2.4.13) in the WPF styles, the text windows and the Avalonia app, and its contrast on every background. |
 | `tests/SiteCheck.Tests/LookupOutcomeTests.cs` | Locks lookup failure classification (offline, no record, failed) and its use for the mta-sts and www/apex lookups. |
 | `tests/SiteCheck.Tests/ConnectRefusalTests.cs` | Locks that a last-moment private-address refusal shows PrivateIp.RefusedMessage, not a timeout. |
 | `tests/SiteCheck.Tests/VersionPinTests.cs` | Locks the public version everywhere it lives: User-Agent, the three app projects, both manifests, Info.plist, README and the newest numbered CHANGELOG entry, and the release-build tag guard. |
