@@ -73,6 +73,13 @@
         <SolidColorBrush x:Key="ChoiceCheckedBackBrush" Color="#2DD4BF"/>
         <SolidColorBrush x:Key="ChoiceGlyphBrush" Color="#070B14"/>
         <SolidColorBrush x:Key="ExpanderArrowBrush" Color="#5EEAD4"/>
+        <!-- Check this hostname has no visible outline in normal mode; a contrast theme gives it a ButtonText one. -->
+        <SolidColorBrush x:Key="PrimaryLineBrush" Color="Transparent"/>
+        <!-- The progress bar and spinner: the same teal and line colours as before, named so a contrast theme can
+             give the moving part Highlight on a Window track with a WindowText edge (WinUI ProgressBar HighContrast). -->
+        <SolidColorBrush x:Key="ProgressFillBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="ProgressTrackBrush" Color="#243247"/>
+        <SolidColorBrush x:Key="ProgressLineBrush" Color="Transparent"/>
 
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -153,8 +160,20 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="22" Padding="{TemplateBinding Padding}" BorderThickness="2" BorderBrush="Transparent">
-                            <ContentPresenter x:Name="cp" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="22" Padding="{TemplateBinding Padding}" BorderThickness="2" BorderBrush="{DynamicResource PrimaryLineBrush}">
+                            <ContentPresenter x:Name="cp" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <!-- The app-wide TextBlock style above sets Foreground, and a style beats the colour the
+                                     TextBlock would otherwise take from this presenter, so the button text stayed
+                                     #F8FAFC (1.78:1 on teal) and ignored every state and contrast colour. This empty-colour
+                                     style replaces it for the button's own text, so the text draws in TextElement.Foreground:
+                                     the button's colour and each trigger below (DrawnButtonTextTests). -->
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontFamily" Value="Segoe UI"/>
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -192,7 +211,15 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource GhostLineBrush}" BorderThickness="1" CornerRadius="22" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter x:Name="cp" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ContentPresenter x:Name="cp" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <!-- Same as PrimaryButton: the text takes the button's colour and each trigger below. -->
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontFamily" Value="Segoe UI"/>
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">

@@ -219,7 +219,7 @@ public class ContrastThemeTests
         });
     }
 
-    private static MainWindow BuildWindowWithEveryPart()
+    internal static MainWindow BuildWindowWithEveryPart()
     {
         var w = new MainWindow();
         var step = new NextStep("Add a header", "Add this header to the site.", "HSTS", Lines: new[] { new FixLine("Add this line.", "Strict-Transport-Security: max-age=31536000") }, WhenTo: "Now.", WhenNot: "Never.");

@@ -116,15 +116,19 @@
                                     <Grid.RenderTransform>
                                         <RotateTransform x:Name="BusySpinnerRotate" Angle="0"/>
                                     </Grid.RenderTransform>
-                                    <Ellipse Stroke="{DynamicResource LineBrush}" StrokeThickness="3"/>
-                                    <Path Stroke="{DynamicResource TealBrush}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                    <Ellipse Stroke="{DynamicResource ProgressTrackBrush}" StrokeThickness="3"/>
+                                    <Path Stroke="{DynamicResource ProgressFillBrush}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                           Data="M 10,1.5 A 8.5,8.5 0 0 1 18.5,10"/>
                                 </Grid>
                                 <TextBlock Grid.Column="1" Text="Check in progress" Foreground="{DynamicResource TealSoftBrush}" FontSize="14" FontWeight="SemiBold"
                                            VerticalAlignment="Center" Margin="10,0,14,0"/>
-                                <ProgressBar x:Name="BusyBar" Grid.Column="2" Height="6" IsIndeterminate="True" VerticalAlignment="Center"
-                                             Foreground="{DynamicResource TealBrush}" Background="{DynamicResource LineBrush}" BorderThickness="0"
-                                             AutomationProperties.Name="Check in progress"/>
+                                <!-- The edge sits 1 px outside the bar (Margin -1), so the bar keeps its size; it is transparent
+                                     in normal mode and WindowText in a contrast theme (DrawnButtonTextTests). -->
+                                <Border Grid.Column="2" Margin="-1" VerticalAlignment="Center" BorderThickness="1" BorderBrush="{DynamicResource ProgressLineBrush}">
+                                    <ProgressBar x:Name="BusyBar" Height="6" IsIndeterminate="True"
+                                                 Foreground="{DynamicResource ProgressFillBrush}" Background="{DynamicResource ProgressTrackBrush}" BorderThickness="0"
+                                                 AutomationProperties.Name="Check in progress"/>
+                                </Border>
                             </Grid>
                             <TextBlock x:Name="StatusText" Foreground="{DynamicResource TealSoftBrush}" FontWeight="SemiBold" Margin="0,14,0,0" LineHeight="24" FontSize="15"
                                        AutomationProperties.LiveSetting="Polite"

@@ -58,6 +58,7 @@ internal static class ContrastTheme
         ["PrimaryTextBrush"] = Role.ButtonText,
         ["GhostTextBrush"] = Role.ButtonText,
         ["GhostLineBrush"] = Role.ButtonText,
+        ["PrimaryLineBrush"] = Role.ButtonText,
         // Hovered, pressed, selected (ticked) and the hostname box while typing.
         ["PrimaryHoverBrush"] = Role.Highlight,
         ["PrimaryPressedBrush"] = Role.Highlight,
@@ -68,6 +69,11 @@ internal static class ContrastTheme
         ["PrimaryHoverTextBrush"] = Role.HighlightText,
         ["GhostHoverTextBrush"] = Role.HighlightText,
         ["ChoiceGlyphBrush"] = Role.HighlightText,
+        // Progress (Microsoft: Highlight is for UI that is "in progress"; WinUI's ProgressBar HighContrast
+        // dictionary uses Highlight on a Window track with a 1 px WindowText border).
+        ["ProgressFillBrush"] = Role.Highlight,
+        ["ProgressTrackBrush"] = Role.Window,
+        ["ProgressLineBrush"] = Role.WindowText,
         // Disabled.
         ["DisabledLineBrush"] = Role.GrayText,
         ["PrimaryDisabledTextBrush"] = Role.GrayText,
