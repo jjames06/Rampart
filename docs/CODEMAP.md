@@ -59,7 +59,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `src/SiteCheck.App/app.manifest` | Win32 application manifest (dpiAwareness, requestedExecutionLevel asinvoker). Rampart does not require admin. |
 | `src/SiteCheck.Core/Advice.cs` | Decide which findings get a NextStep. Incomplete HTTPS does not invent header chores. Wording follows advertised stack (Next.js, WordPress, Vercel, Cloudflare). |
 | `src/SiteCheck.Core/AdvisoryDb.cs` | Load embedded data/advisories.json and match advertised product versions against ranges. |
-| `src/SiteCheck.Core/Checker.cs` | Orchestrator for one permissioned run. Parse host, resolve public A/AAAA, pin sockets, TLS leaf, parallel HEAD/GET and DNS, fingerprint, catalogue match, allowlisted extra GETs, then Advice + FixGuides. |
+| `src/SiteCheck.Core/Checker.cs` | Orchestrator for one permissioned run. Parse host, resolve public A/AAAA (LookupOutcome says offline, no record, lookup failed or only private), pin sockets with no proxy (UseProxy false; a proxy-only network stops with one plain message), TLS leaf, parallel HEAD/GET and DNS, fingerprint, catalogue match, allowlisted extra GETs, then Advice + FixGuides. |
 | `src/SiteCheck.Core/CveCatalog.cs` | Thin facade over AdvisoryDb so call sites read as 'catalogue' not 'json file'. |
 | `src/SiteCheck.Core/DnsTxt.cs` | SPF, DMARC, MX, NS, CAA, DNSSEC DS/RRSIG via DnsClient (UDP/TCP 53 to public resolvers). |
 | `src/SiteCheck.Core/EdgeSurface.cs` | Classify Cloudflare (NS vs proxied/CF-Ray) vs Vercel vs origin vs other CDN. FixGuides uses this so how-to names the right dashboard. |
@@ -69,7 +69,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `src/SiteCheck.Core/FixGuides.cs` | Copyable how-to lines and when-to/when-not notes. Ensure() attaches a panel to every non-Present finding so Admin Not-found still explains itself. |
 | `src/SiteCheck.Core/HeaderFacts.cs` | Parse HSTS, CSP, cookies, CORS, X-Frame-Options and friends from response headers into Findings. |
 | `src/SiteCheck.Core/HostPair.cs` | HEAD www vs apex so a split (one live, one parking, mismatched cert) is visible. |
-| `src/SiteCheck.Core/ConsentFlow.cs` | Per-check confirmation rule and its plain messages for every shell: a check runs only with both boxes ticked, the boxes clear after every check that started, a press with a box unticked names it and moves focus to it. |
+| `src/SiteCheck.Core/ConsentFlow.cs` | Per-check confirmation rule and its plain messages for every shell: a check runs only with both boxes ticked, the boxes clear after every check that started, a press with a box unticked names it and moves focus to it. EnterStartsCheck: Enter runs a check only from the hostname or permission boxes. |
 | `src/SiteCheck.Core/Hostname.cs` | Parse operator input into a DNS hostname. Strips scheme/path, lowercases, rejects IPs (any spelling, including names that end in a number such as 127.1 or 0x7f.1), localhost, home suffixes, ports, control characters. |
 | `src/SiteCheck.Core/HtmlSurface.cs` | Homepage HTML (capped) for mixed content, missing SRI on third-party scripts, target=_blank without rel, form action, canonical host. |
 | `src/SiteCheck.Core/LawfulUse.cs` | Consent checkbox strings and CheckScope names shown in every shell. Criminal Code s. 342.1 / 342.2 framing lives in docs/lawful-use.md; this file is UI copy only. |
@@ -118,8 +118,12 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `tests/SiteCheck.Tests/EnterpriseSurfaceTests.cs` | Locks brochure silence, SharePoint/NetScaler/Magento prompts, and omitted exploit paths. |
 | `tests/SiteCheck.Tests/PrivateIpTests.cs` | Locks RFC1918/CGNAT/ULA/etc. classification, the IPv6 ranges closed in 1.9.4, zone ids, fail-closed text, and agreement between the text and byte paths on 20,000 addresses. |
 | `tests/SiteCheck.Tests/PrivateIpParityTests.cs` | Runs the shared address parity table `tests/SiteCheck.Tests/data/address-parity.tsv`. The company website (bastion-web) tests the same rows against its `private-ip.ts`. |
-| `tests/SiteCheck.Tests/ConsentFlowTests.cs` | Locks the per-check confirmation rule, its messages, the unchanged attestation wording, live-region markup and a Check button that is never disabled in markup. |
-| `tests/SiteCheck.Tests/VersionPinTests.cs` | Locks the public version everywhere it lives: User-Agent, the three app projects, both manifests, Info.plist, README and the newest numbered CHANGELOG entry. |
+| `tests/SiteCheck.Tests/ConsentFlowTests.cs` | Locks the per-check confirmation rule, its messages, the unchanged attestation wording, live-region markup, a Check button that is never disabled in markup, Enter only from the hostname or permission boxes, and inputs locked while a check runs in all three shells. |
+| `tests/SiteCheck.Tests/ConsentWordingLockTests.cs` | Locks the permission box text in the WPF and Avalonia layout files to the exact 1.9.3 wording. |
+| `tests/SiteCheck.Tests/ProxyTests.cs` | Locks direct connections: pinned handlers never use a proxy, proxy detection, and the proxy-only stop message. |
+| `tests/SiteCheck.Tests/LookupOutcomeTests.cs` | Locks lookup failure classification (offline, no record, failed) and its use for the mta-sts and www/apex lookups. |
+| `tests/SiteCheck.Tests/ConnectRefusalTests.cs` | Locks that a last-moment private-address refusal shows PrivateIp.RefusedMessage, not a timeout. |
+| `tests/SiteCheck.Tests/VersionPinTests.cs` | Locks the public version everywhere it lives: User-Agent, the three app projects, both manifests, Info.plist, README and the newest numbered CHANGELOG entry, and the release-build tag guard. |
 | `tests/SiteCheck.Tests/ReportProtectTests.cs` | Locks DPAPI round-trip on Windows and no-op/skip elsewhere. |
 | `tests/SiteCheck.Tests/ReportTextTests.cs` | Locks plaintext report sections: hostname, findings, limits, authorization. |
 | `tests/SiteCheck.Tests/SiteCheck.Tests.csproj` | xUnit test project referencing Core. No network to live origins in CI. |
