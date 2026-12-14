@@ -270,7 +270,7 @@
                                                                         <DataTemplate>
                                                                             <Border Background="{DynamicResource Navy900Brush}" CornerRadius="12" Padding="14,12" Margin="0,0,0,10" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
                                                                                 <DockPanel LastChildFill="True">
-                                                                                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Copy" Padding="12,6" MinHeight="32" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Top" Tag="{Binding Copy}" Click="CopyLine_Click" Visibility="{Binding CopyVisibility}"/>
+                                                                                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Copy" Padding="12,6" MinHeight="32" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Top" Tag="{Binding Copy}" Click="CopyLine_Click" Visibility="{Binding CopyVisibility}" AutomationProperties.Name="{Binding CopyName}" AutomationProperties.HelpText="{Binding CopyHelp}"/>
                                                                                     <StackPanel>
                                                                                         <TextBlock Text="{Binding Text}" FontSize="13" LineHeight="20"/>
                                                                                         <TextBlock Text="{Binding Copy}" FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource TealSoftBrush}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding CopyVisibility}"/>

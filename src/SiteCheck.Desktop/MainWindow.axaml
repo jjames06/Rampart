@@ -135,7 +135,8 @@
                                     <Border Background="{DynamicResource Navy900Brush}" CornerRadius="12" Padding="12" Margin="0,0,0,8" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
                                       <DockPanel>
                                         <Button DockPanel.Dock="Right" Classes="ghost" Content="Copy" Margin="8,0,0,0" VerticalAlignment="Top"
-                                                Tag="{Binding Copy}" Click="CopyLine_Click" IsVisible="{Binding HasCopy}"/>
+                                                Tag="{Binding Copy}" Click="CopyLine_Click" IsVisible="{Binding HasCopy}"
+                                                AutomationProperties.Name="{Binding CopyName}" AutomationProperties.HelpText="{Binding CopyHelp}"/>
                                         <StackPanel>
                                           <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
                                           <TextBlock Text="{Binding Copy}" FontFamily="Consolas, Menlo, monospace" Foreground="{DynamicResource TealSoftBrush}" TextWrapping="Wrap" Margin="0,8,0,0" IsVisible="{Binding HasCopy}"/>

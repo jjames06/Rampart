@@ -23,6 +23,26 @@ public static class FindingGuide
     public static bool ShowsHowTo(Finding finding, NextStep? step) =>
         step?.Lines is { Count: > 0 } && finding.State != FindingState.Present;
 
+    /// <summary>
+    /// The accessible name of the Copy button on one fix line. The visible label stays "Copy";
+    /// this name says which line it copies, so a screen reader user can tell the buttons apart.
+    /// number is the line's position in its How to fix this panel, counting from 1.
+    /// </summary>
+    public static string CopyName(string findingTitle, int number, FixLine line) =>
+        "Copy fix line " + number + " for " + findingTitle + ": " + Short(line.Text, 90);
+
+    /// <summary>The accessible help text of that Copy button: the start of what goes on the clipboard.</summary>
+    public static string CopyHelp(FixLine line) =>
+        "Puts this on the clipboard: " + Short(line.Copy ?? "", 140);
+
+    private static string Short(string text, int max)
+    {
+        var flat = string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).TrimEnd(':', ' ');
+        if (flat.Length <= max) return flat;
+        var cut = flat.LastIndexOf(' ', max);
+        return (cut > max / 2 ? flat[..cut] : flat[..max]).TrimEnd(':', ',', ' ') + "...";
+    }
+
     public static bool ShowsWhen(NextStep? step) =>
         step != null
         && (!string.IsNullOrWhiteSpace(step.WhenTo) || !string.IsNullOrWhiteSpace(step.WhenNot));

@@ -39,5 +39,7 @@
     <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE" />
     <EmbeddedResource Include="..\..\docs\lawful-use.md" LogicalName="LAWFUL-USE.md" />
     <AvaloniaResource Include="Assets\**" />
+    <!-- Tests read MainWindow.ToSections to check the Copy button names through automation peers. -->
+    <InternalsVisibleTo Include="SiteCheck.Tests" />
   </ItemGroup>
 </Project>

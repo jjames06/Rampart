@@ -332,7 +332,7 @@ public partial class MainWindow : Window
         return reader.ReadToEnd();
     }
 
-    private static List<FindingSectionView> ToSections(IReadOnlyList<Finding> findings, IReadOnlyList<NextStep> nextSteps)
+    internal static List<FindingSectionView> ToSections(IReadOnlyList<Finding> findings, IReadOnlyList<NextStep> nextSteps)
     {
         var sections = new List<FindingSectionView>();
         FindingState? last = null;
@@ -355,12 +355,16 @@ public partial class MainWindow : Window
         var lines = new List<FixLineView>();
         if (hasFix && step!.Lines != null)
         {
+            var number = 0;
             foreach (var line in step.Lines)
             {
+                number++;
                 lines.Add(new FixLineView
                 {
                     Text = line.Text,
                     Copy = line.Copy ?? "",
+                    CopyName = FindingGuide.CopyName(f.Title, number, line),
+                    CopyHelp = FindingGuide.CopyHelp(line),
                     HasCopy = !string.IsNullOrWhiteSpace(line.Copy)
                 });
             }
@@ -391,6 +395,10 @@ public sealed class FixLineView
 {
     public string Text { get; set; } = "";
     public string Copy { get; set; } = "";
+    /// <summary>Accessible name of this line's Copy button (FindingGuide.CopyName); the visible label stays "Copy".</summary>
+    public string CopyName { get; set; } = "";
+    /// <summary>Accessible help text of this line's Copy button (FindingGuide.CopyHelp).</summary>
+    public string CopyHelp { get; set; } = "";
     public bool HasCopy { get; set; }
 }
 
