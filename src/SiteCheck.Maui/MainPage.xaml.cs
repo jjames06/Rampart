@@ -89,6 +89,8 @@ public partial class MainPage : ContentPage
         _runCts = new CancellationTokenSource();
         var ct = _runCts.Token;
         SetBusy(true);
+        // The focused control was just turned off; move focus to Stop this check.
+        FocusElement(ConsentFlow.FocusWhenCheckStarts).Focus();
         FindingsHost.Children.Clear();
         SummaryText.IsVisible = false;
         StatusText.Text = "Resolving public Internet addresses.";
@@ -131,6 +133,8 @@ public partial class MainPage : ContentPage
             _runCts?.Dispose();
             _runCts = null;
             SetBusy(false);
+            // Stop this check is now hidden: move focus to the next step, then announce the result.
+            FocusElement(ConsentFlow.FocusAfterCheck(outcome)).Focus();
             if (ConsentFlow.ClearsConsent(outcome))
             {
                 PermissionBox.IsChecked = false;
@@ -143,6 +147,13 @@ public partial class MainPage : ContentPage
             }
         }
     }
+
+    private VisualElement FocusElement(FocusTarget target) => target switch
+    {
+        FocusTarget.StopButton => CancelButton,
+        FocusTarget.FirstPermissionBox => PermissionBox,
+        _ => HostBox,
+    };
 
     private View BuildCard(Finding f, NextStep? step)
     {

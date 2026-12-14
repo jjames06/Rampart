@@ -49,6 +49,20 @@ public enum EnterTarget
 }
 
 /// <summary>
+/// Where keyboard focus goes when a check starts or ends (WCAG 2.4.3 focus order). The control
+/// that had focus is turned off while a check runs, so the shell must move focus on purpose.
+/// </summary>
+public enum FocusTarget
+{
+    /// <summary>Stop this check, the one control that works while a check runs.</summary>
+    StopButton,
+    /// <summary>The first permission box, the next step after a check because the boxes clear.</summary>
+    FirstPermissionBox,
+    /// <summary>The hostname box, the next step when the hostname text was refused.</summary>
+    HostnameBox,
+}
+
+/// <summary>
 /// See docs/CODEMAP.md. The confirmation is per check: "I operate this hostname" is a statement
 /// about one site, so it is asked again for every check. The two boxes are the only gate, the
 /// Check button stays pressable so a press can explain what is missing instead of doing nothing
@@ -73,6 +87,17 @@ public static class ConsentFlow
     /// </summary>
     public static bool EnterStartsCheck(EnterTarget focus, bool running) =>
         !running && focus is EnterTarget.HostnameBox or EnterTarget.PermissionBox;
+
+    /// <summary>Focus target when a check starts: Stop this check, so Enter or Space stops it.</summary>
+    public const FocusTarget FocusWhenCheckStarts = FocusTarget.StopButton;
+
+    /// <summary>
+    /// Focus target when a check ends, however it ended. A check that started clears both boxes,
+    /// so the first box is the next step. A refused hostname started nothing and kept the boxes,
+    /// so the hostname box is the next step. The shell still announces the status line after the move.
+    /// </summary>
+    public static FocusTarget FocusAfterCheck(RunOutcome outcome) =>
+        ClearsConsent(outcome) ? FocusTarget.FirstPermissionBox : FocusTarget.HostnameBox;
 
     /// <summary>Decide what a press of Check this hostname does. Consent is checked first.</summary>
     public static StartDecision Decide(bool ownerTicked, bool lawTicked, string? hostText)

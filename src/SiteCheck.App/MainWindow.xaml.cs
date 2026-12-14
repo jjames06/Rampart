@@ -144,9 +144,10 @@ public partial class MainWindow : Window
         {
             case StartDecision.NeedConsent:
                 // Do not silently do nothing: name the box and move keyboard focus to it.
+                // Shown once, in the note beside the boxes, and announced once (assertive live region).
+                // The status line keeps what it said before, so the sentence does not appear twice.
                 var missing = ConsentFlow.MissingConsentMessage(owner, law);
                 ConsentNote.Text = missing;
-                StatusText.Text = missing;
                 Announce(ConsentNote);
                 (owner ? LawBox : PermissionBox).Focus();
                 return;
@@ -162,6 +163,8 @@ public partial class MainWindow : Window
         var ct = _runCts.Token;
 
         SetBusy(true);
+        // The focused control was just turned off; move focus to Stop this check (WCAG 2.4.3).
+        MoveFocus(ConsentFlow.FocusWhenCheckStarts);
         StatusText.Text = "Resolving public Internet addresses.";
         SectionList.ItemsSource = null;
         NextList.ItemsSource = null;
@@ -227,11 +230,37 @@ public partial class MainWindow : Window
             _runCts?.Dispose();
             _runCts = null;
             SetBusy(false);
-            Announce(StatusText);
             // Per-check confirmation: every check that reached the network needs a fresh tick of
             // both boxes. A refused hostname started nothing, so the boxes stay as they were.
             if (ConsentFlow.ClearsConsent(outcome)) ClearConsentForNextCheck();
+            // Stop this check is now hidden. Move focus to the next step (the first box, or the
+            // hostname box after a refused hostname), then announce the status line so a screen
+            // reader reads the result after the field it lands on.
+            MoveFocus(ConsentFlow.FocusAfterCheck(outcome));
+            Announce(StatusText);
         }
+    }
+
+    private UIElement FocusElement(FocusTarget target) => target switch
+    {
+        FocusTarget.StopButton => CancelButton,
+        FocusTarget.FirstPermissionBox => PermissionBox,
+        _ => HostBox,
+    };
+
+    /// <summary>
+    /// Moves keyboard focus to the target. A control that was just made visible may not take focus
+    /// until layout runs, so a refused move is tried once more after layout, and only if the
+    /// control is still visible and on by then.
+    /// </summary>
+    private void MoveFocus(FocusTarget target)
+    {
+        var element = FocusElement(target);
+        if (element.Focus()) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (element.IsVisible && element.IsEnabled) element.Focus();
+        });
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
@@ -335,7 +364,7 @@ public partial class MainWindow : Window
             var text = ReportProtect.LooksProtected(raw)
                 ? ReportProtect.UnprotectForCurrentWindowsUser(raw)
                 : raw;
-            ShowTextWindow("Saved report  ·  Rampart", text);
+            ShowTextWindow("Saved report  ·  Rampart", text, OpenButton);
             StatusText.Text = ReportProtect.LooksProtected(raw)
                 ? "Opened a file protected for this Windows user."
                 : "Opened a saved report. It is not a live check.";
@@ -356,21 +385,25 @@ public partial class MainWindow : Window
             .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
             .FirstOrDefault()?.InformationalVersion;
-        ShowTextWindow("About Rampart", SiteCheck.Core.AboutInfo.Text(info));
+        ShowTextWindow("About Rampart", SiteCheck.Core.AboutInfo.Text(info), sender as IInputElement);
     }
 
     private void Lawful_Click(object sender, RoutedEventArgs e)
     {
-        ShowTextWindow("Lawful use  ·  Rampart", LoadEmbedded("LAWFUL-USE.md") ?? LoadEmbedded("lawful-use.md") ?? "See docs/lawful-use.md in the repository.");
+        ShowTextWindow("Lawful use  ·  Rampart", LoadEmbedded("LAWFUL-USE.md") ?? LoadEmbedded("lawful-use.md") ?? "See docs/lawful-use.md in the repository.", sender as IInputElement);
     }
 
     private void Licence_Click(object sender, RoutedEventArgs e)
     {
         var text = LoadLicenceText();
-        ShowTextWindow("Licence and warranty  ·  Rampart", text);
+        ShowTextWindow("Licence and warranty  ·  Rampart", text, sender as IInputElement);
     }
 
-    private void ShowTextWindow(string title, string text)
+    /// <summary>
+    /// Shows text in a modal window. Escape closes it, and focus goes back to the button that
+    /// opened it (WCAG 2.4.3), not to the top of the main window.
+    /// </summary>
+    private void ShowTextWindow(string title, string text, IInputElement? opener)
     {
         var window = new Window
         {
@@ -398,8 +431,16 @@ public partial class MainWindow : Window
             VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto
         };
         window.Content = box;
+        window.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            e.Handled = true;
+            window.Close();
+        };
+        window.Loaded += (_, _) => box.Focus();
         DarkTitleBar.Apply(window);
         window.ShowDialog();
+        opener?.Focus();
     }
 
     private void Email_Click(object sender, RoutedEventArgs e)

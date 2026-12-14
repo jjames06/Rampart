@@ -10,6 +10,7 @@
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -72,9 +73,9 @@ public partial class MainWindow : Window
         switch (ConsentFlow.Decide(owner, law, host))
         {
             case StartDecision.NeedConsent:
+                // Shown once, in the note beside the boxes; the status line keeps what it said before.
                 var missing = ConsentFlow.MissingConsentMessage(owner, law);
                 ConsentNote.Text = missing;
-                StatusText.Text = missing;
                 (owner ? LawBox : PermissionBox).Focus();
                 return;
             case StartDecision.NeedHostname:
@@ -88,6 +89,8 @@ public partial class MainWindow : Window
         _runCts = new CancellationTokenSource();
         var ct = _runCts.Token;
         SetBusy(true);
+        // The focused control was just turned off; move focus to Stop this check.
+        MoveFocus(ConsentFlow.FocusWhenCheckStarts);
         StatusText.Text = "Resolving public Internet addresses.";
         SectionList.ItemsSource = null;
         SummaryBox.IsVisible = false;
@@ -142,7 +145,27 @@ public partial class MainWindow : Window
                 ConsentNote.Text = ConsentFlow.ClearedNote;
             }
             UpdateRunEnabled();
+            // Stop this check is now hidden: move focus to the next step.
+            MoveFocus(ConsentFlow.FocusAfterCheck(outcome));
         }
+    }
+
+    private Control FocusElement(FocusTarget target) => target switch
+    {
+        FocusTarget.StopButton => CancelButton,
+        FocusTarget.FirstPermissionBox => PermissionBox,
+        _ => HostBox,
+    };
+
+    /// <summary>Moves focus to the target; a control made visible a moment ago is tried again after layout.</summary>
+    private void MoveFocus(FocusTarget target)
+    {
+        var element = FocusElement(target);
+        if (element.Focus()) return;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (element.IsEffectivelyVisible && element.IsEffectivelyEnabled) element.Focus();
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     private void Cancel_Click(object? sender, RoutedEventArgs e)
@@ -207,12 +230,13 @@ public partial class MainWindow : Window
     }
 
     private void Lawful_Click(object? sender, RoutedEventArgs e) =>
-        ShowText("Lawful use  ·  Rampart", LoadEmbedded("LAWFUL-USE.md") ?? "See docs/lawful-use.md in the repository.");
+        ShowText("Lawful use  ·  Rampart", LoadEmbedded("LAWFUL-USE.md") ?? "See docs/lawful-use.md in the repository.", sender as Control);
 
     private void Licence_Click(object? sender, RoutedEventArgs e) =>
-        ShowText("Licence and warranty  ·  Rampart", LoadEmbedded("LICENSE") ?? "GNU GPLv3. See LICENSE in the repository.");
+        ShowText("Licence and warranty  ·  Rampart", LoadEmbedded("LICENSE") ?? "GNU GPLv3. See LICENSE in the repository.", sender as Control);
 
-    private void ShowText(string title, string text)
+    /// <summary>Shows text in its own window. Escape closes it and focus goes back to the button that opened it.</summary>
+    private void ShowText(string title, string text, Control? opener)
     {
         var box = new TextBox
         {
@@ -235,6 +259,13 @@ public partial class MainWindow : Window
             Content = box,
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
+        window.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            e.Handled = true;
+            window.Close();
+        };
+        window.Closed += (_, _) => opener?.Focus();
         window.Show(this);
     }
 
