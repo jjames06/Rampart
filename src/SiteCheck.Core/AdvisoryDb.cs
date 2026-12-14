@@ -116,7 +116,7 @@ public static class AdvisoryDb
                         new CveCatalog.Entry(
                             product.Name,
                             vuln.Id,
-                            vuln.Summary,
+                            PlainText(vuln.Summary),
                             vuln.Source,
                             _ => true),
                         hint));
@@ -125,6 +125,22 @@ public static class AdvisoryDb
             }
         }
         return hits;
+    }
+
+    /// <summary>
+    /// Advisory summaries come from third-party databases and sometimes contain em or en dashes.
+    /// Operation Locked In copy never shows those characters, so they are replaced for display
+    /// (" \u2014 " becomes ": ", any other dash becomes a comma or a hyphen). The catalogue file
+    /// itself is generated and not hand-edited.
+    /// </summary>
+    public static string PlainText(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return "";
+        return text
+            .Replace(" \u2014 ", ": ", StringComparison.Ordinal)
+            .Replace("\u2014", ", ", StringComparison.Ordinal)
+            .Replace(" \u2013 ", " - ", StringComparison.Ordinal)
+            .Replace("\u2013", "-", StringComparison.Ordinal);
     }
 
     private static bool RangeHit(string version, VulnDto vuln)

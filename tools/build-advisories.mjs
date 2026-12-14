@@ -26,6 +26,20 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outPath = join(root, "data", "advisories.json");
 
+// Company copy never shows em or en dashes. Third-party summaries sometimes have them, so the
+// builder swaps them out (the app's AdvisoryDb.PlainText does the same for older catalogues).
+const EM = String.fromCharCode(0x2014);
+const EN = String.fromCharCode(0x2013);
+function plainSummary(text) {
+  return String(text)
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" " + EM + " ").join(": ")
+    .split(EM).join(", ")
+    .split(" " + EN + " ").join(" - ")
+    .split(EN).join("-");
+}
+
 const RETIRE_URL =
   "https://raw.githubusercontent.com/RetireJS/retire.js/master/repository/jsrepository.json";
 const GHSA_NPM = [
@@ -82,7 +96,7 @@ function retireVulns(rec) {
       ids.retid ||
       null;
     if (!id) continue;
-    const summary = (ids.summary || rec.summary || String(id)).replace(/\s+/g, " ").trim();
+    const summary = plainSummary(ids.summary || rec.summary || String(id));
     const info = Array.isArray(v.info) ? v.info : [];
     const source =
       info.find((u) => typeof u === "string" && u.includes("github.com/advisories")) ||
@@ -164,7 +178,7 @@ async function ghsaNpm(pkg, display) {
       if (ranges.length === 0) continue;
       vulns.push({
         id,
-        summary: String(adv.summary || id).replace(/\s+/g, " ").trim().slice(0, 280),
+        summary: plainSummary(adv.summary || id).slice(0, 280),
         source: adv.html_url || `https://github.com/advisories/${id}`,
         severity: adv.severity || null,
         ranges,
@@ -203,7 +217,7 @@ async function ghsaWordpress() {
         if (ranges.length === 0) continue;
         vulns.push({
           id,
-          summary: String(adv.summary || id).replace(/\s+/g, " ").trim().slice(0, 280),
+          summary: plainSummary(adv.summary || id).slice(0, 280),
           source: adv.html_url || `https://github.com/advisories/${id}`,
           severity: adv.severity || null,
           ranges,
