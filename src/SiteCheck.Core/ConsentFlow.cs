@@ -58,11 +58,11 @@ public static class ConsentFlow
 {
     /// <summary>Shown near the boxes after they clear on purpose. Announced to screen readers.</summary>
     public const string ClearedNote =
-        "The two permission boxes are cleared after every check. For each site you check, confirm again that you operate it or have written permission.";
+        "The two permission boxes are cleared after every check. Before each check, confirm again that you operate the site or have written permission.";
 
     /// <summary>Shown near the boxes before the first check.</summary>
     public const string FirstUseNote =
-        "Tick both permission boxes before each check. They clear after every check, so you confirm again for each site.";
+        "Tick both permission boxes before each check. They clear after every check, so you confirm again before each check.";
 
     public const string HostnameMissingMessage = "Enter a public hostname such as www.example.com, then choose Check this hostname.";
 
@@ -108,7 +108,7 @@ public static class ConsentFlow
         };
         return which.Length == 0
             ? ""
-            : $"Nothing was checked. To check this hostname, tick {which}. You confirm again for every site you check.";
+            : $"Nothing was checked. To check this hostname, tick {which}. You confirm again before each check.";
     }
 
     /// <summary>Hint under the buttons. Says what each press needs; never enables anything by itself.</summary>

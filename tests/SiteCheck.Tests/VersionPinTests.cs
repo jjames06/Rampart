@@ -67,4 +67,24 @@ public class VersionPinTests
         Assert.True(first.Success, "CHANGELOG.md has no version heading.");
         Assert.Equal(v, first.Groups[1].Value);
     }
+
+    [Fact]
+    public void Release_build_runs_only_from_a_tag_that_matches_the_project_version()
+    {
+        // A release build from a branch, or from a tag that names another version, must stop before publishing anything.
+        var yml = Read(".github/workflows/release-build.yml");
+        var guard = yml.IndexOf("name: Release tag guard", StringComparison.Ordinal);
+        var publish = yml.IndexOf("./tools/publish.ps1", StringComparison.Ordinal);
+        Assert.True(guard >= 0, "release-build.yml has no tag guard step");
+        Assert.True(guard < publish, "the tag guard must run before tools/publish.ps1");
+        var step = yml[guard..publish];
+        Assert.Contains("github.ref_type", step, StringComparison.Ordinal);
+        Assert.Contains("github.ref_name", step, StringComparison.Ordinal);
+        Assert.Contains("src/SiteCheck.App/SiteCheck.App.csproj", step, StringComparison.Ordinal);
+        Assert.Contains("throw", step, StringComparison.Ordinal);
+        // Values reach the script through env, never pasted into the script text.
+        var run = step.IndexOf("run: |", StringComparison.Ordinal);
+        Assert.True(run >= 0, "the tag guard has no run block");
+        Assert.DoesNotContain("${{", step[run..], StringComparison.Ordinal);
+    }
 }

@@ -4,7 +4,7 @@
   Role: Windows desktop layout: consent boxes, hostname, scope, findings grouped by FindingState, How to fix this expander, save/copy.
   Called by: App.xaml StartupUri.
   Calls: MainWindow.xaml.cs code-behind.
-  Invariants: Both consent boxes must exist here. Run stays disabled until both are checked. FindingGuide drives How to fix this visibility.
+  Invariants: Both consent boxes must exist here. Check this hostname stays pressable while no check runs; a press with a box unticked names that box and moves to it (ConsentFlow.Decide is the gate). FindingGuide drives How to fix this visibility.
   Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
   Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 -->

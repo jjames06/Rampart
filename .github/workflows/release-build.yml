@@ -1,7 +1,7 @@
 # CODEMAP FILE: .github/workflows/release-build.yml
 # Product: Rampart: read-only public-surface hostname checker, public pin 1.9.4
 # Role: Builds the release assets with tools/publish.ps1 on windows-latest, then runs a Windows launch smoke test of Rampart.exe. Uploads dist as an artifact.
-# Called by: GitHub Actions, manual run (workflow_dispatch) for a numbered release.
+# Called by: GitHub Actions, manual run (workflow_dispatch) from the release tag (vX.Y.Z) of a numbered release. The first step stops the build when it was started from a branch or from a tag that does not match the version in src/SiteCheck.App/SiteCheck.App.csproj.
 # Calls: actions/checkout, actions/setup-dotnet, tools/publish.ps1, actions/upload-artifact.
 # Invariants: Read-only token, not persisted in the checkout. One release build at a time; a new run waits and never cancels a running build. This workflow never creates or edits a GitHub Release. The operator attaches the artifact files to the release by hand after checking them.
 # Sisters: ci.yml (tests and desktop builds on every push), codeql.yml (code scanning).
@@ -26,6 +26,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Release tag guard (run only from a tag that matches the project version)
+        shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if ($env:REF_TYPE -ne 'tag') {
+            throw "Start this workflow from a release tag such as v1.9.4, not from the branch '$env:REF_NAME'. Nothing was built."
+          }
+          [xml]$project = Get-Content -Raw src/SiteCheck.App/SiteCheck.App.csproj
+          $version = @($project.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
+          if (-not $version) { throw "Could not read <Version> from src/SiteCheck.App/SiteCheck.App.csproj. Nothing was built." }
+          if ($env:REF_NAME -ne "v$version") {
+            throw "Tag '$env:REF_NAME' does not match the project version $version (expected v$version). Nothing was built."
+          }
+          "Tag $env:REF_NAME matches project version $version."
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json

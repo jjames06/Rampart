@@ -63,7 +63,7 @@ public class ConsentFlowTests
         Assert.Contains(mustName, m, StringComparison.Ordinal);
         if (alsoName is not null) Assert.Contains(alsoName, m, StringComparison.Ordinal);
         Assert.Contains("Nothing was checked", m, StringComparison.Ordinal);
-        Assert.Contains("every site", m, StringComparison.Ordinal);
+        Assert.Contains("before each check", m, StringComparison.Ordinal);
         if (owner) Assert.DoesNotContain("first box", m, StringComparison.Ordinal);
         if (law) Assert.DoesNotContain("second box", m, StringComparison.Ordinal);
     }
@@ -101,7 +101,9 @@ public class ConsentFlowTests
             Assert.DoesNotContain(EnDash, m);
             Assert.True(m.Length < 300, $"Message too long for a status line: {m}");
         }
-        Assert.Contains("For each site you check", ConsentFlow.ClearedNote, StringComparison.Ordinal);
+        Assert.Contains("Before each check", ConsentFlow.ClearedNote, StringComparison.Ordinal);
+        foreach (var note in new[] { ConsentFlow.ClearedNote, ConsentFlow.FirstUseNote, ConsentFlow.MissingConsentMessage(false, false) })
+            Assert.DoesNotContain("each site", note, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
