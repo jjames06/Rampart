@@ -20,10 +20,10 @@ public class ProbeHonestyRound9Tests
         return dir!.FullName;
     }
 
-    /// <summary>A sample body, cut to the 8 KB cap the private-file probe uses.</summary>
+    /// <summary>A sample body as the server sent it (LF line ends, whatever the checkout uses), cut to the 8 KB cap the private-file probe uses.</summary>
     private static string Sample(string name)
     {
-        var text = File.ReadAllText(Path.Combine(RepoRoot(), "tests", "SiteCheck.Tests", "Samples", "path-bodies", name));
+        var text = File.ReadAllText(Path.Combine(RepoRoot(), "tests", "SiteCheck.Tests", "Samples", "path-bodies", name)).Replace("\r\n", "\n");
         return text.Length > 8 * 1024 ? text[..(8 * 1024)] : text;
     }
 
