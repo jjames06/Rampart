@@ -120,20 +120,14 @@ public static class Checker
         }
         var proxySet = await proxyTask;
         var ip = workingIp ?? orderedIps[0];
-        // With a proxy set and no direct HTTPS answer, try port 80 directly before giving up. If it
-        // answers, the site is reachable without the proxy, so the normal report (with its no-HTTPS
-        // result) and a proxy note are more useful than the proxy-only stop.
-        Task<HttpResult>? early80 = null;
-        if (workingIp is null && proxySet)
-        {
-            progress?.Report("HTTPS did not answer directly. Trying HTTP on port 80.");
-            early80 = ProbeHttpPort80Async(hostname, ip, cancellationToken);
-            var answered80 = (await early80).Status is not null;
-            if (StopsForProxy(httpsAnswered: false, port80Answered: answered80, proxySet: true))
-            {
-                throw new CheckException(ProxyOnlyMessage);
-            }
-        }
+        // With a proxy set and no direct HTTPS answer, port 80 is tried first, and the check stops
+        // if the site does not answer it either (Port80StepAsync). Otherwise port 80 runs with the
+        // other probes below. Either way port 80 is asked once.
+        var http80Task = await Port80StepAsync(
+            httpsAnswered: workingIp is not null,
+            proxySet,
+            () => ProbeHttpPort80Async(hostname, ip, cancellationToken),
+            progress);
 
         progress?.Report("Reading HTTPS headers, the homepage, mail records, nameservers, and HTTP on port 80.");
         var httpTask = ProbeHttpsAsync(hostname, ip, cancellationToken);
@@ -142,7 +136,6 @@ public static class Checker
         var dmarcTask = LookupDmarcAsync(hostname, cancellationToken);
         var mxTask = LookupMxAsync(hostname, cancellationToken);
         var nsTask = LookupNsAsync(hostname, cancellationToken);
-        var http80Task = early80 ?? ProbeHttpPort80Async(hostname, ip, cancellationToken);
         await Task.WhenAll(httpTask, pageTask, spfTask, dmarcTask, mxTask, nsTask, http80Task);
 
         var http = await httpTask;
@@ -375,7 +368,9 @@ public static class Checker
             "Unauthorized use of a computer system can be an offence in Canada (Criminal Code section 342.1). Operation Locked In does not authorize use without the operator's permission.",
             "This program is not legal advice. Paid website work still begins after a written quote."
         };
-        var proxyLimit = ProxyLimitFor(proxySet, workingIp is not null);
+        // TLS can fail on every attempt and the HTTPS HEAD or homepage GET still answer a moment
+        // later; then HTTPS did answer, and the note must not say it did not.
+        var proxyLimit = ProxyLimitFor(proxySet, HttpsAnsweredDirectly(workingIp is not null, http, page));
         if (proxyLimit is not null) limits.Add(proxyLimit);
         return new CheckReport(
             hostname,
@@ -621,7 +616,8 @@ public static class Checker
         string Note,
         string? Body = null,
         string? Location = null,
-        IReadOnlyList<string>? Cookies = null);
+        IReadOnlyList<string>? Cookies = null,
+        bool ByProxy = false);
 
     private static Dictionary<string, string> MergeHeaders(
         IReadOnlyDictionary<string, string> a,
@@ -650,10 +646,57 @@ public static class Checker
     public const string ProxyIgnoredLimit =
         "This computer has a proxy server set. Rampart did not use it: it connected directly to the checked public address, because a proxy cannot be held to that address.";
 
-    /// <summary>Added to the report limits when a proxy is set, HTTPS did not answer directly, but port 80 did.</summary>
+    /// <summary>Added to the report limits when a proxy is set, HTTPS did not answer directly, but something answered on port 80.</summary>
     public const string ProxyNoHttpsLimit =
-        "This computer has a proxy server set. Rampart did not use it. HTTPS on port 443 did not answer a direct connection, but HTTP on port 80 did, so this report was made from direct connections only. " +
-        "If your network sends HTTPS only through the proxy, the HTTPS results here may describe your network rather than the site: run Rampart again from a network that allows direct connections.";
+        "This computer has a proxy server set. Rampart did not use it: this report was made from direct connections only. HTTPS on port 443 did not answer, but something answered on port 80. " +
+        "Because a proxy is set, that port 80 answer may have come from your network (a proxy or firewall that intercepts web traffic) rather than from the site, and the HTTPS results may describe your network too. " +
+        "To be sure, run Rampart again from a network that allows direct connections.";
+
+    /// <summary>The port 80 note when the answer came from a proxy on this network, not from the site.</summary>
+    public const string Port80ProxyNote =
+        "Port 80 was answered by a proxy on this network (it asked for proxy sign-in), not by the site, so this result says nothing about the site's port 80.";
+
+    /// <summary>
+    /// True when a port 80 answer came from a proxy rather than the site. Only signals a proxy must
+    /// send and a site has no reason to send count (RFC 9110): status 407 (section 15.5.8) and the
+    /// Proxy-Authenticate header (section 11.7.1). Via is not used: CDNs and reverse proxies in front
+    /// of a site send it too (section 7.6.3), so it cannot tell this network's proxy from the site.
+    /// </summary>
+    internal static bool IsProxyAnswer(int status, IReadOnlyDictionary<string, string> headers) =>
+        status == 407 || headers.Keys.Any(k => k.Equals("Proxy-Authenticate", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The port 80 result for a response: a proxy answer counts as no answer from the site.</summary>
+    internal static HttpResult Port80Result(int status, IReadOnlyDictionary<string, string> headers, string? location) =>
+        IsProxyAnswer(status, headers)
+            ? new HttpResult(null, new Dictionary<string, string>(), Port80ProxyNote, ByProxy: true)
+            : new HttpResult(status, headers, "Port 80 answered.", Location: location);
+
+    /// <summary>True when HTTPS answered a direct connection at any point: TLS, the HEAD or the homepage GET.</summary>
+    internal static bool HttpsAnsweredDirectly(bool tlsAnswered, HttpResult https, HttpResult page) =>
+        tlsAnswered || https.Status is not null || page.Status is not null;
+
+    /// <summary>
+    /// The port 80 step between TLS and the report. With a proxy set and no direct HTTPS answer,
+    /// port 80 is asked first and the check stops with <see cref="ProxyOnlyMessage"/> when the site
+    /// does not answer it (a proxy answer does not count). Otherwise the probe is started to run
+    /// with the others. Returns the one port 80 task the report uses, so port 80 is asked once.
+    /// </summary>
+    internal static async Task<Task<HttpResult>> Port80StepAsync(
+        bool httpsAnswered,
+        bool proxySet,
+        Func<Task<HttpResult>> probe80,
+        IProgress<string>? progress)
+    {
+        if (httpsAnswered || !proxySet) return probe80();
+        progress?.Report("HTTPS did not answer directly. Trying HTTP on port 80.");
+        var early = probe80();
+        var answered80 = (await early).Status is not null;
+        if (StopsForProxy(httpsAnswered: false, port80Answered: answered80, proxySet: true))
+        {
+            throw new CheckException(ProxyOnlyMessage);
+        }
+        return early;
+    }
 
     /// <summary>The proxy note for the report limits, or null when no proxy is set.</summary>
     public static string? ProxyLimitFor(bool proxySet, bool httpsAnswered) =>
@@ -817,7 +860,7 @@ public static class Checker
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             var (headers, _) = ReadHeaders(response);
             headers.TryGetValue("location", out var loc);
-            return new HttpResult((int)response.StatusCode, headers, "Port 80 answered.", Location: loc);
+            return Port80Result((int)response.StatusCode, headers, loc);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -1337,8 +1380,17 @@ public static class Checker
             "This is the version and cipher used for this one connection. It is not a scan of every cipher the server still offers.");
     }
 
-    private static Finding HttpRedirectFinding(HttpResult http80)
+    internal static Finding HttpRedirectFinding(HttpResult http80)
     {
+        if (http80.ByProxy)
+        {
+            return new Finding(
+                "HTTP",
+                FindingState.Incomplete,
+                "Port 80 was answered by a proxy on this network, not from the site, so the site's port 80 was not seen.",
+                "Opened the same public address on port 80 and sent HEAD /. The answer was status 407 or carried a Proxy-Authenticate header, which only a proxy sends.",
+                "Run Rampart from a network without an intercepting proxy to see the site's own answer on port 80.");
+        }
         if (http80.Status is null)
         {
             return new Finding(

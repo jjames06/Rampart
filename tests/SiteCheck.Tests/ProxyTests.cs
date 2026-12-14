@@ -133,4 +133,110 @@ public class ProxyTests
         Assert.True(m.Length < 600);
         Assert.Contains("proxy", Checker.ProxyIgnoredLimit, StringComparison.Ordinal);
     }
+    private static Checker.HttpResult Answer(int status, params (string Key, string Value)[] headers) =>
+        Checker.Port80Result(status, headers.ToDictionary(h => h.Key, h => h.Value, StringComparer.OrdinalIgnoreCase), null);
+
+    [Theory]
+    [InlineData(407, null, null, true)]                       // RFC 9110 15.5.8: only a proxy sends 407
+    [InlineData(403, "Proxy-Authenticate", "Basic", true)]    // RFC 9110 11.7.1: a proxy challenge
+    [InlineData(200, "proxy-authenticate", "NTLM", true)]
+    [InlineData(403, "Via", "1.1 varnish", false)]            // CDNs and reverse proxies send Via too (RFC 9110 7.6.3)
+    [InlineData(301, "Via", "1.1 abc.cloudfront.net (CloudFront)", false)]
+    [InlineData(301, null, null, false)]
+    [InlineData(403, null, null, false)]
+    public void A_proxy_answer_on_port_80_is_told_apart_from_the_site(int status, string? header, string? value, bool byProxy)
+    {
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (header is not null) headers[header] = value!;
+        Assert.Equal(byProxy, Checker.IsProxyAnswer(status, headers));
+    }
+
+    [Fact]
+    public void A_proxy_answer_on_port_80_counts_as_no_answer_from_the_site()
+    {
+        var r = Answer(407, ("Proxy-Authenticate", "Basic realm=\"corp\""));
+        Assert.Null(r.Status);
+        Assert.True(r.ByProxy);
+        Assert.Contains("network", r.Note, StringComparison.Ordinal);
+        var finding = Checker.HttpRedirectFinding(r);
+        Assert.Equal(FindingState.Incomplete, finding.State);
+        Assert.Contains("not from the site", finding.Observation, StringComparison.Ordinal);
+        var site = Answer(301);
+        Assert.Equal(301, site.Status);
+        Assert.False(site.ByProxy);
+    }
+
+    private sealed class CountingProbe
+    {
+        public int Calls;
+        private readonly Checker.HttpResult _result;
+        public CountingProbe(Checker.HttpResult result) => _result = result;
+        public Task<Checker.HttpResult> Run() { Interlocked.Increment(ref Calls); return Task.FromResult(_result); }
+    }
+
+    [Fact]
+    public async Task Proxy_set_and_no_HTTPS_tries_port_80_once_and_goes_on_to_the_report_when_the_site_answers()
+    {
+        var probe = new CountingProbe(Answer(301));
+        var said = new List<string>();
+        var step = await Checker.Port80StepAsync(httpsAnswered: false, proxySet: true, probe.Run, new SyncProgress(said));
+        var http80 = await step;
+        Assert.Equal(1, probe.Calls);
+        Assert.Equal(301, http80.Status);
+        Assert.Contains(said, m => m.Contains("port 80", StringComparison.Ordinal));
+        // The report uses the same answer; port 80 is not asked twice.
+        Assert.Same(http80, await step);
+        Assert.Equal(1, probe.Calls);
+    }
+
+    [Fact]
+    public async Task Proxy_set_and_only_a_proxy_answering_port_80_stops_with_the_proxy_message()
+    {
+        var probe = new CountingProbe(Answer(407, ("Proxy-Authenticate", "Basic")));
+        var ex = await Assert.ThrowsAsync<CheckException>(() => Checker.Port80StepAsync(false, true, probe.Run, null));
+        Assert.Equal(Checker.ProxyOnlyMessage, ex.Message);
+        Assert.Equal(1, probe.Calls);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task Without_the_proxy_case_port_80_is_asked_once_with_the_other_probes(bool httpsAnswered, bool proxySet)
+    {
+        var probe = new CountingProbe(Answer(407));
+        var step = await Checker.Port80StepAsync(httpsAnswered, proxySet, probe.Run, null);
+        var r = await step;
+        Assert.Equal(1, probe.Calls);
+        Assert.True(r.ByProxy);
+    }
+
+    [Fact]
+    public void A_later_HTTPS_answer_counts_so_the_report_does_not_contradict_the_note()
+    {
+        // TLS attempts failed, but the HTTPS HEAD or the homepage GET answered a moment later.
+        var none = new Checker.HttpResult(null, new Dictionary<string, string>(), "no");
+        var ok = new Checker.HttpResult(200, new Dictionary<string, string>(), "ok");
+        Assert.True(Checker.HttpsAnsweredDirectly(tlsAnswered: true, none, none));
+        Assert.True(Checker.HttpsAnsweredDirectly(tlsAnswered: false, ok, none));
+        Assert.True(Checker.HttpsAnsweredDirectly(tlsAnswered: false, none, ok));
+        Assert.False(Checker.HttpsAnsweredDirectly(tlsAnswered: false, none, none));
+        Assert.Equal(Checker.ProxyIgnoredLimit, Checker.ProxyLimitFor(true, Checker.HttpsAnsweredDirectly(false, ok, none)));
+    }
+
+    [Fact]
+    public void Port_80_note_says_the_answer_may_come_from_the_network()
+    {
+        var m = Checker.ProxyNoHttpsLimit;
+        Assert.Contains("may have come from your network", m, StringComparison.Ordinal);
+        Assert.Contains("rather than from the site", m, StringComparison.Ordinal);
+        Assert.DoesNotContain("but HTTP on port 80 did,", m, StringComparison.Ordinal);
+        Assert.DoesNotContain((char)0x2014, m);
+        Assert.DoesNotContain((char)0x2013, m);
+    }
+
+    private sealed class SyncProgress(List<string> said) : IProgress<string>
+    {
+        public void Report(string value) => said.Add(value);
+    }
 }
