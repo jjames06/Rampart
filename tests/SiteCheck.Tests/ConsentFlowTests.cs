@@ -169,4 +169,20 @@ public class ConsentFlowTests
         Assert.DoesNotContain("e.Key == Key.Enter && RunButton.IsEnabled", code, StringComparison.Ordinal);
         Assert.Contains("ConsentFlow.EnterStartsCheck(", code, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("src/SiteCheck.App/MainWindow.xaml.cs")]
+    [InlineData("src/SiteCheck.Desktop/MainWindow.axaml.cs")]
+    [InlineData("src/SiteCheck.Maui/MainPage.xaml.cs")]
+    public void Hostname_and_permission_boxes_are_locked_while_a_check_runs(string file)
+    {
+        // A box ticked or a hostname typed during a run must not look like consent for the next check.
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "SiteCheck.sln"))) dir = dir.Parent;
+        var code = File.ReadAllText(Path.Combine(dir!.FullName, file));
+        foreach (var name in new[] { "HostBox", "PermissionBox", "LawBox", "StandardScope", "AssessmentScope" })
+        {
+            Assert.Matches(name + @"\??\.IsEnabled = !busy;", code);
+        }
+    }
 }

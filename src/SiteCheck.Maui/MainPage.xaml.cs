@@ -40,6 +40,22 @@ public partial class MainPage : ContentPage
         SemanticScreenReader.Default.Announce(text);
     }
 
+    /// <summary>
+    /// Locks the hostname, scope and permission boxes while a check runs, as the Windows and
+    /// Avalonia shells do, so nothing typed or ticked mid-run looks like consent for the next check.
+    /// </summary>
+    private void SetBusy(bool busy)
+    {
+        HostBox.IsEnabled = !busy;
+        PermissionBox.IsEnabled = !busy;
+        LawBox.IsEnabled = !busy;
+        StandardScope.IsEnabled = !busy;
+        AssessmentScope.IsEnabled = !busy;
+        RunButton.IsEnabled = !busy;
+        CancelButton.IsVisible = busy;
+        if (busy) SaveButton.IsEnabled = false;
+    }
+
     private CheckScope SelectedScope() =>
         AssessmentScope.IsChecked ? CheckScope.AuthorizedAssessment : CheckScope.Standard;
 
@@ -72,9 +88,7 @@ public partial class MainPage : ContentPage
         _runCts?.Dispose();
         _runCts = new CancellationTokenSource();
         var ct = _runCts.Token;
-        RunButton.IsEnabled = false;
-        SaveButton.IsEnabled = false;
-        CancelButton.IsVisible = true;
+        SetBusy(true);
         FindingsHost.Children.Clear();
         SummaryText.IsVisible = false;
         StatusText.Text = "Resolving public Internet addresses.";
@@ -114,10 +128,9 @@ public partial class MainPage : ContentPage
         }
         finally
         {
-            CancelButton.IsVisible = false;
             _runCts?.Dispose();
             _runCts = null;
-            RunButton.IsEnabled = true;
+            SetBusy(false);
             if (ConsentFlow.ClearsConsent(outcome))
             {
                 PermissionBox.IsChecked = false;
