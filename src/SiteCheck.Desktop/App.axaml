@@ -4,7 +4,7 @@
   Role: Avalonia application XAML. Linux/macOS testing zips. Same palette intent as WPF App.xaml.
   Called by: App.axaml.cs.
   Calls: MainWindow.axaml.
-  Invariants: Testing copies, not the recommended download. Recommended download is Rampart.exe.
+  Invariants: Testing copies, not the recommended download. Recommended download is Rampart.exe. Every colour is a keyed brush below read with DynamicResource, so ContrastPalette.cs can swap them for high contrast colours live (AvaloniaContrastTests).
   Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
   Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 -->
@@ -22,6 +22,27 @@
     <SolidColorBrush x:Key="MutedBrush">#C5D0DE</SolidColorBrush>
     <SolidColorBrush x:Key="LineBrush">#243247</SolidColorBrush>
     <SolidColorBrush x:Key="AmberBrush">#FBBF24</SolidColorBrush>
+    <!-- Finding labels: teal, amber, muted, as before. -->
+    <SolidColorBrush x:Key="StatePresentBrush">#2DD4BF</SolidColorBrush>
+    <SolidColorBrush x:Key="StateAttentionBrush">#FBBF24</SolidColorBrush>
+    <SolidColorBrush x:Key="StateIncompleteBrush">#C5D0DE</SolidColorBrush>
+    <!-- Control colours. Each one was written into a style before; the values are unchanged. -->
+    <SolidColorBrush x:Key="FocusRingBrush">#F8FAFC</SolidColorBrush>
+    <SolidColorBrush x:Key="FieldLineBrush">#5B6B85</SolidColorBrush>
+    <SolidColorBrush x:Key="PrimaryBackBrush">#2DD4BF</SolidColorBrush>
+    <SolidColorBrush x:Key="PrimaryTextBrush">#070B14</SolidColorBrush>
+    <SolidColorBrush x:Key="GhostBackBrush">Transparent</SolidColorBrush>
+    <SolidColorBrush x:Key="GhostTextBrush">#5EEAD4</SolidColorBrush>
+    <SolidColorBrush x:Key="GhostLineBrush">#2DD4BF</SolidColorBrush>
+    <SolidColorBrush x:Key="DisabledFillBrush">#2B3A52</SolidColorBrush>
+    <SolidColorBrush x:Key="DisabledLineBrush">#5B6B85</SolidColorBrush>
+    <SolidColorBrush x:Key="PrimaryDisabledTextBrush">#C5D0DE</SolidColorBrush>
+    <SolidColorBrush x:Key="GhostDisabledTextBrush">#B4C0D0</SolidColorBrush>
+    <!-- Example hostname in the empty box: white at the theme's 50 percent opacity is 5.3:1 on the box instead of about 2.4:1.
+         Set here (Application.Resources is read before the Fluent theme) so high contrast can swap them too. -->
+    <SolidColorBrush x:Key="TextControlPlaceholderForeground">#FFFFFF</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#FFFFFF</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#FFFFFF</SolidColorBrush>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />
@@ -32,62 +53,66 @@
     <Style Selector=":is(Control)">
       <Setter Property="FocusAdorner">
         <FocusAdornerTemplate>
-          <Border AdornerLayer.IsClipEnabled="False" Margin="-4" BorderBrush="#F8FAFC" BorderThickness="2" CornerRadius="6"/>
+          <Border AdornerLayer.IsClipEnabled="False" Margin="-4" BorderBrush="{DynamicResource FocusRingBrush}" BorderThickness="2" CornerRadius="6"/>
         </FocusAdornerTemplate>
       </Setter>
     </Style>
     <Style Selector="Window">
-      <Setter Property="Background" Value="#070B14"/>
-      <Setter Property="Foreground" Value="#F8FAFC"/>
+      <Setter Property="Background" Value="{DynamicResource NavyBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
       <Setter Property="FontFamily" Value="Inter, Segoe UI, sans-serif"/>
     </Style>
     <Style Selector="TextBlock">
-      <Setter Property="Foreground" Value="#F8FAFC"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+    </Style>
+    <!-- Finding labels pick their colour by state class, so a theme change reaches cards already shown. -->
+    <Style Selector="TextBlock.state">
+      <Setter Property="Foreground" Value="{DynamicResource StateIncompleteBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.state.present">
+      <Setter Property="Foreground" Value="{DynamicResource StatePresentBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.state.attention">
+      <Setter Property="Foreground" Value="{DynamicResource StateAttentionBrush}"/>
     </Style>
     <Style Selector="TextBox">
-      <Style.Resources>
-        <!-- Example hostname in the empty box: white at the theme's 50 percent opacity is 5.3:1 on the box instead of about 2.4:1. -->
-        <SolidColorBrush x:Key="TextControlPlaceholderForeground">#FFFFFF</SolidColorBrush>
-        <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#FFFFFF</SolidColorBrush>
-        <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#FFFFFF</SolidColorBrush>
-      </Style.Resources>
-      <Setter Property="Background" Value="#070B14"/>
-      <Setter Property="Foreground" Value="#F8FAFC"/>
-      <Setter Property="BorderBrush" Value="#5B6B85"/>
+      <Setter Property="Background" Value="{DynamicResource NavyBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource FieldLineBrush}"/>
       <Setter Property="Padding" Value="14,12"/>
     </Style>
     <Style Selector="Button.primary">
-      <Setter Property="Background" Value="#2DD4BF"/>
-      <Setter Property="Foreground" Value="#070B14"/>
+      <Setter Property="Background" Value="{DynamicResource PrimaryBackBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
       <Setter Property="Padding" Value="22,12"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="Button.ghost">
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="#5EEAD4"/>
-      <Setter Property="BorderBrush" Value="#2DD4BF"/>
+      <Setter Property="Background" Value="{DynamicResource GhostBackBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource GhostTextBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GhostLineBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Padding" Value="18,11"/>
     </Style>
     <!-- Disabled buttons stay readable (7:1 text on a solid slate fill) instead of fading to a low-contrast label. -->
     <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#2B3A52"/>
-      <Setter Property="Foreground" Value="#C5D0DE"/>
-      <Setter Property="BorderBrush" Value="#5B6B85"/>
+      <Setter Property="Background" Value="{DynamicResource DisabledFillBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryDisabledTextBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource DisabledLineBrush}"/>
     </Style>
     <Style Selector="Button.ghost:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="#B4C0D0"/>
-      <Setter Property="BorderBrush" Value="#5B6B85"/>
+      <Setter Property="Foreground" Value="{DynamicResource GhostDisabledTextBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource DisabledLineBrush}"/>
     </Style>
     <Style Selector="TextBox /template/ Border#PART_BorderElement">
-      <Setter Property="BorderBrush" Value="#5B6B85"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource FieldLineBrush}"/>
     </Style>
     <Style Selector="TextBox /template/ TextBlock#PART_Watermark">
       <Setter Property="Opacity" Value="1"/>
     </Style>
     <Style Selector="Expander">
-      <Setter Property="Foreground" Value="#5EEAD4"/>
+      <Setter Property="Foreground" Value="{DynamicResource TealSoftBrush}"/>
     </Style>
   </Application.Styles>
 </Application>

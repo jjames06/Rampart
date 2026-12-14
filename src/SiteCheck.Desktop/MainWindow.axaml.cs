@@ -278,20 +278,21 @@ public partial class MainWindow : Window
             AcceptsReturn = true,
             FontFamily = new FontFamily("Consolas, Menlo, monospace"),
             FontSize = 12,
-            Padding = new Thickness(20),
-            Background = new SolidColorBrush(Color.Parse("#0C1220")),
-            Foreground = new SolidColorBrush(Color.Parse("#F8FAFC"))
+            Padding = new Thickness(20)
         };
+        // Resource references, not copies, so high contrast (ContrastPalette) reaches this window live.
+        box.Bind(TextBox.BackgroundProperty, box.GetResourceObservable("Navy900Brush"));
+        box.Bind(TextBox.ForegroundProperty, box.GetResourceObservable("TextBrush"));
         var window = new Window
         {
             Title = title,
             Width = 760,
             Height = 640,
-            Background = new SolidColorBrush(Color.Parse("#070B14")),
             Content = box,
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
         // Screen readers name the read-only text by the window title, as in the Windows app.
+        window.Bind(Window.BackgroundProperty, window.GetResourceObservable("NavyBrush"));
         AutomationProperties.SetName(window, title);
         AutomationProperties.SetName(box, title);
         window.KeyDown += (_, e) =>
@@ -345,16 +346,6 @@ public partial class MainWindow : Window
 
     private static FindingView ToView(Finding f, NextStep? step)
     {
-        var teal = new SolidColorBrush(Color.Parse("#2DD4BF"));
-        var muted = new SolidColorBrush(Color.Parse("#C5D0DE"));
-        var amber = new SolidColorBrush(Color.Parse("#FBBF24"));
-        var label = f.State switch
-        {
-            FindingState.Present => teal,
-            FindingState.NotFound => amber,
-            FindingState.Attention => amber,
-            _ => muted
-        };
         var hasFix = FindingGuide.ShowsHowTo(f, step);
         var hasWhen = FindingGuide.ShowsWhen(step);
         var lines = new List<FixLineView>();
@@ -375,7 +366,9 @@ public partial class MainWindow : Window
         {
             Title = f.Title,
             State = ReportText.StateLabel(f.State),
-            StateBrush = label,
+            // Label colour by state class (App.axaml TextBlock.state), so a theme change reaches it live.
+            IsPresent = f.State == FindingState.Present,
+            IsAttention = f.State is FindingState.NotFound or FindingState.Attention,
             Observation = f.Observation,
             Method = f.Method,
             Caveat = f.Caveat,
@@ -407,7 +400,8 @@ public sealed class FindingView
 {
     public string Title { get; set; } = "";
     public string State { get; set; } = "";
-    public IBrush StateBrush { get; set; } = Brushes.White;
+    public bool IsPresent { get; set; }
+    public bool IsAttention { get; set; }
     public string Observation { get; set; } = "";
     public string Method { get; set; } = "";
     public string Caveat { get; set; } = "";

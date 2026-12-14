@@ -128,7 +128,9 @@ public class FocusRingTests
         var at = axaml.IndexOf("<Setter Property=\"FocusAdorner\">", StringComparison.Ordinal);
         Assert.True(at >= 0, "App.axaml sets no FocusAdorner");
         var block = axaml[at..axaml.IndexOf("</Setter>", at, StringComparison.Ordinal)];
-        Assert.Contains($"BorderBrush=\"{Ring}\"", block, StringComparison.Ordinal);
+        // Read live so high contrast can swap it (ContrastPalette); #F8FAFC in normal mode.
+        Assert.Contains("BorderBrush=\"{DynamicResource FocusRingBrush}\"", block, StringComparison.Ordinal);
+        Assert.Contains($"<SolidColorBrush x:Key=\"FocusRingBrush\">{Ring}</SolidColorBrush>", axaml, StringComparison.Ordinal);
         Assert.Contains("BorderThickness=\"2\"", block, StringComparison.Ordinal);
         Assert.Contains("Margin=\"-4\"", block, StringComparison.Ordinal);
         // Found when the Avalonia app was run on Windows: the adorner layer clips an adorner to the
