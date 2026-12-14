@@ -52,7 +52,7 @@ public class PrivateIpTests
     }
 
     [Theory]
-    // Allowed by 1.9.3, blocked from 1.9.4 (website parity review, December 14, 2026).
+    // Allowed by 1.9.4, blocked from 1.9.4 (website parity review, December 14, 2026).
     [InlineData("::ffff:0:7f00:1")]
     [InlineData("::ffff:0:a9fe:a9fe")]
     [InlineData("::ffff:8.8.8.8")]

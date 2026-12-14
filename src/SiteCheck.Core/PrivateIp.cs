@@ -18,7 +18,7 @@ namespace SiteCheck.Core;
 /// Addresses this tool must never contact. IPv6 is an allowlist: only global unicast
 /// 2000::/3 can pass, minus the blocks inside it that the IANA IPv6 Special-Purpose Address
 /// Registry marks as not globally reachable or that embed an IPv4 address. Policy and
-/// sources: docs/what-is-checked.md (Addresses Rampart will not contact).
+/// sources: docs/what-is-checked.md (first section) and the header of tests/SiteCheck.Tests/data/address-parity.tsv.
 /// </summary>
 public static class PrivateIp
 {

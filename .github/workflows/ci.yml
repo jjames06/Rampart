@@ -1,9 +1,9 @@
 # CODEMAP FILE: .github/workflows/ci.yml
-# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.3
+# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.4
 # Role: CI. On Windows, builds SiteCheck.sln in Release (Core, the WPF Rampart.exe app, SiteCheck.Desktop and SiteCheck.Tests) and runs the tests. On Linux, runs the tests and builds SiteCheck.Desktop in Release.
 # Called by: GitHub Actions (push to main, pull requests to main, manual run).
 # Calls: actions/checkout, actions/setup-dotnet, dotnet build, dotnet test.
-# Invariants: Read-only token. No live network against customer hosts. Do not bump 1.9.3 here. global.json selects the .NET 10.0 SDK. Every project targets net10.0. SiteCheck.sln is not built on Linux: the WPF app targets net10.0-windows and needs -p:EnableWindowsTargeting=true there.
+# Invariants: Read-only token. No live network against customer hosts. Do not bump 1.9.4 here. global.json selects the .NET 10.0 SDK. Every project targets net10.0. SiteCheck.sln is not built on Linux: the WPF app targets net10.0-windows and needs -p:EnableWindowsTargeting=true there.
 # Sisters: codeql.yml (code scanning), release-build.yml (manual release assets). Bastion (bastion-hardening). Storefront bastion-web /rampart.
 # Map: docs/CODEMAP.md
 name: CI

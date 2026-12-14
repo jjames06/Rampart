@@ -10,7 +10,7 @@ Rampart is a **read-only** public-surface checker. After two permission boxes, i
 
 **Bastion** hardens the PC you administer. **Rampart** inspects a hostname you operate. The practice site (`bastion-web`) is the public storefront that links both downloads. Kits (`oli-web-kits`) are client brochures that should already pass Rampart's origin probes (`blocked-paths.ts` 404s `/.env`, `/.git/HEAD`, `/admin`, and friends).
 
-Public version pin: **1.9.3**. User-Agent: `operation-locked-in-rampart/1.9.3`. Catalogue rebuilds replace the v1.9.3 asset; do not bump the number unless you intend a numbered release.
+Public version pin: **1.9.4**. User-Agent: `operation-locked-in-rampart/1.9.4`. A catalogue rebuild, a signed build or any other change to the shipped files is a new numbered release. Never replace a file on a published release; fix forward with a new version.
 
 GitHub repository: **https://github.com/jjames06/Rampart** (renamed from `oli-site-check`; old URLs redirect). Handbook on GitHub Pages: **https://jjames06.github.io/Rampart/**. CI: `.github/workflows/ci.yml` builds `SiteCheck.sln` (Core, the WPF app, Desktop and Tests) and runs `dotnet test` on Windows, and runs `dotnet test` and a Release build of `SiteCheck.Desktop` on Linux. `.github/workflows/codeql.yml` runs CodeQL (security-extended) on C# and the workflows. Storefront IA: `/rampart` overview, `/rampart/get` download landing, `/rampart/checks` catalogue, `/rampart/lawful` permission text, `/rampart/download` EXE 302.
 
@@ -55,7 +55,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `src/SiteCheck.App/MainWindow.xaml.cs` | Windows WPF shell for Rampart.exe. Consent → Checker.RunAsync → FindingGuide → ReportProtect on save. |
 | `src/SiteCheck.App/DarkTitleBar.cs` | Asks Windows for a dark title bar (and the navy caption colour on Windows 11) so the frame matches the dark app. Cosmetic, best effort. |
 | `src/SiteCheck.App/ResponsiveCardPanel.cs` | Wrap panel for finding cards so the window reflows instead of a single tall stack. |
-| `src/SiteCheck.App/SiteCheck.App.csproj` | WinExe net10.0-windows WPF. Version properties pinned 1.9.3. Embeds LICENSE and lawful-use.md. ApplicationManifest + icon. |
+| `src/SiteCheck.App/SiteCheck.App.csproj` | WinExe net10.0-windows WPF. Version properties pinned 1.9.4. Embeds LICENSE and lawful-use.md. ApplicationManifest + icon. |
 | `src/SiteCheck.App/app.manifest` | Win32 application manifest (dpiAwareness, requestedExecutionLevel asinvoker). Rampart does not require admin. |
 | `src/SiteCheck.Core/Advice.cs` | Decide which findings get a NextStep. Incomplete HTTPS does not invent header chores. Wording follows advertised stack (Next.js, WordPress, Vercel, Cloudflare). |
 | `src/SiteCheck.Core/AdvisoryDb.cs` | Load embedded data/advisories.json and match advertised product versions against ranges. |
@@ -69,7 +69,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `src/SiteCheck.Core/FixGuides.cs` | Copyable how-to lines and when-to/when-not notes. Ensure() attaches a panel to every non-Present finding so Admin Not-found still explains itself. |
 | `src/SiteCheck.Core/HeaderFacts.cs` | Parse HSTS, CSP, cookies, CORS, X-Frame-Options and friends from response headers into Findings. |
 | `src/SiteCheck.Core/HostPair.cs` | HEAD www vs apex so a split (one live, one parking, mismatched cert) is visible. |
-| `src/SiteCheck.Core/Hostname.cs` | Parse operator input into a DNS hostname. Strips scheme/path, lowercases, rejects IPs, localhost, home suffixes, ports, control characters. |
+| `src/SiteCheck.Core/Hostname.cs` | Parse operator input into a DNS hostname. Strips scheme/path, lowercases, rejects IPs (any spelling, including names that end in a number such as 127.1 or 0x7f.1), localhost, home suffixes, ports, control characters. |
 | `src/SiteCheck.Core/HtmlSurface.cs` | Homepage HTML (capped) for mixed content, missing SRI on third-party scripts, target=_blank without rel, form action, canonical host. |
 | `src/SiteCheck.Core/LawfulUse.cs` | Consent checkbox strings and CheckScope names shown in every shell. Criminal Code s. 342.1 / 342.2 framing lives in docs/lawful-use.md; this file is UI copy only. |
 | `src/SiteCheck.Core/AboutInfo.cs` | Text for the About Rampart window: version (from the shell assembly), publisher, licence, website, and how to check the download. |
@@ -79,7 +79,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `src/SiteCheck.Core/PeopleSoftSurface.cs` | GET-only detection of public PeopleSoft portal paths (/psp/, /psc/, /ps/, /PSIGW/, /PSEMHUB/) plus PSJSESSIONID. Attention only with portal chrome or that cookie, not the word PeopleSoft on a brochure. Names CVE-2026-35273 as a patch prompt, not RCE proof. |
 | `src/SiteCheck.Core/EnterpriseSurface.cs` | Table of other internet-facing enterprise portals. Attention cards only when advertised (runtime chrome, cookies, headers). CISA KEV CVE as patch prompt. |
 | `src/SiteCheck.Core/WellKnownIdpSurface.cs` | GET-only OpenID/OAuth metadata. Attention only when JSON issuer is advertised. |
-| `src/SiteCheck.Core/PrivateIp.cs` | Classify resolved addresses: RFC1918, loopback, link-local, CGNAT 100.64/10, NAT64, 6to4, unique-local, documentation ranges. |
+| `src/SiteCheck.Core/PrivateIp.cs` | Decide which resolved addresses may be contacted: public IPv4, and IPv6 global unicast 2000::/3 minus the IANA special-purpose blocks inside it. Every IPv4-embedding IPv6 form and any zone id is blocked; unparseable text is blocked. `EnsureAllowed` re-checks just before each socket opens. |
 | `src/SiteCheck.Core/ReportJson.cs` | Machine-readable sibling of ReportText for operators who archive JSON. |
 | `src/SiteCheck.Core/ReportProtect.cs` | Optional Windows DPAPI wrap of a saved report (CurrentUser). No-op on Linux/macOS/mobile. |
 | `src/SiteCheck.Core/ReportText.cs` | UTF-8 plaintext report for clipboard and Save. Includes findings, next steps, limits, authorization. |
@@ -110,12 +110,14 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `tests/SiteCheck.Tests/EdgeSurfaceTests.cs` | Locks Cloudflare NS vs CF-Ray vs Vercel vs origin classification. |
 | `tests/SiteCheck.Tests/ExposedSurfaceTests.cs` | Locks private-file path allowlist and 200-vs-404 interpretation. |
 | `tests/SiteCheck.Tests/HeaderFactsTests.cs` | Locks HSTS/CSP/cookie parsers including includeSubDomains observation. |
-| `tests/SiteCheck.Tests/HostnameTests.cs` | Locks accept/reject table: public DNS names in, IPs/localhost/home suffixes/ports out. |
+| `tests/SiteCheck.Tests/HostnameTests.cs` | Locks accept/reject table: public DNS names in, IPs/number-only names/localhost/home suffixes/ports out. |
 | `tests/SiteCheck.Tests/HtmlSurfaceTests.cs` | Locks mixed-content / SRI / tabnabbing / form-action observations on capped HTML. |
 | `tests/SiteCheck.Tests/LoginSurfaceTests.cs` | Locks sign-in/admin allowlist and Present-when-absent for brochure sites. |
 | `tests/SiteCheck.Tests/PeopleSoftSurfaceTests.cs` | Locks PeopleSoft path list, brochure/Next-shell silence, and CVE-2026-35273 prompt-only wording (not RCE proof). |
 | `tests/SiteCheck.Tests/EnterpriseSurfaceTests.cs` | Locks brochure silence, SharePoint/NetScaler/Magento prompts, and omitted exploit paths. |
-| `tests/SiteCheck.Tests/PrivateIpTests.cs` | Locks RFC1918/CGNAT/ULA/etc. classification. |
+| `tests/SiteCheck.Tests/PrivateIpTests.cs` | Locks RFC1918/CGNAT/ULA/etc. classification, the IPv6 ranges closed in 1.9.4, zone ids, fail-closed text, and agreement between the text and byte paths on 20,000 addresses. |
+| `tests/SiteCheck.Tests/PrivateIpParityTests.cs` | Runs the shared address parity table `tests/SiteCheck.Tests/data/address-parity.tsv`. The company website (bastion-web) tests the same rows against its `private-ip.ts`. |
+| `tests/SiteCheck.Tests/VersionPinTests.cs` | Locks the public version everywhere it lives: User-Agent, the three app projects, both manifests, Info.plist, README and the newest numbered CHANGELOG entry. |
 | `tests/SiteCheck.Tests/ReportProtectTests.cs` | Locks DPAPI round-trip on Windows and no-op/skip elsewhere. |
 | `tests/SiteCheck.Tests/ReportTextTests.cs` | Locks plaintext report sections: hostname, findings, limits, authorization. |
 | `tests/SiteCheck.Tests/SiteCheck.Tests.csproj` | xUnit test project referencing Core. No network to live origins in CI. |
@@ -128,7 +130,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `docs/index.md` | Markdown sibling of the Pages home. |
 | `docs/.nojekyll` | Tells GitHub Pages to serve `docs/` as static files. |
 | `tools/publish-wiki.ps1` | Push docs/wiki/* to the GitHub wiki remote once GitHub has created that remote. |
-| `tools/publish.ps1` | Publish Rampart.exe + linux/osx zips into dist/, SHA256SUMS, copy docs. Does not bump 1.9.3. |
+| `tools/publish.ps1` | Publish Rampart.exe + linux/osx zips into dist/, SHA256SUMS, copy docs. Does not bump 1.9.4. |
 | `tools/sign-windows.ps1` | Optional Azure Artifact Signing of Rampart.exe. Needs az login + RAMPART_SIGNING_* env. See docs/signing.md. |
 
 ## Config and data that are not in the table

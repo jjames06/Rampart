@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/AboutInfoTests.cs
-// Product: Rampart, read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart, read-only public-surface hostname checker, public pin 1.9.4
 // Role: Locks the About Rampart text: clean version, publisher, licence, website, house style.
 // Called by: dotnet test.
 // Calls: AboutInfo.

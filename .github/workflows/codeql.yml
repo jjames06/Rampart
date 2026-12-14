@@ -1,5 +1,5 @@
 # CODEMAP FILE: .github/workflows/codeql.yml
-# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.3
+# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.4
 # Role: CodeQL code scanning with the security-extended query suite. C# is built by hand (dotnet build SiteCheck.sln) on windows-latest so the WPF app, XAML-generated code and Avalonia source-generated code are all compiled and extracted. GitHub Actions workflows are scanned without a build.
 # Called by: GitHub Actions (push to main, pull requests to main, weekly schedule, manual run).
 # Calls: actions/checkout, actions/setup-dotnet, github/codeql-action init/analyze, dotnet build.

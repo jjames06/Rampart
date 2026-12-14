@@ -1,14 +1,25 @@
 # Rampart changelog
 
-## Unreleased (repository only, no change to Rampart.exe)
+## 1.9.4 (December 14, 2026)
 
-Build and repository housekeeping. Rampart.exe, the Avalonia testing copies and the phone copies are unchanged, and the version stays 1.9.3.
+A security release. Rampart now uses the same, stricter rules as the site check on our website for which addresses it will refuse to contact, and it includes the December 8, 2026 .NET security fixes. What Rampart checks on a website, the permission wording and the way you use the window are the same as in 1.9.3. The only change a website sees is the version number in the User-Agent, which now reads 1.9.4.
 
-- Added CodeQL code scanning (`.github/workflows/codeql.yml`) with the security-extended queries, for the C# code and for the GitHub Actions workflows. It runs on every push to main, on pull requests and once a week.
-- Hardened the CI and release-build workflows: a read-only token that is not left in the checkout, a time limit on every job, and no overlapping runs. The release build still runs only by hand and still never creates or edits a GitHub release.
-- `SiteCheck.sln` now includes `tests/SiteCheck.Tests`, so one `dotnet build SiteCheck.sln` builds Core, the Windows app, the Avalonia desktop app and the tests. CI now builds the solution (including the WPF app) on Windows and also runs the tests on Linux. The phone project stays out of the solution because it needs the .NET MAUI workloads.
-- Dependabot groups minor and patch updates for NuGet and GitHub Actions.
-- The issue and pull request templates, the workflow headers and the signing notes now name 1.9.3 as the current version.
+- Stricter address rules. Rampart now contacts an IPv6 address only when it is in the public internet range (2000::/3) and is not one of the special-purpose blocks inside that range, such as Teredo (2001::/32), the documentation ranges (2001:db8::/32 and 3fff::/20) and 6to4 (2002::/16). Version 1.9.3 could still connect to some of these, including two address forms that lead back to your own computer or to a cloud metadata address (::ffff:0:7f00:1 and ::ffff:0:a9fe:a9fe).
+- Any IPv6 address that carries an IPv4 address inside it (mapped, compatible, NAT64 or 6to4) is now refused, whatever IPv4 address it carries. A real website publishes an ordinary IPv4 (A) record, and Rampart still uses that.
+- The hostname box now refuses names that end in a number, such as 127.1 or 0x7f.1, because many programs read those as an IP address. Ordinary names with numbers in them, such as 123.example.com, still work.
+- A clearer message when a hostname points only at private or reserved addresses. It now says that Rampart did not connect, that nothing was sent, and what to check next.
+- .NET security fixes. Rampart is now built with the .NET 10.0.16 runtime from December 8, 2026. Rampart carries its own copy of .NET, so these fixes reach you only through a new Rampart download. They include fixes for network connections on Windows and for TLS on Linux.
+- Behind the scenes:
+  - Rampart checks the address once more just before it opens each connection.
+  - Text that is not a plain address is now treated as unsafe. Before, text Rampart could not read as an address was let through by that check.
+  - The address rules are tested against a shared table of 76 addresses that our website's site check is tested against too, plus 20,000 generated addresses.
+  - Advisory names from the local CVE catalogue are shown without long dashes, in line with our writing style.
+  - Code scanning with CodeQL (security-extended queries) on the C# code and the build workflows. It runs on every push to main, on pull requests and once a week.
+  - The continuous-integration and release-build workflows use a read-only token that is not left in the checkout, a time limit on every job, and no overlapping runs. The release build still runs only by hand and never creates or edits a GitHub release.
+  - `SiteCheck.sln` now includes the tests, so one `dotnet build SiteCheck.sln` builds Core, the Windows app, the Avalonia desktop app and the tests. CI builds the solution on Windows and also runs the tests on Linux.
+  - Dependabot groups minor and patch updates for NuGet and GitHub Actions.
+  - `System.Security.Cryptography.ProtectedData` moves from 11.0.0 to 11.0.1. No NuGet package in the solution has a known advisory (`dotnet list package --vulnerable --include-transitive` against nuget.org, December 14, 2026).
+  - Every em dash and en dash has been removed from Rampart's own files.
 
 ## 1.9.3 (December 3, 2026)
 
