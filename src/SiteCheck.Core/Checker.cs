@@ -941,7 +941,18 @@ public static class Checker
             if (n == 0) break;
             read += n;
         }
-        return Encoding.UTF8.GetString(buffer, 0, read);
+        return DecodeBody(buffer, read);
+    }
+
+    /// <summary>
+    /// The capped body as UTF-8 text, with one leading byte-order mark (U+FEFF) dropped. Notepad and
+    /// other editors save one, and every check reads the text after it (a security.txt Contact line,
+    /// whether a private file starts with HTML).
+    /// </summary>
+    internal static string DecodeBody(byte[] buffer, int read)
+    {
+        var text = Encoding.UTF8.GetString(buffer, 0, read);
+        return text.Length > 0 && text[0] == '\uFEFF' ? text[1..] : text;
     }
 
     private sealed record SpfResult(IReadOnlyList<string> Names, string? Record);
