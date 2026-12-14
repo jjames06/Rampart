@@ -100,6 +100,10 @@ public static class Checker
             .OrderBy(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 0 : 1)
             .ToArray();
 
+        // Read this computer's proxy setting off the calling (UI) thread: Windows can wait on WPAD
+        // or PAC discovery here. It runs while TLS opens, and Stop this check still cancels the wait.
+        var proxyTask = ProxySetForAsync(hostname, cancellationToken);
+
         progress?.Report("Opening TLS on a public address.");
         IPAddress? workingIp = null;
         CertResult cert = new(null, Array.Empty<string>(), null, false, null, "The TLS handshake did not complete.", null, null, null, null, null);
@@ -114,12 +118,22 @@ public static class Checker
                 break;
             }
         }
-        var proxySet = SystemProxySetFor(hostname);
-        if (StopsForProxy(workingIp is not null, proxySet))
-        {
-            throw new CheckException(ProxyOnlyMessage);
-        }
+        var proxySet = await proxyTask;
         var ip = workingIp ?? orderedIps[0];
+        // With a proxy set and no direct HTTPS answer, try port 80 directly before giving up. If it
+        // answers, the site is reachable without the proxy, so the normal report (with its no-HTTPS
+        // result) and a proxy note are more useful than the proxy-only stop.
+        Task<HttpResult>? early80 = null;
+        if (workingIp is null && proxySet)
+        {
+            progress?.Report("HTTPS did not answer directly. Trying HTTP on port 80.");
+            early80 = ProbeHttpPort80Async(hostname, ip, cancellationToken);
+            var answered80 = (await early80).Status is not null;
+            if (StopsForProxy(httpsAnswered: false, port80Answered: answered80, proxySet: true))
+            {
+                throw new CheckException(ProxyOnlyMessage);
+            }
+        }
 
         progress?.Report("Reading HTTPS headers, the homepage, mail records, nameservers, and HTTP on port 80.");
         var httpTask = ProbeHttpsAsync(hostname, ip, cancellationToken);
@@ -128,7 +142,7 @@ public static class Checker
         var dmarcTask = LookupDmarcAsync(hostname, cancellationToken);
         var mxTask = LookupMxAsync(hostname, cancellationToken);
         var nsTask = LookupNsAsync(hostname, cancellationToken);
-        var http80Task = ProbeHttpPort80Async(hostname, ip, cancellationToken);
+        var http80Task = early80 ?? ProbeHttpPort80Async(hostname, ip, cancellationToken);
         await Task.WhenAll(httpTask, pageTask, spfTask, dmarcTask, mxTask, nsTask, http80Task);
 
         var http = await httpTask;
@@ -361,7 +375,8 @@ public static class Checker
             "Unauthorized use of a computer system can be an offence in Canada (Criminal Code section 342.1). Operation Locked In does not authorize use without the operator's permission.",
             "This program is not legal advice. Paid website work still begins after a written quote."
         };
-        if (proxySet) limits.Add(ProxyIgnoredLimit);
+        var proxyLimit = ProxyLimitFor(proxySet, workingIp is not null);
+        if (proxyLimit is not null) limits.Add(proxyLimit);
         return new CheckReport(
             hostname,
             DateTimeOffset.UtcNow,
@@ -626,14 +641,34 @@ public static class Checker
     /// a proxy would choose its own address and turn each HEAD or GET into a CONNECT request.
     /// </summary>
     public const string ProxyOnlyMessage =
-        "Rampart could not connect directly to that hostname, and this computer is set to send web traffic through a proxy server. " +
-        "Rampart connects only directly to the public address it checked, so it cannot run through a proxy. No web page was requested. " +
+        "Rampart could not connect directly to that hostname on port 443 (HTTPS) or port 80 (HTTP), and this computer is set to send web traffic through a proxy server. " +
+        "Rampart connects only directly to the public address it checked, so it cannot run through a proxy. No report was made. " +
         "If your network allows web traffic only through a proxy, run Rampart from a network that allows direct connections. " +
-        "If you do not use a proxy, the site may be down or blocking port 443, so try again later.";
+        "If you do not use a proxy, the site may be down or blocking both ports, so try again later.";
 
     /// <summary>Added to the report limits when a proxy is set but the direct connection worked.</summary>
     public const string ProxyIgnoredLimit =
         "This computer has a proxy server set. Rampart did not use it: it connected directly to the checked public address, because a proxy cannot be held to that address.";
+
+    /// <summary>Added to the report limits when a proxy is set, HTTPS did not answer directly, but port 80 did.</summary>
+    public const string ProxyNoHttpsLimit =
+        "This computer has a proxy server set. Rampart did not use it. HTTPS on port 443 did not answer a direct connection, but HTTP on port 80 did, so this report was made from direct connections only. " +
+        "If your network sends HTTPS only through the proxy, the HTTPS results here may describe your network rather than the site: run Rampart again from a network that allows direct connections.";
+
+    /// <summary>The proxy note for the report limits, or null when no proxy is set.</summary>
+    public static string? ProxyLimitFor(bool proxySet, bool httpsAnswered) =>
+        !proxySet ? null : httpsAnswered ? ProxyIgnoredLimit : ProxyNoHttpsLimit;
+
+    /// <summary>
+    /// Reads the proxy setting on a thread-pool thread, never on the caller's (UI) context, because
+    /// Windows can block on WPAD or PAC discovery. Cancelling ends the wait at once; the lookup
+    /// itself finishes in the background and its answer is dropped.
+    /// </summary>
+    internal static Task<bool> ProxySetForAsync(string hostname, CancellationToken ct, Func<string, bool>? probe = null)
+    {
+        var read = probe ?? SystemProxySetFor;
+        return Task.Run(() => read(hostname), CancellationToken.None).WaitAsync(ct);
+    }
 
     /// <summary>True when <paramref name="proxy"/> would carry a request for <paramref name="target"/>.</summary>
     public static bool ProxyConfiguredFor(Uri target, IWebProxy? proxy)
@@ -664,8 +699,12 @@ public static class Checker
         }
     }
 
-    /// <summary>Stop with <see cref="ProxyOnlyMessage"/> only when no address answered directly and a proxy is set.</summary>
-    public static bool StopsForProxy(bool directAnswered, bool proxySet) => !directAnswered && proxySet;
+    /// <summary>
+    /// Stop with <see cref="ProxyOnlyMessage"/> only when a proxy is set and neither HTTPS on port 443
+    /// nor HTTP on port 80 answered directly.
+    /// </summary>
+    public static bool StopsForProxy(bool httpsAnswered, bool port80Answered, bool proxySet) =>
+        proxySet && !httpsAnswered && !port80Answered;
 
     /// <summary>
     /// The note for a failed request: <see cref="PrivateIp.RefusedMessage"/> when the connect
