@@ -600,7 +600,7 @@ public static class Checker
         return (null, null);
     }
 
-    private sealed record HttpResult(
+    internal sealed record HttpResult(
         int? Status,
         IReadOnlyDictionary<string, string> Headers,
         string Note,
@@ -667,6 +667,20 @@ public static class Checker
     /// <summary>Stop with <see cref="ProxyOnlyMessage"/> only when no address answered directly and a proxy is set.</summary>
     public static bool StopsForProxy(bool directAnswered, bool proxySet) => !directAnswered && proxySet;
 
+    /// <summary>
+    /// The note for a failed request: <see cref="PrivateIp.RefusedMessage"/> when the connect
+    /// callback refused a private or reserved address (HttpClient wraps that CheckException),
+    /// otherwise the usual timeout or no-answer note.
+    /// </summary>
+    internal static string FailureNote(Exception ex, string otherwise)
+    {
+        for (Exception? e = ex; e is not null; e = e.InnerException)
+        {
+            if (e is CheckException check && check.Message == PrivateIp.RefusedMessage) return PrivateIp.RefusedMessage;
+        }
+        return otherwise;
+    }
+
     internal static SocketsHttpHandler PinnedHandler(string hostname, IPAddress ip, int port) =>
         new()
         {
@@ -698,7 +712,7 @@ public static class Checker
             }
         };
 
-    private static async Task<HttpResult> ProbeHttpsAsync(string hostname, IPAddress ip, CancellationToken ct)
+    internal static async Task<HttpResult> ProbeHttpsAsync(string hostname, IPAddress ip, CancellationToken ct)
     {
         try
         {
@@ -721,13 +735,13 @@ public static class Checker
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            return new HttpResult(null, new Dictionary<string, string>(), "HTTPS did not complete within the time limit.");
+            return new HttpResult(null, new Dictionary<string, string>(), FailureNote(ex, "HTTPS did not complete within the time limit."));
         }
     }
 
-    private static async Task<HttpResult> ReadHomepageAsync(string hostname, IPAddress ip, CancellationToken ct)
+    internal static async Task<HttpResult> ReadHomepageAsync(string hostname, IPAddress ip, CancellationToken ct)
     {
         try
         {
@@ -746,13 +760,13 @@ public static class Checker
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            return new HttpResult(null, new Dictionary<string, string>(), "Homepage GET did not complete.");
+            return new HttpResult(null, new Dictionary<string, string>(), FailureNote(ex, "Homepage GET did not complete."));
         }
     }
 
-    private static async Task<HttpResult> ProbeHttpPort80Async(string hostname, IPAddress ip, CancellationToken ct)
+    internal static async Task<HttpResult> ProbeHttpPort80Async(string hostname, IPAddress ip, CancellationToken ct)
     {
         try
         {
@@ -770,9 +784,9 @@ public static class Checker
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            return new HttpResult(null, new Dictionary<string, string>(), "Port 80 did not answer. That can be correct if the host only speaks HTTPS.");
+            return new HttpResult(null, new Dictionary<string, string>(), FailureNote(ex, "Port 80 did not answer. That can be correct if the host only speaks HTTPS."));
         }
     }
 
@@ -1105,7 +1119,7 @@ public static class Checker
             "This program does not validate signatures or rotate keys.");
     }
 
-    private static Finding HttpsFinding(HttpResult http)
+    internal static Finding HttpsFinding(HttpResult http)
     {
         var ok = http.Status is >= 100 and < 500;
         return new Finding(
