@@ -10,6 +10,7 @@
 using System.Net;
 using System.Net.Http;
 using System.Net.Security;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography;
@@ -381,8 +382,10 @@ public static class Checker
         NoRecords,
         /// <summary>Every address DNS returned is private, reserved or special-purpose.</summary>
         OnlyBlocked,
-        /// <summary>DNS did not answer (timeout, resolver failure, no connection).</summary>
+        /// <summary>DNS did not answer (timeout, resolver failure).</summary>
         LookupFailed,
+        /// <summary>No network interface is up, so this computer is offline.</summary>
+        Offline,
     }
 
     /// <summary>
@@ -394,7 +397,9 @@ public static class Checker
         LookupOutcome.LookupFailed =>
             "Rampart could not look up that hostname in DNS just now, so it did not connect and nothing was sent. Check the spelling and your internet connection, then try again in a minute.",
         LookupOutcome.NoRecords =>
-            "That hostname has no public Internet address in DNS (no A or AAAA record). Rampart did not connect, so nothing was sent. Check the spelling, then try again.",
+            "DNS gave no public Internet address for that hostname (no A or AAAA record, or the name does not exist). Rampart did not connect, so nothing was sent. Check the spelling and your internet connection, then try again.",
+        LookupOutcome.Offline =>
+            "This computer does not seem to be connected to a network, so Rampart could not look up that hostname. Rampart did not connect, so nothing was sent. Check your internet connection, then try again.",
         _ =>
             "That hostname only points at private or reserved addresses, so Rampart did not connect and nothing was sent. Rampart never contacts private networks. If this is your public website, check that its DNS records (A or AAAA) point at a public address.",
     };
@@ -405,6 +410,31 @@ public static class Checker
         if (all.Count == 0) return (Array.Empty<IPAddress>(), LookupOutcome.NoRecords);
         var open = all.Where(a => !PrivateIp.IsBlocked(a)).Distinct().ToArray();
         return open.Length > 0 ? (open, LookupOutcome.Public) : (open, LookupOutcome.OnlyBlocked);
+    }
+
+    /// <summary>
+    /// Pure part of a failed lookup. "No network interface up" is a reliable offline signal
+    /// (NetworkInterface.GetIsNetworkAvailable); "up" is not proof of a working connection,
+    /// because virtual and VPN adapters count, so a "host not found" stays NoRecords and that
+    /// message also asks the person to check the connection.
+    /// </summary>
+    public static LookupOutcome ClassifyLookupError(SocketError? code, bool networkAvailable)
+    {
+        if (!networkAvailable) return LookupOutcome.Offline;
+        return code is SocketError.HostNotFound or SocketError.NoData ? LookupOutcome.NoRecords : LookupOutcome.LookupFailed;
+    }
+
+    private static bool NetworkAvailable()
+    {
+        try
+        {
+            return NetworkInterface.GetIsNetworkAvailable();
+        }
+        catch (Exception)
+        {
+            // Unknown is treated as available, so the plainer offline message is never claimed without evidence.
+            return true;
+        }
     }
 
     private static async Task<(IReadOnlyList<IPAddress> Public, LookupOutcome Outcome)> ResolveAsync(string hostname, CancellationToken ct)
@@ -418,28 +448,36 @@ public static class Checker
         {
             throw;
         }
-        catch (SocketException ex) when (ex.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData)
+        catch (SocketException ex)
         {
-            return (Array.Empty<IPAddress>(), LookupOutcome.NoRecords);
+            return (Array.Empty<IPAddress>(), ClassifyLookupError(ex.SocketErrorCode, NetworkAvailable()));
         }
         catch (Exception)
         {
-            return (Array.Empty<IPAddress>(), LookupOutcome.LookupFailed);
+            return (Array.Empty<IPAddress>(), ClassifyLookupError(null, NetworkAvailable()));
         }
         return ClassifyLookup(all);
     }
 
-    private static async Task<IReadOnlyList<IPAddress>> ResolvePublicAsync(string hostname, CancellationToken ct)
+    /// <summary>Why the mta-sts policy host was not requested, as an HTTP-like status and note.</summary>
+    public static (int? Status, string Note) PolicyHostStop(LookupOutcome outcome, string policyHost) => outcome switch
     {
-        try
-        {
-            return (await ResolveAsync(hostname, ct)).Public;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-    }
+        LookupOutcome.OnlyBlocked => (404, "The " + policyHost + " name points only at private or reserved addresses, so Rampart did not contact it."),
+        LookupOutcome.LookupFailed or LookupOutcome.Offline => (null, "The DNS lookup for " + policyHost + " did not answer, so the policy file was not requested."),
+        _ => (404, "The mta-sts subdomain has no public address."),
+    };
+
+    /// <summary>The www and apex finding when the sibling name gave no public address.</summary>
+    public static Finding SiblingStop(LookupOutcome outcome, string hostname, string sibling) => outcome switch
+    {
+        LookupOutcome.LookupFailed or LookupOutcome.Offline => new Finding(
+            "WWW and apex",
+            FindingState.Incomplete,
+            "The DNS lookup for " + sibling + " did not answer, so it was not requested.",
+            "Resolve A and AAAA for the sibling name, then HEAD / only if a public address exists.",
+            "A lookup that did not answer is not a finding about " + hostname + ". Try the check again."),
+        _ => HostPair.Summary(hostname, sibling, null, null, false),
+    };
 
     private sealed record CertResult(
         DateTimeOffset? NotAfter,
@@ -806,12 +844,13 @@ public static class Checker
         {
             return new HttpResult(null, new Dictionary<string, string>(), "The MTA-STS policy hostname could not be parsed.");
         }
-        var ips = await ResolvePublicAsync(policyHost, ct);
-        if (ips.Count == 0)
+        var lookup = await ResolveAsync(policyHost, ct);
+        if (lookup.Public.Count == 0)
         {
-            return new HttpResult(404, new Dictionary<string, string>(), "The mta-sts subdomain has no public address.");
+            var (status, note) = PolicyHostStop(lookup.Outcome, policyHost);
+            return new HttpResult(status, new Dictionary<string, string>(), note);
         }
-        var policyIp = ips
+        var policyIp = lookup.Public
             .OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1)
             .First();
         return await ReadPublicPathAsync(policyHost, policyIp, "/.well-known/mta-sts.txt", 16 * 1024, ct);
@@ -911,9 +950,9 @@ public static class Checker
     {
         var sibling = HostPair.Sibling(hostname);
         if (sibling is null) return HostPair.Summary(hostname, null, null, null, false);
-        var ips = await ResolvePublicAsync(sibling, ct);
-        if (ips.Count == 0) return HostPair.Summary(hostname, sibling, null, null, false);
-        var ip = ips.OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).First();
+        var lookup = await ResolveAsync(sibling, ct);
+        if (lookup.Public.Count == 0) return SiblingStop(lookup.Outcome, hostname, sibling);
+        var ip = lookup.Public.OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).First();
         try
         {
             using var handler = PinnedHandler(sibling, ip, 443);

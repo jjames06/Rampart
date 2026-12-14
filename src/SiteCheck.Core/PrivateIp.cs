@@ -1,7 +1,7 @@
 // CODEMAP FILE: src/SiteCheck.Core/PrivateIp.cs
 // Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
 // Role: Decide which resolved addresses Rampart may contact. IPv4: public unicast only (no RFC1918, loopback, link-local, CGNAT, benchmarking, documentation, IETF protocol, multicast, reserved, broadcast). IPv6: global unicast 2000::/3 only, minus the special-purpose blocks inside it (2001::/23 including Teredo, 2001:db8::/32, 2002::/16 6to4, 3fff::/20).
-// Called by: Checker.ResolvePublicAsync after DNS (primary host, mta-sts and the www/apex sibling), and Checker connect paths through EnsureAllowed just before every socket opens.
+// Called by: Checker.ResolveAsync after DNS (primary host, mta-sts and the www/apex sibling), and Checker connect paths through EnsureAllowed just before every socket opens.
 // Calls: System.Net.IPAddress only.
 // Invariants: If every A/AAAA is blocked, Checker throws and never opens a socket. Every IPv4-embedding IPv6 form (mapped, compatible, translated, NAT64, 6to4, Teredo) is blocked whatever IPv4 it carries. A zone id blocks. Text that is not a plain, canonical address literal is blocked (fail closed). The rows in tests/SiteCheck.Tests/data/address-parity.tsv are the contract; the company website (bastion-web src/lib/site-check/private-ip.ts) is tested against the same rows.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
