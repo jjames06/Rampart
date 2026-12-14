@@ -4,7 +4,7 @@
   Role: WPF Application resources: Operation Locked In navy/teal/amber palette. StartupUri MainWindow.xaml.
   Called by: WPF runtime via App.xaml.cs.
   Calls: MainWindow.xaml.
-  Invariants: Colours should stay in lockstep with the practice site CSS tokens.
+  Invariants: Colours should stay in lockstep with the practice site CSS tokens. Every colour lives in a keyed brush or effect below and is read with DynamicResource, never a colour written into a style, so ContrastTheme.cs can swap them all for the Windows contrast-theme colours live (ContrastThemeTests).
   Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
   Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 -->
@@ -35,18 +35,53 @@
         <SolidColorBrush x:Key="AmberBrush" Color="{StaticResource Amber}"/>
         <DropShadowEffect x:Key="CardShadow" Color="#000000" BlurRadius="28" ShadowDepth="8" Direction="270" Opacity="0.55"/>
         <DropShadowEffect x:Key="SoftGlow" Color="#2DD4BF" BlurRadius="18" ShadowDepth="0" Opacity="0.28"/>
+        <DropShadowEffect x:Key="LogoGlow" Color="#2DD4BF" BlurRadius="20" ShadowDepth="0" Opacity="0.35"/>
+        <DropShadowEffect x:Key="AccentGlow" Color="#2DD4BF" BlurRadius="12" ShadowDepth="0" Opacity="0.7"/>
         <SolidColorBrush x:Key="RailPresent" Color="#2DD4BF"/>
         <SolidColorBrush x:Key="RailAttention" Color="#FBBF24"/>
         <SolidColorBrush x:Key="RailIncomplete" Color="#9AABC0"/>
+        <!-- Finding labels: the same colours as before (teal, amber, muted), named so a contrast theme can swap them. -->
+        <SolidColorBrush x:Key="StatePresentBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="StateAttentionBrush" Color="#FBBF24"/>
+        <SolidColorBrush x:Key="StateIncompleteBrush" Color="#C5D0DE"/>
+        <!-- Control colours. Each one was written into a style before; the values are unchanged. -->
+        <SolidColorBrush x:Key="FocusRingBrush" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="PrimaryBackBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="PrimaryTextBrush" Color="#070B14"/>
+        <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#5EEAD4"/>
+        <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#14B8A6"/>
+        <SolidColorBrush x:Key="PrimaryHoverTextBrush" Color="#070B14"/>
+        <SolidColorBrush x:Key="DisabledFillBrush" Color="#2B3A52"/>
+        <SolidColorBrush x:Key="DisabledLineBrush" Color="#5B6B85"/>
+        <SolidColorBrush x:Key="PrimaryDisabledTextBrush" Color="#C5D0DE"/>
+        <SolidColorBrush x:Key="GhostBackBrush" Color="Transparent"/>
+        <SolidColorBrush x:Key="GhostTextBrush" Color="#5EEAD4"/>
+        <SolidColorBrush x:Key="GhostLineBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="GhostHoverBackBrush" Color="#1A2A3A"/>
+        <SolidColorBrush x:Key="GhostHoverLineBrush" Color="#5EEAD4"/>
+        <SolidColorBrush x:Key="GhostHoverTextBrush" Color="#5EEAD4"/>
+        <SolidColorBrush x:Key="GhostDisabledTextBrush" Color="#B4C0D0"/>
+        <SolidColorBrush x:Key="LinkBrush" Color="#5EEAD4"/>
+        <SolidColorBrush x:Key="LinkHoverBrush" Color="#5EEAD4"/>
+        <SolidColorBrush x:Key="FieldBackBrush" Color="#070B14"/>
+        <SolidColorBrush x:Key="FieldLineBrush" Color="#5B6B85"/>
+        <SolidColorBrush x:Key="FieldFocusLineBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="PlaceholderBrush" Color="#9AABC0"/>
+        <SolidColorBrush x:Key="ChoiceBackBrush" Color="#070B14"/>
+        <SolidColorBrush x:Key="ChoiceLineBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="ChoiceMarkBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="ChoiceCheckedBackBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="ChoiceGlyphBrush" Color="#070B14"/>
+        <SolidColorBrush x:Key="ExpanderArrowBrush" Color="#5EEAD4"/>
 
         <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
 
         <Style x:Key="Kicker" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource TealSoftBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TealSoftBrush}"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
@@ -56,7 +91,7 @@
             <Setter Property="FontFamily" Value="Georgia"/>
             <Setter Property="FontSize" Value="36"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         </Style>
 
         <!-- One keyboard focus indicator for the whole app (WCAG 2.2 SC 2.4.7, 1.4.11 and 2.4.13 Focus Appearance):
@@ -68,7 +103,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Border Margin="-4" BorderBrush="#F8FAFC" BorderThickness="2" CornerRadius="6" SnapsToDevicePixels="True"/>
+                        <Border Margin="-4" BorderBrush="{DynamicResource FocusRingBrush}" BorderThickness="2" CornerRadius="6" SnapsToDevicePixels="True"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -78,7 +113,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Border Margin="-4" BorderBrush="#F8FAFC" BorderThickness="2" CornerRadius="26" SnapsToDevicePixels="True"/>
+                        <Border Margin="-4" BorderBrush="{DynamicResource FocusRingBrush}" BorderThickness="2" CornerRadius="26" SnapsToDevicePixels="True"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -88,7 +123,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Border Margin="-4" BorderBrush="#F8FAFC" BorderThickness="2" CornerRadius="16" SnapsToDevicePixels="True"/>
+                        <Border Margin="-4" BorderBrush="{DynamicResource FocusRingBrush}" BorderThickness="2" CornerRadius="16" SnapsToDevicePixels="True"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -98,15 +133,15 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Border Margin="4" BorderBrush="#F8FAFC" BorderThickness="2" CornerRadius="6" SnapsToDevicePixels="True"/>
+                        <Border Margin="4" BorderBrush="{DynamicResource FocusRingBrush}" BorderThickness="2" CornerRadius="6" SnapsToDevicePixels="True"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
         <Style x:Key="PrimaryButton" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource TealBrush}"/>
-            <Setter Property="Foreground" Value="#070B14"/>
+            <Setter Property="Background" Value="{DynamicResource PrimaryBackBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
@@ -123,16 +158,18 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#5EEAD4"/>
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource PrimaryHoverBrush}"/>
+                                <Setter TargetName="cp" Property="TextElement.Foreground" Value="{DynamicResource PrimaryHoverTextBrush}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#14B8A6"/>
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource PrimaryPressedBrush}"/>
+                                <Setter TargetName="cp" Property="TextElement.Foreground" Value="{DynamicResource PrimaryHoverTextBrush}"/>
                             </Trigger>
                             <!-- Disabled: solid slate fill with light text (7:1) instead of fading everything to 40 percent, which dropped the label to 1.7:1. -->
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="bd" Property="Background" Value="#2B3A52"/>
-                                <Setter TargetName="bd" Property="BorderBrush" Value="#5B6B85"/>
-                                <Setter TargetName="cp" Property="TextElement.Foreground" Value="#C5D0DE"/>
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource DisabledFillBrush}"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource DisabledLineBrush}"/>
+                                <Setter TargetName="cp" Property="TextElement.Foreground" Value="{DynamicResource PrimaryDisabledTextBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -141,8 +178,8 @@
         </Style>
 
         <Style x:Key="GhostButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{StaticResource TealSoftBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource GhostBackBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource GhostTextBrush}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
@@ -154,17 +191,18 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="#2DD4BF" BorderThickness="1" CornerRadius="22" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource GhostLineBrush}" BorderThickness="1" CornerRadius="22" Padding="{TemplateBinding Padding}">
                             <ContentPresenter x:Name="cp" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#1A2A3A"/>
-                                <Setter TargetName="bd" Property="BorderBrush" Value="#5EEAD4"/>
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource GhostHoverBackBrush}"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource GhostHoverLineBrush}"/>
+                                <Setter TargetName="cp" Property="TextElement.Foreground" Value="{DynamicResource GhostHoverTextBrush}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="bd" Property="BorderBrush" Value="#5B6B85"/>
-                                <Setter TargetName="cp" Property="TextElement.Foreground" Value="#B4C0D0"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource DisabledLineBrush}"/>
+                                <Setter TargetName="cp" Property="TextElement.Foreground" Value="{DynamicResource GhostDisabledTextBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -174,7 +212,7 @@
 
         <Style x:Key="LinkButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{StaticResource TealSoftBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource LinkBrush}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -186,7 +224,7 @@
                         <TextBlock x:Name="t" Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" TextDecorations="Underline" TextWrapping="Wrap"/>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="t" Property="Foreground" Value="#5EEAD4"/>
+                                <Setter TargetName="t" Property="Foreground" Value="{DynamicResource LinkHoverBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -195,9 +233,9 @@
         </Style>
 
         <Style x:Key="HostBox" TargetType="TextBox">
-            <Setter Property="Background" Value="#070B14"/>
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-            <Setter Property="CaretBrush" Value="{StaticResource TealBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource FieldBackBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource TealBrush}"/>
             <Setter Property="FontSize" Value="16"/>
             <Setter Property="Padding" Value="14,12"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -206,11 +244,11 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="#5B6B85" BorderThickness="1" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource FieldLineBrush}" BorderThickness="1" CornerRadius="12" Padding="{TemplateBinding Padding}">
                             <Grid>
                                 <ScrollViewer x:Name="PART_ContentHost"/>
                                 <!-- Example hostname shown while the box is empty, so an empty box never looks broken. 8.4:1 on the box. -->
-                                <TextBlock x:Name="ph" Text="www.example.com" Foreground="#9AABC0" FontSize="16" Margin="2,0,0,0"
+                                <TextBlock x:Name="ph" Text="www.example.com" Foreground="{DynamicResource PlaceholderBrush}" FontSize="16" Margin="2,0,0,0"
                                            VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed"/>
                             </Grid>
                         </Border>
@@ -223,7 +261,7 @@
                             </Trigger>
                             <!-- Teal border while typing (mouse or keyboard). Not the focus indicator: the keyboard ring is KeyboardFocusRingField. -->
                             <Trigger Property="IsFocused" Value="True">
-                                <Setter TargetName="bd" Property="BorderBrush" Value="#2DD4BF"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource FieldFocusLineBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -232,7 +270,7 @@
         </Style>
 
         <Style TargetType="RadioButton">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Margin" Value="0,0,0,10"/>
@@ -242,9 +280,9 @@
                     <ControlTemplate TargetType="RadioButton">
                         <DockPanel LastChildFill="True">
                             <Border x:Name="dot" DockPanel.Dock="Left" Width="20" Height="20" CornerRadius="10"
-                                    BorderBrush="#2DD4BF" BorderThickness="1.5" Background="#070B14"
+                                    BorderBrush="{DynamicResource ChoiceLineBrush}" BorderThickness="1.5" Background="{DynamicResource ChoiceBackBrush}"
                                     VerticalAlignment="Top" Margin="0,2,12,0">
-                                <Ellipse x:Name="on" Width="10" Height="10" Fill="#2DD4BF" Visibility="Collapsed"/>
+                                <Ellipse x:Name="on" Width="10" Height="10" Fill="{DynamicResource ChoiceMarkBrush}" Visibility="Collapsed"/>
                             </Border>
                             <ContentPresenter VerticalAlignment="Top"/>
                         </DockPanel>
@@ -262,7 +300,7 @@
         </Style>
 
         <Style TargetType="CheckBox">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusRing}"/>
@@ -271,16 +309,16 @@
                     <ControlTemplate TargetType="CheckBox">
                         <DockPanel LastChildFill="True">
                             <Border x:Name="box" DockPanel.Dock="Left" Width="20" Height="20" CornerRadius="4"
-                                    BorderBrush="#2DD4BF" BorderThickness="1.5" Background="#070B14"
+                                    BorderBrush="{DynamicResource ChoiceLineBrush}" BorderThickness="1.5" Background="{DynamicResource ChoiceBackBrush}"
                                     VerticalAlignment="Top" Margin="0,2,12,0">
-                                <Path x:Name="chk" Data="M 4,10 L 8,14 L 16,5" Stroke="#070B14" StrokeThickness="2.2"
+                                <Path x:Name="chk" Data="M 4,10 L 8,14 L 16,5" Stroke="{DynamicResource ChoiceGlyphBrush}" StrokeThickness="2.2"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
                             </Border>
                             <ContentPresenter VerticalAlignment="Top"/>
                         </DockPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="box" Property="Background" Value="#2DD4BF"/>
+                                <Setter TargetName="box" Property="Background" Value="{DynamicResource ChoiceCheckedBackBrush}"/>
                                 <Setter TargetName="chk" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
@@ -309,7 +347,7 @@
              close to invisible on the card. This template keeps the same parts (HeaderSite toggle, ExpandSite content)
              and gives the header the app focus ring and a teal arrow (#5EEAD4, 11.0:1 on the card). -->
         <Style TargetType="Expander">
-            <Setter Property="Foreground" Value="{StaticResource TealSoftBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TealSoftBrush}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
@@ -324,7 +362,7 @@
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
                                         <StackPanel Orientation="Horizontal" Background="Transparent">
-                                            <Path x:Name="arrow" Data="M 1,1.5 L 5,5.5 L 9,1.5" Stroke="#5EEAD4" StrokeThickness="2"
+                                            <Path x:Name="arrow" Data="M 1,1.5 L 5,5.5 L 9,1.5" Stroke="{DynamicResource ExpanderArrowBrush}" StrokeThickness="2"
                                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="7"
                                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
                                             <ContentPresenter VerticalAlignment="Center"/>

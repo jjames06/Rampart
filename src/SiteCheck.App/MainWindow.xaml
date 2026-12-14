@@ -15,7 +15,7 @@
         Title="Rampart  ·  Operation Locked In"
         Height="900" Width="1280" MinHeight="720" MinWidth="960"
         WindowState="Maximized"
-        Background="{StaticResource NavyBrush}"
+        Background="{DynamicResource NavyBrush}"
         FontFamily="Segoe UI"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True"
@@ -24,53 +24,47 @@
         Icon="Assets/sitecheck.png"
         PreviewKeyDown="Window_PreviewKeyDown">
     <DockPanel>
-        <Border DockPanel.Dock="Top" Background="{StaticResource Navy900Brush}" Padding="48,22,48,0">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Navy900Brush}" Padding="48,22,48,0">
             <StackPanel HorizontalAlignment="Stretch">
-                <Image Source="Assets/sitecheck.png" Width="72" Height="72" HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality">
-                    <Image.Effect>
-                        <DropShadowEffect Color="#2DD4BF" BlurRadius="20" ShadowDepth="0" Opacity="0.35"/>
-                    </Image.Effect>
-                </Image>
+                <Image Source="Assets/sitecheck.png" Width="72" Height="72" HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"
+                       Effect="{DynamicResource LogoGlow}"/>
                 <TextBlock Style="{StaticResource Kicker}" Text="OPERATION LOCKED IN" TextAlignment="Center" HorizontalAlignment="Stretch" Margin="0,10,0,0"/>
                 <TextBlock Style="{StaticResource Title}" Text="Rampart" Margin="0,6,0,0" TextAlignment="Center" HorizontalAlignment="Stretch"/>
-                <Border Height="3" Background="{StaticResource TealBrush}" Width="88" HorizontalAlignment="Center" Margin="0,14,0,0">
-                    <Border.Effect>
-                        <DropShadowEffect Color="#2DD4BF" BlurRadius="12" ShadowDepth="0" Opacity="0.7"/>
-                    </Border.Effect>
-                </Border>
+                <Border Height="3" Background="{DynamicResource TealBrush}" Width="88" HorizontalAlignment="Center" Margin="0,14,0,0"
+                        Effect="{DynamicResource AccentGlow}"/>
             </StackPanel>
         </Border>
 
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource Navy900Brush}" Padding="48,18,48,22" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource Navy900Brush}" Padding="48,18,48,22" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
             <StackPanel HorizontalAlignment="Stretch">
-                <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="12" LineHeight="20"
+                <TextBlock Foreground="{DynamicResource MutedBrush}" FontSize="12" LineHeight="20"
                            Text="Copyright 2026 Jesse Mosier-Bowers, operating as Operation Locked In, Courtice, Ontario. Rampart is free software under the GNU General Public License version 3. There is no warranty, to the extent permitted by law."/>
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                     <Button Style="{StaticResource LinkButton}" Content="About Rampart" Click="About_Click" AutomationProperties.Name="About Rampart"/>
-                    <TextBlock Text="  ·  " Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="  ·  " Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
                     <Button Style="{StaticResource LinkButton}" Content="Lawful use" Click="Lawful_Click"/>
-                    <TextBlock Text="  ·  " Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="  ·  " Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
                     <Button Style="{StaticResource LinkButton}" Content="Licence and warranty" Click="Licence_Click"/>
-                    <TextBlock Text="  ·  " Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="  ·  " Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
                     <Button Style="{StaticResource LinkButton}" Content="Info@operationlockedin.com" Click="Email_Click"/>
                 </StackPanel>
             </StackPanel>
         </Border>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="{StaticResource NavyBrush}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource NavyBrush}">
             <StackPanel Margin="24,20,24,28" HorizontalAlignment="Stretch" RequestBringIntoView="Content_RequestBringIntoView">
-                <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="16" LineHeight="26"
+                <TextBlock Foreground="{DynamicResource MutedBrush}" FontSize="16" LineHeight="26"
                            Text="A read-only public-surface assessment of a hostname you operate, or for which you have written permission. After both permission boxes are ticked, the program resolves public Internet addresses, reads TLS, requests a fixed allowlist of public HTTPS paths (sign-in, admin, private files, advertised enterprise portals, and OpenID metadata), checks the www and apex pair, and asks DNS for mail records. Findings that need work include a How to fix this panel with full sentences and copyable lines for this hostname only. Operation Locked In does not authorize use against a hostname without that permission."/>
 
                 <!-- The shadow sits on its own static Border behind the card. A DropShadowEffect on the card itself made WPF
                      redraw the whole card, caret and spinner included, on every frame, which showed up as CPU and GPU use in Task Manager. -->
                 <Grid Margin="0,28,0,0">
-                    <Border Background="{StaticResource CardBrush}" CornerRadius="18" Effect="{StaticResource CardShadow}" IsHitTestVisible="False"/>
-                    <Border Background="{StaticResource CardBrush}" CornerRadius="18" Padding="28" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                    <Border Background="{DynamicResource CardBrush}" CornerRadius="18" Effect="{DynamicResource CardShadow}" IsHitTestVisible="False"/>
+                    <Border Background="{DynamicResource CardBrush}" CornerRadius="18" Padding="28" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
                         <StackPanel>
                             <TextBlock Text="Hostname" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,8"/>
                             <TextBox x:Name="HostBox" Style="{StaticResource HostBox}" AutomationProperties.Name="Hostname" TextChanged="HostBox_TextChanged"/>
-                            <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="13" Margin="0,8,0,0"
+                            <TextBlock Foreground="{DynamicResource MutedBrush}" FontSize="13" Margin="0,8,0,0"
                                        Text="Type a public hostname. You may paste a full https address; only the hostname is kept. Example: www.example.com"/>
                             <TextBlock Text="Scope" FontWeight="SemiBold" FontSize="13" Margin="0,18,0,10"/>
                             <RadioButton x:Name="StandardScope" GroupName="Scope" IsChecked="True" Checked="Scope_Changed">
@@ -80,18 +74,18 @@
                                 <TextBlock TextWrapping="Wrap" LineHeight="22">Authorized public-surface assessment. Adds RFC public files, the MTA-STS policy host, extra DNS (CAA, DKIM, DNSSEC, MTA-STS, BIMI, TLS-RPT), and Cloudflare dashboard settings visible on the homepage. Still read-only. Still no exploit traffic.</TextBlock>
                             </RadioButton>
                             <CheckBox x:Name="PermissionBox" Margin="0,8,0,0" Checked="Consent_Changed" Unchecked="Consent_Changed">
-                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" LineHeight="22" FontSize="14">
+                                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" LineHeight="22" FontSize="14">
                                     I operate this hostname, or I have written permission from the person who operates it, to run this program against it.
                                 </TextBlock>
                             </CheckBox>
                             <CheckBox x:Name="LawBox" Margin="0,12,0,0" Checked="Consent_Changed" Unchecked="Consent_Changed">
-                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" LineHeight="22" FontSize="14">
+                                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" LineHeight="22" FontSize="14">
                                     I will not use this program against any hostname I do not operate and for which I do not have written permission. Operation Locked In does not authorize, condone, or accept that use. I understand that using a computer system fraudulently and without colour of right can be a criminal offence in Canada under Criminal Code section 342.1, and that similar laws apply in other countries. This screen is not legal advice.
                                 </TextBlock>
                             </CheckBox>
                             <!-- Per-check confirmation note (ConsentFlow). Says the boxes cleared, that they stayed ticked after a refused hostname, or names the box still to tick.
                                  Live region: MainWindow raises LiveRegionChanged after each change, assertive for the answer to an unticked press, polite after a check (after focus moves). -->
-                            <TextBlock x:Name="ConsentNote" Foreground="{StaticResource AmberBrush}" FontSize="14" FontWeight="SemiBold" LineHeight="22"
+                            <TextBlock x:Name="ConsentNote" Foreground="{DynamicResource AmberBrush}" FontSize="14" FontWeight="SemiBold" LineHeight="22"
                                        TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Assertive"
                                       />
                             <WrapPanel Margin="0,20,0,0">
@@ -102,10 +96,10 @@
                                 <Button x:Name="OpenButton" Style="{StaticResource GhostButton}" Content="Open report" Margin="12,0,0,0" Click="Open_Click"/>
                             </WrapPanel>
                             <!-- Says what each check needs and why Copy/Save are greyed out. Text is set in UpdateRunHint from ConsentFlow.Hint. -->
-                            <TextBlock x:Name="RunHint" Foreground="{StaticResource MutedBrush}" FontSize="13" LineHeight="20" Margin="0,10,0,0"
+                            <TextBlock x:Name="RunHint" Foreground="{DynamicResource MutedBrush}" FontSize="13" LineHeight="20" Margin="0,10,0,0"
                                        AutomationProperties.LiveSetting="Polite"/>
                             <CheckBox x:Name="ProtectFileBox" Margin="0,12,0,0">
-                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" FontSize="13" LineHeight="20">
+                                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" FontSize="13" LineHeight="20">
                                     Protect a saved file for this Windows user only. Other accounts on this PC cannot read it. There is no recovery password.
                                 </TextBlock>
                             </CheckBox>
@@ -122,29 +116,29 @@
                                     <Grid.RenderTransform>
                                         <RotateTransform x:Name="BusySpinnerRotate" Angle="0"/>
                                     </Grid.RenderTransform>
-                                    <Ellipse Stroke="{StaticResource LineBrush}" StrokeThickness="3"/>
-                                    <Path Stroke="{StaticResource TealBrush}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                    <Ellipse Stroke="{DynamicResource LineBrush}" StrokeThickness="3"/>
+                                    <Path Stroke="{DynamicResource TealBrush}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                           Data="M 10,1.5 A 8.5,8.5 0 0 1 18.5,10"/>
                                 </Grid>
-                                <TextBlock Grid.Column="1" Text="Check in progress" Foreground="{StaticResource TealSoftBrush}" FontSize="14" FontWeight="SemiBold"
+                                <TextBlock Grid.Column="1" Text="Check in progress" Foreground="{DynamicResource TealSoftBrush}" FontSize="14" FontWeight="SemiBold"
                                            VerticalAlignment="Center" Margin="10,0,14,0"/>
                                 <ProgressBar x:Name="BusyBar" Grid.Column="2" Height="6" IsIndeterminate="True" VerticalAlignment="Center"
-                                             Foreground="{StaticResource TealBrush}" Background="{StaticResource LineBrush}" BorderThickness="0"
+                                             Foreground="{DynamicResource TealBrush}" Background="{DynamicResource LineBrush}" BorderThickness="0"
                                              AutomationProperties.Name="Check in progress"/>
                             </Grid>
-                            <TextBlock x:Name="StatusText" Foreground="{StaticResource TealSoftBrush}" FontWeight="SemiBold" Margin="0,14,0,0" LineHeight="24" FontSize="15"
+                            <TextBlock x:Name="StatusText" Foreground="{DynamicResource TealSoftBrush}" FontWeight="SemiBold" Margin="0,14,0,0" LineHeight="24" FontSize="15"
                                        AutomationProperties.LiveSetting="Polite"
                                        Text="No check has been run yet. Enter a public hostname, tick both permission boxes, then choose Check this hostname or press Enter."/>
                         </StackPanel>
                     </Border>
                 </Grid>
 
-                <Border x:Name="SummaryBox" Visibility="Collapsed" Background="{StaticResource CardBrush}" CornerRadius="18" Padding="28" Margin="0,22,0,0" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                <Border x:Name="SummaryBox" Visibility="Collapsed" Background="{DynamicResource CardBrush}" CornerRadius="18" Padding="28" Margin="0,22,0,0" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
                     <StackPanel>
                         <TextBlock Style="{StaticResource Kicker}" Text="THIS RUN"/>
                         <TextBlock x:Name="SummaryTitle" FontFamily="Georgia" FontSize="22" FontWeight="SemiBold" Margin="0,8,0,0"/>
-                        <TextBlock x:Name="SummaryScope" Foreground="{StaticResource TealSoftBrush}" FontSize="13" Margin="0,6,0,0"/>
-                        <TextBlock x:Name="SummaryBody" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" LineHeight="22"/>
+                        <TextBlock x:Name="SummaryScope" Foreground="{DynamicResource TealSoftBrush}" FontSize="13" Margin="0,6,0,0"/>
+                        <TextBlock x:Name="SummaryBody" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" LineHeight="22"/>
                         <ItemsControl x:Name="StackList" Margin="0,14,0,0">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -153,8 +147,8 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="#0C1220" BorderBrush="#2DD4BF" BorderThickness="1" CornerRadius="14" Padding="12,6" Margin="0,0,8,8">
-                                        <TextBlock Text="{Binding}" FontSize="12" Foreground="{StaticResource TealSoftBrush}"/>
+                                    <Border Background="{DynamicResource Navy900Brush}" BorderBrush="{DynamicResource TealBrush}" BorderThickness="1" CornerRadius="14" Padding="12,6" Margin="0,0,8,8">
+                                        <TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource TealSoftBrush}"/>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -162,7 +156,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="NextBox" Visibility="Collapsed" Background="{StaticResource CardBrush}" CornerRadius="18" Padding="28" Margin="0,22,0,0" BorderBrush="{StaticResource TealBrush}" BorderThickness="1" Effect="{StaticResource SoftGlow}">
+                <Border x:Name="NextBox" Visibility="Collapsed" Background="{DynamicResource CardBrush}" CornerRadius="18" Padding="28" Margin="0,22,0,0" BorderBrush="{DynamicResource TealBrush}" BorderThickness="1" Effect="{DynamicResource SoftGlow}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource Kicker}" Text="WHAT TO DO NEXT"/>
                         <TextBlock Text="Only steps that apply to this hostname and this run." FontFamily="Georgia" FontSize="20" Margin="0,8,0,14"/>
@@ -170,11 +164,11 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel Margin="0,0,0,18" LastChildFill="True">
-                                        <Border DockPanel.Dock="Left" Width="8" Height="8" CornerRadius="4" Background="{StaticResource TealBrush}" Margin="0,8,14,0" VerticalAlignment="Top"/>
+                                        <Border DockPanel.Dock="Left" Width="8" Height="8" CornerRadius="4" Background="{DynamicResource TealBrush}" Margin="0,8,14,0" VerticalAlignment="Top"/>
                                         <StackPanel>
-                                            <TextBlock Text="{Binding Environment}" Foreground="{StaticResource TealSoftBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Environment}" Foreground="{DynamicResource TealSoftBrush}" FontSize="11" FontWeight="SemiBold"/>
                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="16" FontFamily="Georgia" Margin="0,4,0,0"/>
-                                            <TextBlock Text="{Binding Body}" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" LineHeight="22"/>
+                                            <TextBlock Text="{Binding Body}" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" LineHeight="22"/>
                                         </StackPanel>
                                     </DockPanel>
                                 </DataTemplate>
@@ -202,51 +196,80 @@
                                     </ItemsControl.ItemContainerStyle>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="{StaticResource CardBrush}" CornerRadius="18" Margin="8" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                                            <Border Background="{DynamicResource CardBrush}" CornerRadius="18" Margin="8" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                                                 <DockPanel>
-                                                    <Border Width="5" Background="{Binding AccentBrush}" CornerRadius="18,0,0,18"/>
+                                                    <!-- Rail and label colours come from the finding's state through named brushes, so a contrast theme reaches them live. -->
+                                                    <Border Width="5" CornerRadius="18,0,0,18">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Background" Value="{DynamicResource RailIncomplete}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding StateKind}" Value="Present">
+                                                                        <Setter Property="Background" Value="{DynamicResource RailPresent}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding StateKind}" Value="Attention">
+                                                                        <Setter Property="Background" Value="{DynamicResource RailAttention}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                    </Border>
                                                     <StackPanel Margin="18,16,18,16">
                                                         <DockPanel LastChildFill="True">
-                                                            <TextBlock Text="{Binding State}" DockPanel.Dock="Right" HorizontalAlignment="Right" FontWeight="SemiBold" FontSize="12" Foreground="{Binding StateBrush}" Margin="12,4,0,0"/>
+                                                            <TextBlock Text="{Binding State}" DockPanel.Dock="Right" HorizontalAlignment="Right" FontWeight="SemiBold" FontSize="12" Margin="12,4,0,0">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource StateIncompleteBrush}"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding StateKind}" Value="Present">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource StatePresentBrush}"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding StateKind}" Value="Attention">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource StateAttentionBrush}"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
                                                             <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" FontFamily="Georgia"/>
                                                         </DockPanel>
                                                         <TextBlock Text="{Binding Observation}" Margin="0,10,0,0" FontSize="14" LineHeight="22"/>
                                                         <Expander Margin="0,12,0,0" IsExpanded="False">
                                                             <Expander.Header>
-                                                                <TextBlock Text="Details" Foreground="{StaticResource TealSoftBrush}" FontSize="12" FontWeight="SemiBold"/>
+                                                                <TextBlock Text="Details" Foreground="{DynamicResource TealSoftBrush}" FontSize="12" FontWeight="SemiBold"/>
                                                             </Expander.Header>
                                                             <StackPanel Margin="0,8,0,0">
-                                                                <TextBlock Text="How this was gathered" Foreground="{StaticResource TealSoftBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                                                <TextBlock Text="{Binding Method}" Foreground="{StaticResource MutedBrush}" FontSize="13" LineHeight="20"/>
-                                                                <TextBlock Text="What this does not mean" Foreground="{StaticResource TealSoftBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,10,0,4"/>
-                                                                <TextBlock Text="{Binding Caveat}" Foreground="{StaticResource MutedBrush}" FontSize="13" LineHeight="20"/>
+                                                                <TextBlock Text="How this was gathered" Foreground="{DynamicResource TealSoftBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="{Binding Method}" Foreground="{DynamicResource MutedBrush}" FontSize="13" LineHeight="20"/>
+                                                                <TextBlock Text="What this does not mean" Foreground="{DynamicResource TealSoftBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,10,0,4"/>
+                                                                <TextBlock Text="{Binding Caveat}" Foreground="{DynamicResource MutedBrush}" FontSize="13" LineHeight="20"/>
                                                             </StackPanel>
                                                         </Expander>
                                                         <Expander Visibility="{Binding WhenVisibility}" Margin="0,10,0,0" IsExpanded="True">
                                                             <Expander.Header>
-                                                                <TextBlock Text="When to do this / when to skip" Foreground="{StaticResource TealSoftBrush}" FontSize="13" FontWeight="SemiBold"/>
+                                                                <TextBlock Text="When to do this / when to skip" Foreground="{DynamicResource TealSoftBrush}" FontSize="13" FontWeight="SemiBold"/>
                                                             </Expander.Header>
                                                             <StackPanel Margin="0,10,0,0">
                                                                 <TextBlock Text="{Binding WhenTo}" FontSize="13" LineHeight="20"/>
-                                                                <TextBlock Text="{Binding WhenNot}" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" FontSize="13" LineHeight="20"/>
+                                                                <TextBlock Text="{Binding WhenNot}" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" FontSize="13" LineHeight="20"/>
                                                             </StackPanel>
                                                         </Expander>
                                                         <Expander Visibility="{Binding FixVisibility}" Margin="0,12,0,0" IsExpanded="True">
                                                             <Expander.Header>
-                                                                <TextBlock Text="How to fix this" Foreground="{StaticResource TealSoftBrush}" FontSize="13" FontWeight="SemiBold"/>
+                                                                <TextBlock Text="How to fix this" Foreground="{DynamicResource TealSoftBrush}" FontSize="13" FontWeight="SemiBold"/>
                                                             </Expander.Header>
                                                             <StackPanel Margin="0,12,0,0">
                                                                 <TextBlock Text="{Binding FixTitle}" FontFamily="Georgia" FontSize="16" FontWeight="SemiBold"/>
-                                                                <TextBlock Text="{Binding FixBody}" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,12" LineHeight="22"/>
+                                                                <TextBlock Text="{Binding FixBody}" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,12" LineHeight="22"/>
                                                                 <ItemsControl ItemsSource="{Binding FixLines}">
                                                                     <ItemsControl.ItemTemplate>
                                                                         <DataTemplate>
-                                                                            <Border Background="#0C1220" CornerRadius="12" Padding="14,12" Margin="0,0,0,10" BorderBrush="#243247" BorderThickness="1">
+                                                                            <Border Background="{DynamicResource Navy900Brush}" CornerRadius="12" Padding="14,12" Margin="0,0,0,10" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
                                                                                 <DockPanel LastChildFill="True">
                                                                                     <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Copy" Padding="12,6" MinHeight="32" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Top" Tag="{Binding Copy}" Click="CopyLine_Click" Visibility="{Binding CopyVisibility}"/>
                                                                                     <StackPanel>
                                                                                         <TextBlock Text="{Binding Text}" FontSize="13" LineHeight="20"/>
-                                                                                        <TextBlock Text="{Binding Copy}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource TealSoftBrush}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding CopyVisibility}"/>
+                                                                                        <TextBlock Text="{Binding Copy}" FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource TealSoftBrush}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding CopyVisibility}"/>
                                                                                     </StackPanel>
                                                                                 </DockPanel>
                                                                             </Border>
@@ -266,13 +289,13 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <Border x:Name="LimitsBox" Visibility="Collapsed" Background="{StaticResource CardBrush}" CornerRadius="18" Padding="28" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                <Border x:Name="LimitsBox" Visibility="Collapsed" Background="{DynamicResource CardBrush}" CornerRadius="18" Padding="28" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
                     <StackPanel>
                         <TextBlock Text="Limits of this check" FontSize="18" FontWeight="SemiBold" FontFamily="Georgia"/>
                         <ItemsControl x:Name="LimitsList" Margin="0,10,0,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding}" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,10" LineHeight="22"/>
+                                    <TextBlock Text="{Binding}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,10" LineHeight="22"/>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

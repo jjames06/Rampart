@@ -48,12 +48,13 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 
 | File | Role |
 |------|------|
-| `src/SiteCheck.App/App.xaml` | WPF Application resources: Operation Locked In navy/teal/amber palette. StartupUri MainWindow.xaml. The one keyboard focus ring (`KeyboardFocusRing`, `...Pill`, `...Field`, `...Inset`: 2 px #F8FAFC, 2 px outside the control) used as FocusVisualStyle by every focusable style, and an Expander template whose header uses it. |
-| `src/SiteCheck.App/App.xaml.cs` | WPF Application subclass. DispatcherUnhandledException so a failed check does not vanish the window. |
+| `src/SiteCheck.App/App.xaml` | WPF Application resources: Operation Locked In navy/teal/amber palette. StartupUri MainWindow.xaml. The one keyboard focus ring (`KeyboardFocusRing`, `...Pill`, `...Field`, `...Inset`: 2 px #F8FAFC, 2 px outside the control) used as FocusVisualStyle by every focusable style, and an Expander template whose header uses it. Every colour and glow is a keyed brush or effect read with DynamicResource, so `ContrastTheme.cs` can swap them live. |
+| `src/SiteCheck.App/App.xaml.cs` | WPF Application subclass. DispatcherUnhandledException so a failed check does not vanish the window. Applies `ContrastTheme` at startup and again when `SystemParameters.HighContrast` or the system colours change. |
+| `src/SiteCheck.App/ContrastTheme.cs` | Windows contrast themes: maps every App.xaml brush key to a system colour role (Window, WindowText, ButtonFace, ButtonText, Highlight, HighlightText, GrayText, HotTrack) and removes glows while a contrast theme is on; puts the exact App.xaml values back when it is off. |
 | `src/SiteCheck.App/AssemblyInfo.cs` | WPF ThemeInfo: generic dictionary in this assembly, no theme-specific dictionaries. |
 | `src/SiteCheck.App/MainWindow.xaml` | Windows desktop layout: consent boxes, hostname, scope, findings grouped by FindingState, How to fix this expander, save/copy. |
 | `src/SiteCheck.App/MainWindow.xaml.cs` | Windows WPF shell for Rampart.exe. Consent → Checker.RunAsync → FindingGuide → ReportProtect on save. |
-| `src/SiteCheck.App/DarkTitleBar.cs` | Asks Windows for a dark title bar (and the navy caption colour on Windows 11) so the frame matches the dark app. Cosmetic, best effort. |
+| `src/SiteCheck.App/DarkTitleBar.cs` | Asks Windows for a dark title bar (and the navy caption colour on Windows 11) so the frame matches the dark app. Cosmetic, best effort. In a Windows contrast theme it hands the title bar back to Windows. |
 | `src/SiteCheck.App/ResponsiveCardPanel.cs` | Wrap panel for finding cards so the window reflows instead of a single tall stack. |
 | `src/SiteCheck.App/SiteCheck.App.csproj` | WinExe net10.0-windows WPF. Version properties pinned 1.9.4. Embeds LICENSE and lawful-use.md. ApplicationManifest + icon. |
 | `src/SiteCheck.App/app.manifest` | Win32 application manifest (dpiAwareness, requestedExecutionLevel asinvoker). Rampart does not require admin. |
@@ -124,6 +125,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `tests/SiteCheck.Tests/FocusAndDialogTests.cs` | Locks keyboard focus around a check in all three shells, the missing-box message shown and announced once, and text windows that close on Escape and return focus to their button. Announcement order after a check (WPF polite note after the focus move, Avalonia result written after it), the MAUI focus retry, and the note after a refused hostname. |
 | `tests/SiteCheck.Tests/FocusRingTests.cs` | Locks the one keyboard focus ring (WCAG 2.2 SC 2.4.7, 1.4.11, 2.4.13) in the WPF styles, the text windows and the Avalonia app, and its contrast on every background. |
 | `tests/SiteCheck.Tests/AccessibleNameTests.cs` | Locks an accessible name (WCAG 2.2 SC 4.1.2) on every input and button in the WPF and Avalonia window layouts, the "Hostname" name on both hostname boxes, and the named text box in the code-built Lawful use and Licence windows. |
+| `tests/SiteCheck.App.Tests/ContrastThemeTests.cs` | Windows only. Loads the real App.xaml and MainWindow on an STA thread, simulates a contrast theme with `ContrastTheme.Apply` (the PC theme is never changed) and checks every brush on screen is a system colour, the focus ring and states use Microsoft's pairs, normal mode keeps the exact App.xaml colours, and the switch reaches elements already built. |
 | `tests/SiteCheck.Tests/LookupOutcomeTests.cs` | Locks lookup failure classification (offline, no record, failed) and its use for the mta-sts and www/apex lookups. |
 | `tests/SiteCheck.Tests/ConnectRefusalTests.cs` | Locks that a last-moment private-address refusal shows PrivateIp.RefusedMessage, not a timeout. |
 | `tests/SiteCheck.Tests/VersionPinTests.cs` | Locks the public version everywhere it lives: User-Agent, the three app projects, both manifests, Info.plist, README and the newest numbered CHANGELOG entry, and the release-build tag guard. |

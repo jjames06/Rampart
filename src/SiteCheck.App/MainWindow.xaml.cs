@@ -444,9 +444,10 @@ public partial class MainWindow : Window
             Height = 640,
             MinWidth = 520,
             MinHeight = 400,
-            Background = (Brush)FindResource("NavyBrush"),
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
+        // Resource references, not copies, so a Windows contrast theme reaches this window live (ContrastTheme).
+        window.SetResourceReference(BackgroundProperty, "NavyBrush");
         var box = new System.Windows.Controls.TextBox
         {
             Text = text,
@@ -454,8 +455,6 @@ public partial class MainWindow : Window
             TextWrapping = TextWrapping.Wrap,
             AcceptsReturn = true,
             BorderThickness = new Thickness(0),
-            Background = (Brush)FindResource("Navy900Brush"),
-            Foreground = (Brush)FindResource("TextBrush"),
             FontFamily = new FontFamily("Consolas"),
             FontSize = 12,
             Padding = new Thickness(20),
@@ -464,8 +463,10 @@ public partial class MainWindow : Window
             // caret shows where keyboard reading starts.
             FocusVisualStyle = (Style)FindResource("KeyboardFocusRingInset"),
             IsReadOnlyCaretVisible = true,
-            CaretBrush = (Brush)FindResource("TealBrush")
         };
+        box.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "Navy900Brush");
+        box.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "TextBrush");
+        box.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "TealBrush");
         window.Content = box;
         // Without this, UI Automation named the window after its whole text (a screen reader
         // would start reading the licence as the window name). Name it after its title.
@@ -566,19 +567,20 @@ public partial class MainWindow : Window
         return sections;
     }
 
+    /// <summary>
+    /// The colour group of a finding's label and rail: Present (teal), Attention (amber, also used
+    /// for Not found) or Incomplete (muted). The card template picks the named brush for the group
+    /// with DynamicResource, so a Windows contrast theme reaches cards already on screen.
+    /// </summary>
+    internal static string StateKindOf(FindingState state) => state switch
+    {
+        FindingState.Present => "Present",
+        FindingState.NotFound or FindingState.Attention => "Attention",
+        _ => "Incomplete"
+    };
+
     private static FindingView ToView(Finding f, NextStep? step)
     {
-        var teal = (Brush)Application.Current.Resources["TealBrush"];
-        var muted = (Brush)Application.Current.Resources["MutedBrush"];
-        var amber = (Brush)Application.Current.Resources["AmberBrush"];
-        var incomplete = (Brush)Application.Current.Resources["RailIncomplete"];
-        var (labelBrush, rail) = f.State switch
-        {
-            FindingState.Present => (teal, (Brush)Application.Current.Resources["RailPresent"]),
-            FindingState.NotFound => (amber, (Brush)Application.Current.Resources["RailAttention"]),
-            FindingState.Attention => (amber, (Brush)Application.Current.Resources["RailAttention"]),
-            _ => (muted, incomplete)
-        };
         var hasFix = FindingGuide.ShowsHowTo(f, step);
         var hasWhen = FindingGuide.ShowsWhen(step);
         var lines = new List<FixLineView>();
@@ -599,8 +601,7 @@ public partial class MainWindow : Window
         {
             Title = f.Title,
             State = ReportText.StateLabel(f.State),
-            StateBrush = labelBrush,
-            AccentBrush = rail,
+            StateKind = StateKindOf(f.State),
             Observation = f.Observation,
             Method = f.Method,
             Caveat = f.Caveat,
@@ -633,8 +634,8 @@ public sealed class FindingView
 {
     public string Title { get; set; } = "";
     public string State { get; set; } = "";
-    public Brush StateBrush { get; set; } = Brushes.White;
-    public Brush AccentBrush { get; set; } = Brushes.White;
+    /// <summary>Present, Attention or Incomplete (<see cref="MainWindow.StateKindOf"/>).</summary>
+    public string StateKind { get; set; } = "Incomplete";
     public string Observation { get; set; } = "";
     public string Method { get; set; } = "";
     public string Caveat { get; set; } = "";

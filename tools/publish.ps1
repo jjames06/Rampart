@@ -13,6 +13,8 @@ if (-not (Test-Path $dotnet)) { $dotnet = "dotnet" }
 Set-Location $root
 & $dotnet test tests\SiteCheck.Tests\SiteCheck.Tests.csproj -c Release --nologo
 if ($LASTEXITCODE -ne 0) { throw "Tests failed." }
+& $dotnet test tests\SiteCheck.App.Tests\SiteCheck.App.Tests.csproj -c Release --nologo
+if ($LASTEXITCODE -ne 0) { throw "Windows app tests failed." }
 $out = Join-Path $root "dist"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out | Out-Null

@@ -57,13 +57,24 @@ public class FocusRingTests
     [InlineData("x:Key=\"KeyboardFocusRingField\"")]
     public void Windows_focus_rings_are_a_2px_light_outline_2px_outside_the_control(string marker)
     {
-        var body = StyleBody(Read("src/SiteCheck.App/App.xaml"), marker);
+        var xaml = Read("src/SiteCheck.App/App.xaml");
+        var body = StyleBody(xaml, marker);
         Assert.Contains("TargetType=\"Control\"", body, StringComparison.Ordinal);
-        Assert.Contains($"BorderBrush=\"{Ring}\"", body, StringComparison.Ordinal);
+        AssertRingBrush(xaml, body);
         Assert.Contains("BorderThickness=\"2\"", body, StringComparison.Ordinal);
         // -4 = a 2 px gap (offset) plus the 2 px outline, all outside the control.
         Assert.Contains("Margin=\"-4\"", body, StringComparison.Ordinal);
         Assert.Contains("SnapsToDevicePixels=\"True\"", body, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The ring reads the FocusRingBrush key live (so a Windows contrast theme can swap it for its own
+    /// colour, ContrastTheme.cs), and in normal mode that key is the same #F8FAFC as before.
+    /// </summary>
+    private static void AssertRingBrush(string xaml, string body)
+    {
+        Assert.Contains("BorderBrush=\"{DynamicResource FocusRingBrush}\"", body, StringComparison.Ordinal);
+        Assert.Contains($"<SolidColorBrush x:Key=\"FocusRingBrush\" Color=\"{Ring}\"/>", xaml, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -93,8 +104,9 @@ public class FocusRingTests
         var code = Read("src/SiteCheck.App/MainWindow.xaml.cs");
         Assert.Contains("FocusVisualStyle = (Style)FindResource(\"KeyboardFocusRingInset\")", code, StringComparison.Ordinal);
         Assert.Contains("IsReadOnlyCaretVisible = true", code, StringComparison.Ordinal);
-        var body = StyleBody(Read("src/SiteCheck.App/App.xaml"), "x:Key=\"KeyboardFocusRingInset\"");
-        Assert.Contains($"BorderBrush=\"{Ring}\"", body, StringComparison.Ordinal);
+        var xaml = Read("src/SiteCheck.App/App.xaml");
+        var body = StyleBody(xaml, "x:Key=\"KeyboardFocusRingInset\"");
+        AssertRingBrush(xaml, body);
         Assert.Contains("BorderThickness=\"2\"", body, StringComparison.Ordinal);
     }
 

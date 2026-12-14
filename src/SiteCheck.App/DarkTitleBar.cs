@@ -42,12 +42,36 @@ internal static class DarkTitleBar
         if (new WindowInteropHelper(window).Handle != IntPtr.Zero) ApplyNow(window);
     }
 
+    /// <summary>Applies or clears the custom title bar after a contrast theme change.</summary>
+    public static void Refresh(Window window)
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763)) return;
+        if (new WindowInteropHelper(window).Handle != IntPtr.Zero) ApplyNow(window);
+    }
+
+    // DWMWA_COLOR_DEFAULT: Windows draws its own caption, text and border colour.
+    private const int ColorDefault = unchecked((int)0xFFFFFFFF);
+
     private static void ApplyNow(Window window)
     {
         try
         {
             var hwnd = new WindowInteropHelper(window).Handle;
             if (hwnd == IntPtr.Zero) return;
+            if (SystemParameters.HighContrast)
+            {
+                // A contrast theme: let Windows draw the title bar in the user's own colours.
+                var off = 0;
+                DwmSetWindowAttribute(hwnd, DwmaUseImmersiveDarkMode, ref off, sizeof(int));
+                if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
+                var reset = ColorDefault;
+                DwmSetWindowAttribute(hwnd, DwmaCaptionColor, ref reset, sizeof(int));
+                reset = ColorDefault;
+                DwmSetWindowAttribute(hwnd, DwmaTextColor, ref reset, sizeof(int));
+                reset = ColorDefault;
+                DwmSetWindowAttribute(hwnd, DwmaBorderColor, ref reset, sizeof(int));
+                return;
+            }
             var on = 1;
             if (DwmSetWindowAttribute(hwnd, DwmaUseImmersiveDarkMode, ref on, sizeof(int)) != 0)
                 DwmSetWindowAttribute(hwnd, DwmaUseImmersiveDarkModeBefore20H1, ref on, sizeof(int));

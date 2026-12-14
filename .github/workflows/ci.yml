@@ -1,6 +1,6 @@
 # CODEMAP FILE: .github/workflows/ci.yml
 # Product: Rampart: read-only public-surface hostname checker, public pin 1.9.4
-# Role: CI. On Windows, builds SiteCheck.sln in Release (Core, the WPF Rampart.exe app, SiteCheck.Desktop and SiteCheck.Tests) and runs the tests. On Linux, runs the tests and builds SiteCheck.Desktop in Release.
+# Role: CI. On Windows, builds SiteCheck.sln in Release (Core, the WPF Rampart.exe app, SiteCheck.Desktop, SiteCheck.Tests and the Windows-only SiteCheck.App.Tests) and runs both test projects. On Linux, runs the tests and builds SiteCheck.Desktop in Release.
 # Called by: GitHub Actions (push to main, pull requests to main, manual run).
 # Calls: actions/checkout, actions/setup-dotnet, dotnet build, dotnet test.
 # Invariants: Read-only token. No live network against customer hosts. Do not bump 1.9.4 here. global.json selects the .NET 10.0 SDK. Every project targets net10.0. SiteCheck.sln is not built on Linux: the WPF app targets net10.0-windows and needs -p:EnableWindowsTargeting=true there.
@@ -40,6 +40,9 @@ jobs:
         run: dotnet build SiteCheck.sln -c Release --nologo
       - name: Test
         run: dotnet test tests/SiteCheck.Tests/SiteCheck.Tests.csproj -c Release --nologo --no-build
+      # Windows-only: loads the real WPF app and simulates a Windows contrast theme (ContrastThemeTests).
+      - name: Test the Windows app
+        run: dotnet test tests/SiteCheck.App.Tests/SiteCheck.App.Tests.csproj -c Release --nologo --no-build
 
   desktop-linux:
     runs-on: ubuntu-latest
