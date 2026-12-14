@@ -31,6 +31,12 @@ internal static class Ui
         {
             var app = new SiteCheck.App.App();
             app.InitializeComponent();
+            // App.xaml names MainWindow as StartupUri, and WPF opens it once this thread's dispatcher runs,
+            // which put a real Rampart window on the screen of the PC running the tests. The public setter
+            // refuses null, so the test clears WPF's own field. NoHostWindowTests proves nothing is shown.
+            typeof(Application).GetField("_startupUri", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(app, null);
+            // Closing a test window must not shut the shared WPF Application down.
+            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             dispatcher = Dispatcher.CurrentDispatcher;
             ready.Set();
             Dispatcher.Run();
