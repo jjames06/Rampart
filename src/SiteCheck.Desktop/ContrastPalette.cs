@@ -85,6 +85,13 @@ public static class ContrastPalette
         ["GhostTextBrush"] = Role.ButtonText,
         ["GhostLineBrush"] = Role.ButtonText,
         ["PrimaryLineBrush"] = Role.ButtonText,
+        // Hovered and pressed buttons: Highlight with HighlightText, as in the Windows app (ContrastTheme).
+        ["PrimaryHoverBrush"] = Role.Highlight,
+        ["PrimaryPressedBrush"] = Role.Highlight,
+        ["PrimaryHoverTextBrush"] = Role.HighlightText,
+        ["GhostHoverBackBrush"] = Role.Highlight,
+        ["GhostHoverLineBrush"] = Role.Highlight,
+        ["GhostHoverTextBrush"] = Role.HighlightText,
         // Progress: Highlight is for UI "in progress" (Microsoft "Contrast themes"); WinUI's ProgressBar
         // HighContrast dictionary uses Highlight on a Window track with a WindowText border.
         ["ProgressFillBrush"] = Role.Highlight,

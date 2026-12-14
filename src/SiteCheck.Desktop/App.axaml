@@ -34,6 +34,14 @@
     <SolidColorBrush x:Key="GhostBackBrush">Transparent</SolidColorBrush>
     <SolidColorBrush x:Key="GhostTextBrush">#5EEAD4</SolidColorBrush>
     <SolidColorBrush x:Key="GhostLineBrush">#2DD4BF</SolidColorBrush>
+    <!-- Hovered and pressed buttons, the same colours as the Windows app (SiteCheck.App/App.xaml). Without these
+         the Fluent theme's grey applied (white on #737985 when pressed, 4.37:1). -->
+    <SolidColorBrush x:Key="PrimaryHoverBrush">#5EEAD4</SolidColorBrush>
+    <SolidColorBrush x:Key="PrimaryPressedBrush">#14B8A6</SolidColorBrush>
+    <SolidColorBrush x:Key="PrimaryHoverTextBrush">#070B14</SolidColorBrush>
+    <SolidColorBrush x:Key="GhostHoverBackBrush">#1A2A3A</SolidColorBrush>
+    <SolidColorBrush x:Key="GhostHoverLineBrush">#5EEAD4</SolidColorBrush>
+    <SolidColorBrush x:Key="GhostHoverTextBrush">#5EEAD4</SolidColorBrush>
     <SolidColorBrush x:Key="DisabledFillBrush">#2B3A52</SolidColorBrush>
     <SolidColorBrush x:Key="DisabledLineBrush">#5B6B85</SolidColorBrush>
     <SolidColorBrush x:Key="PrimaryDisabledTextBrush">#C5D0DE</SolidColorBrush>
@@ -103,6 +111,23 @@
       <Setter Property="BorderBrush" Value="{DynamicResource GhostLineBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Padding" Value="18,11"/>
+    </Style>
+    <!-- Hover and press: the template's ContentPresenter draws the fill and the label, so set them there
+         (a Button setter loses to the Fluent theme's own :pointerover and :pressed styles). -->
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimaryHoverBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryHoverTextBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLineBrush}"/>
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimaryPressedBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryHoverTextBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLineBrush}"/>
+    </Style>
+    <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource GhostHoverBackBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource GhostHoverTextBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GhostHoverLineBrush}"/>
     </Style>
     <!-- Disabled buttons stay readable (7:1 text on a solid slate fill) instead of fading to a low-contrast label. -->
     <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
