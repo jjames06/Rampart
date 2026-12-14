@@ -159,8 +159,16 @@ public class AvaloniaDrawnTests
         });
     }
 
+    /// <summary>
+    /// Regression guard, not a test of 180f54e. High contrast hover and press were already right before that
+    /// commit: ContrastPalette.FluentRoles (18643a5) maps the Fluent theme's ButtonBackgroundPointerOver,
+    /// ButtonBackgroundPressed, ButtonForegroundPointerOver and ButtonForegroundPressed to Highlight and
+    /// HighlightText. With 180f54e's App.axaml and ContrastPalette.cs changes reverted this test still passes
+    /// (checked December 14, 2026); the normal-mode test above is the one that fails. This one keeps the
+    /// ContentPresenter styles that 180f54e added from breaking the high contrast colours.
+    /// </summary>
     [Fact]
-    public void Buttons_use_Highlight_and_HighlightText_when_hovered_and_pressed_in_high_contrast()
+    public void High_contrast_hover_and_press_stay_Highlight_and_HighlightText_regression_guard()
     {
         Run(() =>
         {
