@@ -12,7 +12,7 @@ Rampart is a **read-only** public-surface checker. After two permission boxes, i
 
 Public version pin: **1.9.3**. User-Agent: `operation-locked-in-rampart/1.9.3`. Catalogue rebuilds replace the v1.9.3 asset; do not bump the number unless you intend a numbered release.
 
-GitHub repository: **https://github.com/jjames06/Rampart** (renamed from `oli-site-check`; old URLs redirect). Handbook on GitHub Pages: **https://jjames06.github.io/Rampart/**. CI: `.github/workflows/ci.yml` runs `dotnet test` on Windows and builds `SiteCheck.Desktop` in Release on Windows and Linux. Storefront IA: `/rampart` overview, `/rampart/get` download landing, `/rampart/checks` catalogue, `/rampart/lawful` permission text, `/rampart/download` EXE 302.
+GitHub repository: **https://github.com/jjames06/Rampart** (renamed from `oli-site-check`; old URLs redirect). Handbook on GitHub Pages: **https://jjames06.github.io/Rampart/**. CI: `.github/workflows/ci.yml` builds `SiteCheck.sln` (Core, the WPF app, Desktop and Tests) and runs `dotnet test` on Windows, and runs `dotnet test` and a Release build of `SiteCheck.Desktop` on Linux. `.github/workflows/codeql.yml` runs CodeQL (security-extended) on C# and the workflows. Storefront IA: `/rampart` overview, `/rampart/get` download landing, `/rampart/checks` catalogue, `/rampart/lawful` permission text, `/rampart/download` EXE 302.
 
 ## Solution layout
 
@@ -121,7 +121,9 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `tests/SiteCheck.Tests/SiteCheck.Tests.csproj` | xUnit test project referencing Core. No network to live origins in CI. |
 | `tests/SiteCheck.Tests/TlsFactsTests.cs` | Locks protocol labels and expiry-window copy. |
 | `tools/build-advisories.mjs` | Release-time builder for data/advisories.json from Retire.js jsrepository.json and GitHub Advisory npm packages (next, react, vue, …). |
-| `.github/workflows/ci.yml` | GitHub Actions: `dotnet test` on Windows, and a Release build of `SiteCheck.Desktop` on Windows and Linux. Uses the SDK in `global.json`. |
+| `.github/workflows/ci.yml` | GitHub Actions: Release build of `SiteCheck.sln` plus `dotnet test` on Windows; `dotnet test` plus a Release build of `SiteCheck.Desktop` on Linux. Uses the SDK in `global.json`. Read-only token. |
+| `.github/workflows/codeql.yml` | CodeQL code scanning, security-extended suite: C# built by hand from `SiteCheck.sln` on Windows, and the GitHub Actions workflows. Push, pull request, weekly. Only this job may write security events. |
+| `.github/workflows/release-build.yml` | Manual release build: `tools/publish.ps1`, a Windows launch smoke test of `Rampart.exe`, then an artifact upload. Never creates or edits a GitHub Release. |
 | `docs/index.html` | GitHub Pages home for the handbook (https://jjames06.github.io/Rampart/). |
 | `docs/index.md` | Markdown sibling of the Pages home. |
 | `docs/.nojekyll` | Tells GitHub Pages to serve `docs/` as static files. |
@@ -136,7 +138,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `data/advisories.json` | Generated. Run `node tools/build-advisories.mjs`. |
 | `global.json` | Selects the .NET 10.0 SDK. Every project targets net10.0, and the Avalonia 12 source generators need its compiler. |
 | `dist/` | Publish output. |
-| `SiteCheck.sln` | Solution wrapper; projects above are the map. |
+| `SiteCheck.sln` | Solution wrapper for Core, App, Desktop and Tests; projects above are the map. `SiteCheck.Maui` stays out because it needs the MAUI workloads. The WPF app targets net10.0-windows, so on Linux or macOS the solution needs `-p:EnableWindowsTargeting=true`. |
 
 ## Licence
 
