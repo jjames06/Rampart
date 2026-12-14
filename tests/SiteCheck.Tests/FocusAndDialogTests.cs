@@ -116,6 +116,8 @@ public class FocusAndDialogTests
         Assert.True(shown >= 0);
         Assert.Contains("opener", body[shown..], StringComparison.Ordinal);
         Assert.Contains(".Focus()", body[shown..], StringComparison.Ordinal);
+        // The window and its text box are named after the title, not after the whole text.
+        Assert.Contains("AutomationProperties.SetName(window, title)", body, StringComparison.Ordinal);
     }
 
     [Fact]

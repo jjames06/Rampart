@@ -431,6 +431,10 @@ public partial class MainWindow : Window
             VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto
         };
         window.Content = box;
+        // Without this, UI Automation named the window after its whole text (a screen reader
+        // would start reading the licence as the window name). Name it after its title.
+        AutomationProperties.SetName(window, title);
+        AutomationProperties.SetName(box, title);
         window.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
