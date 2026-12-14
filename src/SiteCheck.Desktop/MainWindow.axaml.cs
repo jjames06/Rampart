@@ -9,6 +9,7 @@
 
 using System.Reflection;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -290,6 +291,9 @@ public partial class MainWindow : Window
             Content = box,
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
+        // Screen readers name the read-only text by the window title, as in the Windows app.
+        AutomationProperties.SetName(window, title);
+        AutomationProperties.SetName(box, title);
         window.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;

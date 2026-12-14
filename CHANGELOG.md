@@ -26,6 +26,7 @@ A security release. Rampart now uses the same, stricter rules as the site check 
   - In the Windows app, the note after a check is read by screen readers after the permission box that takes focus, instead of interrupting it. The message after an unticked press still speaks at once.
   - In the Linux and macOS testing copies, the result of a check is now written to the status line after focus moves, so screen readers read it after the focused control, as in the Windows app.
   - The phone app now tries a refused focus move once more after layout, as the Windows and desktop apps do.
+  - In the Linux and macOS testing copies, screen readers now name the hostname box "Hostname", and the Lawful use and Licence windows name their text by the window title, as in the Windows app. A test checks that every input and button in both apps has a name.
   - Rampart reads this computer's proxy setting in the background, while the secure connection opens, so the window stays responsive and Stop this check still works if Windows takes a while to find proxy settings.
   - Text that is not a plain address is now treated as unsafe. Before, text Rampart could not read as an address was let through by that check.
   - The address rules are tested against a shared table of 76 addresses that our website's site check is tested against too. A separate test generates 20,000 IPv6 and 20,000 IPv4 addresses and confirms that Rampart's two checks, the one that reads an address as text and the one that reads it as bytes, give the same answer for each.
