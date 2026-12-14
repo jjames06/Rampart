@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.App/MainWindow.xaml.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.3
 // Role: Windows WPF shell for Rampart.exe. Consent → Checker.RunAsync → FindingGuide → ReportProtect on save.
 // Called by: User. Enter runs, Escape cancels.
 // Calls: SiteCheck.Core only for the actual check.
 // Invariants: Must stay in lockstep with Desktop and Maui (same cards, same how-to). Do not add Windows-only findings.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 using System.Diagnostics;
 using System.IO;

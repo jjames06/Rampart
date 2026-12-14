@@ -28,7 +28,7 @@ It does **not** yet have a publisher identity. Only Jesse can finish identity va
 
 1. Create or use an Azure subscription billed as an **Individual**, with the legal name and sold-to address matching your government ID (Ontario licence or passport). Courtice / Ontario / Canada is fine.
 2. Open https://portal.azure.com/ and register the resource provider **Microsoft.CodeSigning** on that subscription (Subscriptions, then Resource providers, then Register).
-3. Search for **Artifact Signing Accounts**, then Create. Region **East US**. Account name something like `oplockedin` (3–24 letters and numbers, globally unique). Basic SKU is enough.
+3. Search for **Artifact Signing Accounts**, then Create. Region **East US**. Account name something like `oplockedin` (3 to 24 letters and numbers, globally unique). Basic SKU is enough.
 4. On that account: Identity validations, then Individual, then Public, then New Identity. Use the same name as your ID. Primary email should be the mailbox you will use for the verification link (Info@operationlockedin.com or the Microsoft account mail).
 5. When the request is **Action Required**, complete the AU10TIX / Verified ID walk on your phone (government photo ID, then Microsoft Authenticator). Processing can take from one to several business days.
 6. When status is **Completed**, create a certificate profile: Certificate profiles, then Create, type **Public Trust**, name `rampart`, select the verified identity.

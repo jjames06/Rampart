@@ -4,7 +4,7 @@
   Product: Rampart 1.9.3
   Role: Win32 application manifest (dpiAwareness, requestedExecutionLevel asinvoker). Rampart does not require admin.
   Called by: csproj ApplicationManifest.
-  Invariants: asInvoker — this is not Bastion. Checking a hostname must not UAC-prompt.
+  Invariants: asInvoker: this is not Bastion. Checking a hostname must not UAC-prompt.
   Map: docs/CODEMAP.md
 -->
 

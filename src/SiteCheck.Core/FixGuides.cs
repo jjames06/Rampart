@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.Core/FixGuides.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.3
 // Role: Copyable how-to lines and when-to/when-not notes. Ensure() attaches a panel to every non-Present finding so Admin Not-found still explains itself.
 // Called by: Checker after Advice.Build. All three UIs render NextStep.Lines via FindingGuide.
 // Calls: EdgeProfile, hostname, stack booleans.
 // Invariants: How-to follows the advertised stack. Never tell a kit operator to create /account/sign-in. Never send Cloudflare steps to a Vercel-only origin.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 namespace SiteCheck.Core;
 

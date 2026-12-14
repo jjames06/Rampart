@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.Desktop/MainWindow.axaml.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.3
 // Role: Avalonia code-behind. Same Core call graph as WPF.
 // Called by: User on Linux/macOS testing builds.
 // Calls: Checker, FindingGuide, ReportText. ReportProtect no-op off Windows.
 // Invariants: Do not add desktop-only findings. Keep cards identical to Windows.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 using System.Reflection;
 using Avalonia;

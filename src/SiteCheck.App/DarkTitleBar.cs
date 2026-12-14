@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.App/DarkTitleBar.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.3
 // Role: Makes the Windows title bar match the dark app instead of showing a white bar above dark content.
 // Called by: MainWindow and the text windows it opens (About, Lawful use, Licence, Saved report).
 // Calls: dwmapi DwmSetWindowAttribute only. No registry writes, no settings changed.
 // Invariants: Cosmetic only. Every call is best effort: on a Windows build that lacks an attribute the title bar simply stays as Windows draws it.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 using System.Runtime.InteropServices;
 using System.Windows;

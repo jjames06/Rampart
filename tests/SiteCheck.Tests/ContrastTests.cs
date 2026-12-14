@@ -1,11 +1,11 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/ContrastTests.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.3
 // Role: Guards WCAG AA contrast for the app palette, including the greyed-out (disabled) states.
 // Called by: dotnet test.
 // Calls: nothing outside the test project. Reads src/SiteCheck.App/App.xaml as text.
 // Invariants: Do not add tests that hit operationlockedin.com or LAN.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 using System.Globalization;
 

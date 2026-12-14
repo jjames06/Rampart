@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.Core/AdvertisedMatch.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.3
 // Role: Shared false-positive guards for enterprise portal cards. A 2xx/3xx on an allowlisted path is not enough; the response must look like that product. Marketing HTML that names the product is not advertisement.
 // Called by: PeopleSoftSurface, EnterpriseSurface.
 // Calls: FileHit.
 // Invariants: GET/HEAD only. Next.js brochure shells (__NEXT_DATA__) are not portals. Trailing-slash redirects of the same path are not portals.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 namespace SiteCheck.Core;
 

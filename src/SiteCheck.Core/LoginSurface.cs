@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.Core/LoginSurface.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.3
 // Role: Allowlisted GET of common public sign-in and admin paths. Brochure sites without /admin are Present (correctly absent), not Attention.
 // Called by: Checker parallel probes. ProbeNamedPathsAsync is shared with ExposedSurface and PeopleSoftSurface.
 // Calls: HttpClient GET only, no auth, no POST.
 // Invariants: Do not send credentials. Do not treat a marketing CMS login as a confirmed compromise. How-to must follow the advertised stack (no OLI /account/sign-in on a client kit).
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 namespace SiteCheck.Core;
 

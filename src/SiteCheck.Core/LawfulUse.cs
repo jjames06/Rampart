@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.Core/LawfulUse.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.3
 // Role: Consent checkbox strings and CheckScope names shown in every shell. Criminal Code s. 342.1 / 342.2 framing lives in docs/lawful-use.md; this file is UI copy only.
 // Called by: All three UIs bind these strings so wording cannot drift per platform.
 // Calls: None.
 // Invariants: Two boxes: operator/written permission AND refusal of unauthorized use. Authorized scope is extra DNS/RFC files, not a pentest mode.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 namespace SiteCheck.Core;
 
