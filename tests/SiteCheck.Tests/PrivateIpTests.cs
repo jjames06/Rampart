@@ -164,4 +164,40 @@ public class PrivateIpTests
         Assert.DoesNotContain('\u2013', ex.Message);
         PrivateIp.EnsureAllowed(IPAddress.Parse("8.8.8.8"));
     }
+    [Fact]
+    public void Lookup_with_only_blocked_addresses_stops_before_any_connection()
+    {
+        var (open, outcome) = Checker.ClassifyLookup(new[] { IPAddress.Parse("127.0.0.1"), IPAddress.Parse("::ffff:0:7f00:1") });
+        Assert.Empty(open);
+        Assert.Equal(Checker.LookupOutcome.OnlyBlocked, outcome);
+    }
+
+    [Fact]
+    public void Lookup_keeps_only_public_addresses()
+    {
+        var (open, outcome) = Checker.ClassifyLookup(new[] { IPAddress.Parse("10.0.0.1"), IPAddress.Parse("8.8.8.8"), IPAddress.Parse("8.8.8.8") });
+        Assert.Equal(Checker.LookupOutcome.Public, outcome);
+        Assert.Equal(new[] { IPAddress.Parse("8.8.8.8") }, open);
+    }
+
+    [Fact]
+    public void Lookup_with_no_records_is_its_own_outcome()
+    {
+        var (open, outcome) = Checker.ClassifyLookup(Array.Empty<IPAddress>());
+        Assert.Empty(open);
+        Assert.Equal(Checker.LookupOutcome.NoRecords, outcome);
+    }
+
+    [Theory]
+    [InlineData(Checker.LookupOutcome.OnlyBlocked, "private or reserved")]
+    [InlineData(Checker.LookupOutcome.NoRecords, "no A or AAAA record")]
+    [InlineData(Checker.LookupOutcome.LookupFailed, "could not look up")]
+    public void Every_stop_message_says_nothing_was_sent_and_what_to_do(Checker.LookupOutcome outcome, string expected)
+    {
+        var m = Checker.NoPublicAddressMessage(outcome);
+        Assert.Contains(expected, m, StringComparison.Ordinal);
+        Assert.Contains("nothing was sent", m, StringComparison.Ordinal);
+        Assert.DoesNotContain('\u2014', m);
+        Assert.DoesNotContain('\u2013', m);
+    }
 }

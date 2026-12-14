@@ -88,10 +88,11 @@ public static class Checker
             ?? throw new CheckException("Use a public hostname such as example.com. Do not enter an IP address, localhost, or a home network name.");
 
         progress?.Report("Resolving public Internet addresses.");
-        var publicIps = await ResolvePublicAsync(hostname, cancellationToken);
+        var lookup = await ResolveAsync(hostname, cancellationToken);
+        var publicIps = lookup.Public;
         if (publicIps.Count == 0)
         {
-            throw new CheckException("That hostname has no public Internet address, or it only points at private or reserved addresses. Rampart did not connect to it, so nothing was sent. Check that the hostname is spelled correctly and that its public DNS records (A or AAAA) point at a public address, then try again.");
+            throw new CheckException(NoPublicAddressMessage(lookup.Outcome));
         }
 
         var orderedIps = publicIps
@@ -365,18 +366,73 @@ public static class Checker
             LawfulUse.Record(scope, DateTimeOffset.UtcNow));
     }
 
-    private static async Task<IReadOnlyList<IPAddress>> ResolvePublicAsync(string hostname, CancellationToken ct)
+    /// <summary>Why a hostname gave no address Rampart may contact.</summary>
+    public enum LookupOutcome
+    {
+        /// <summary>At least one public address remained.</summary>
+        Public,
+        /// <summary>DNS answered: the name has no A or AAAA record, or does not exist.</summary>
+        NoRecords,
+        /// <summary>Every address DNS returned is private, reserved or special-purpose.</summary>
+        OnlyBlocked,
+        /// <summary>DNS did not answer (timeout, resolver failure, no connection).</summary>
+        LookupFailed,
+    }
+
+    /// <summary>
+    /// Plain message for a run that stops before any connection. Each one says what happened,
+    /// that nothing was sent, and what to do next.
+    /// </summary>
+    public static string NoPublicAddressMessage(LookupOutcome outcome) => outcome switch
+    {
+        LookupOutcome.LookupFailed =>
+            "Rampart could not look up that hostname in DNS just now, so it did not connect and nothing was sent. Check the spelling and your internet connection, then try again in a minute.",
+        LookupOutcome.NoRecords =>
+            "That hostname has no public Internet address in DNS (no A or AAAA record). Rampart did not connect, so nothing was sent. Check the spelling, then try again.",
+        _ =>
+            "That hostname only points at private or reserved addresses, so Rampart did not connect and nothing was sent. Rampart never contacts private networks. If this is your public website, check that its DNS records (A or AAAA) point at a public address.",
+    };
+
+    /// <summary>Pure part of the lookup decision, so every branch has a test.</summary>
+    public static (IReadOnlyList<IPAddress> Public, LookupOutcome Outcome) ClassifyLookup(IReadOnlyList<IPAddress> all)
+    {
+        if (all.Count == 0) return (Array.Empty<IPAddress>(), LookupOutcome.NoRecords);
+        var open = all.Where(a => !PrivateIp.IsBlocked(a)).Distinct().ToArray();
+        return open.Length > 0 ? (open, LookupOutcome.Public) : (open, LookupOutcome.OnlyBlocked);
+    }
+
+    private static async Task<(IReadOnlyList<IPAddress> Public, LookupOutcome Outcome)> ResolveAsync(string hostname, CancellationToken ct)
     {
         IPAddress[] all;
         try
         {
             all = await Dns.GetHostAddressesAsync(hostname, ct);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (SocketException ex) when (ex.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData)
+        {
+            return (Array.Empty<IPAddress>(), LookupOutcome.NoRecords);
+        }
         catch (Exception)
         {
-            return Array.Empty<IPAddress>();
+            return (Array.Empty<IPAddress>(), LookupOutcome.LookupFailed);
         }
-        return all.Where(a => !PrivateIp.IsBlocked(a)).Distinct().ToArray();
+        return ClassifyLookup(all);
+    }
+
+    private static async Task<IReadOnlyList<IPAddress>> ResolvePublicAsync(string hostname, CancellationToken ct)
+    {
+        try
+        {
+            return (await ResolveAsync(hostname, ct)).Public;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
     }
 
     private sealed record CertResult(
