@@ -126,7 +126,7 @@ public static class Checker
         var http80Task = await Port80StepAsync(
             httpsAnswered: workingIp is not null,
             proxySet,
-            () => ProbeHttpPort80Async(hostname, ip, cancellationToken),
+            () => ProbeHttpPort80Async(hostname, ip, proxySet, cancellationToken),
             progress);
 
         progress?.Report("Reading HTTPS headers, the homepage, mail records, nameservers, and HTTP on port 80.");
@@ -657,17 +657,24 @@ public static class Checker
         "Port 80 was answered by a proxy on this network (it asked for proxy sign-in), not by the site, so this result says nothing about the site's port 80.";
 
     /// <summary>
-    /// True when a port 80 answer came from a proxy rather than the site. Only signals a proxy must
-    /// send and a site has no reason to send count (RFC 9110): status 407 (section 15.5.8) and the
+    /// True when a port 80 answer looks like a proxy's answer rather than the site's. Only signals that
+    /// normally come from a proxy count (RFC 9110): status 407 (section 15.5.8) and the
     /// Proxy-Authenticate header (section 11.7.1). Via is not used: CDNs and reverse proxies in front
     /// of a site send it too (section 7.6.3), so it cannot tell this network's proxy from the site.
     /// </summary>
     internal static bool IsProxyAnswer(int status, IReadOnlyDictionary<string, string> headers) =>
         status == 407 || headers.Keys.Any(k => k.Equals("Proxy-Authenticate", StringComparison.OrdinalIgnoreCase));
+    // Port80Result uses this only when a proxy is set: a site can send these too, and with no proxy
+    // set the answer is reported as the site's own.
 
-    /// <summary>The port 80 result for a response: a proxy answer counts as no answer from the site.</summary>
-    internal static HttpResult Port80Result(int status, IReadOnlyDictionary<string, string> headers, string? location) =>
-        IsProxyAnswer(status, headers)
+    /// <summary>
+    /// The port 80 result for a response. Only when this computer has a proxy set does a proxy answer
+    /// (<see cref="IsProxyAnswer"/>) count as no answer from the site. With no proxy set, nothing on
+    /// this network is expected to answer for the site, so a 407 or a Proxy-Authenticate header is
+    /// reported as the site's own port 80 answer, like any other status.
+    /// </summary>
+    internal static HttpResult Port80Result(int status, IReadOnlyDictionary<string, string> headers, string? location, bool proxySet) =>
+        proxySet && IsProxyAnswer(status, headers)
             ? new HttpResult(null, new Dictionary<string, string>(), Port80ProxyNote, ByProxy: true)
             : new HttpResult(status, headers, "Port 80 answered.", Location: location);
 
@@ -848,7 +855,7 @@ public static class Checker
         }
     }
 
-    internal static async Task<HttpResult> ProbeHttpPort80Async(string hostname, IPAddress ip, CancellationToken ct)
+    internal static async Task<HttpResult> ProbeHttpPort80Async(string hostname, IPAddress ip, bool proxySet, CancellationToken ct)
     {
         try
         {
@@ -860,7 +867,7 @@ public static class Checker
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             var (headers, _) = ReadHeaders(response);
             headers.TryGetValue("location", out var loc);
-            return Port80Result((int)response.StatusCode, headers, loc);
+            return Port80Result((int)response.StatusCode, headers, loc, proxySet);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -1388,7 +1395,7 @@ public static class Checker
                 "HTTP",
                 FindingState.Incomplete,
                 "Port 80 was answered by a proxy on this network, not from the site, so the site's port 80 was not seen.",
-                "Opened the same public address on port 80 and sent HEAD /. The answer was status 407 or carried a Proxy-Authenticate header, which only a proxy sends.",
+                "Opened the same public address on port 80 and sent HEAD /. This computer has a proxy set, and the answer was an answer that normally comes from a proxy (status 407 or a Proxy-Authenticate header).",
                 "Run Rampart from a network without an intercepting proxy to see the site's own answer on port 80.");
         }
         if (http80.Status is null)

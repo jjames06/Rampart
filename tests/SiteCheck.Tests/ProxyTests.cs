@@ -134,10 +134,13 @@ public class ProxyTests
         Assert.Contains("proxy", Checker.ProxyIgnoredLimit, StringComparison.Ordinal);
     }
     private static Checker.HttpResult Answer(int status, params (string Key, string Value)[] headers) =>
-        Checker.Port80Result(status, headers.ToDictionary(h => h.Key, h => h.Value, StringComparer.OrdinalIgnoreCase), null);
+        AnswerWith(proxySet: true, status, headers);
+
+    private static Checker.HttpResult AnswerWith(bool proxySet, int status, params (string Key, string Value)[] headers) =>
+        Checker.Port80Result(status, headers.ToDictionary(h => h.Key, h => h.Value, StringComparer.OrdinalIgnoreCase), null, proxySet);
 
     [Theory]
-    [InlineData(407, null, null, true)]                       // RFC 9110 15.5.8: only a proxy sends 407
+    [InlineData(407, null, null, true)]                       // RFC 9110 15.5.8: 407 is a proxy's status
     [InlineData(403, "Proxy-Authenticate", "Basic", true)]    // RFC 9110 11.7.1: a proxy challenge
     [InlineData(200, "proxy-authenticate", "NTLM", true)]
     [InlineData(403, "Via", "1.1 varnish", false)]            // CDNs and reverse proxies send Via too (RFC 9110 7.6.3)
@@ -164,6 +167,32 @@ public class ProxyTests
         var site = Answer(301);
         Assert.Equal(301, site.Status);
         Assert.False(site.ByProxy);
+    }
+
+    [Theory]
+    [InlineData(407, null, null)]
+    [InlineData(200, "Proxy-Authenticate", "Basic realm=\"site\"")]
+    [InlineData(301, "proxy-authenticate", "NTLM")]
+    public void With_no_proxy_set_a_407_or_Proxy_Authenticate_answer_is_the_sites_own_port_80_answer(int status, string? header, string? value)
+    {
+        // No proxy is set on this computer, so nothing on this network is expected to answer for the
+        // site: whatever answered port 80 is reported as the site's answer, as for any other status.
+        var headers = header is null ? Array.Empty<(string, string)>() : new[] { (header, value!) };
+        var r = AnswerWith(proxySet: false, status, headers);
+        Assert.False(r.ByProxy);
+        Assert.Equal(status, r.Status);
+        Assert.Equal("Port 80 answered.", r.Note);
+        var finding = Checker.HttpRedirectFinding(r);
+        Assert.DoesNotContain("proxy", finding.Observation, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(status.ToString(System.Globalization.CultureInfo.InvariantCulture), finding.Observation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_proxy_finding_says_the_answer_normally_comes_from_a_proxy_not_only()
+    {
+        var f = Checker.HttpRedirectFinding(Answer(407));
+        Assert.DoesNotContain("which only a proxy sends", f.Method, StringComparison.Ordinal);
+        Assert.Contains("an answer that normally comes from a proxy (status 407 or a Proxy-Authenticate header)", f.Method, StringComparison.Ordinal);
     }
 
     private sealed class CountingProbe

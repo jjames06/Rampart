@@ -29,7 +29,7 @@ public class ConnectRefusalTests
     {
         var page = await Checker.ReadHomepageAsync("www.example.com", IPAddress.Parse("10.0.0.1"), CancellationToken.None);
         Assert.Equal(PrivateIp.RefusedMessage, page.Note);
-        var http80 = await Checker.ProbeHttpPort80Async("www.example.com", IPAddress.Parse("::1"), CancellationToken.None);
+        var http80 = await Checker.ProbeHttpPort80Async("www.example.com", IPAddress.Parse("::1"), proxySet: false, CancellationToken.None);
         Assert.Equal(PrivateIp.RefusedMessage, http80.Note);
     }
 }
