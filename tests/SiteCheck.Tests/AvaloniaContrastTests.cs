@@ -127,4 +127,74 @@ public class AvaloniaContrastTests
         Assert.Contains("ColorValuesChanged +=", code, StringComparison.Ordinal);
         Assert.Contains("ApplyContrast(PlatformSettings?.GetColorValues())", code, StringComparison.Ordinal);
     }
+    /// <summary>The Fluent theme Avalonia ships: template part names a style may target must exist in it.</summary>
+    private static string FluentThemeBinary()
+    {
+        var bytes = File.ReadAllBytes(typeof(Avalonia.Themes.Fluent.FluentTheme).Assembly.Location);
+        // Names are stored as UTF-16 at either byte alignment, so read both.
+        return System.Text.Encoding.Unicode.GetString(bytes) + "\n" + System.Text.Encoding.Unicode.GetString(bytes, 1, bytes.Length - 1);
+    }
+
+    [Fact]
+    public void Every_template_part_App_axaml_styles_exists_in_the_Fluent_theme()
+    {
+        // A style for a part the theme does not have does nothing: the old PART_Watermark style left the
+        // placeholder at the theme's 50 percent opacity, about 2.6:1 in the Desert contrast theme.
+        var theme = FluentThemeBinary();
+        var parts = Regex.Matches(Read("src/SiteCheck.Desktop/App.axaml"), "/template/ [^#\"]*#(PART_\\w+)").Select(m => m.Groups[1].Value).Distinct().ToList();
+        Assert.NotEmpty(parts);
+        var missing = parts.Where(p => !theme.Contains(p, StringComparison.Ordinal)).ToList();
+        Assert.True(missing.Count == 0, "Not in the Fluent theme: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void The_placeholder_is_drawn_at_full_strength_in_high_contrast()
+    {
+        var axaml = Read("src/SiteCheck.Desktop/App.axaml");
+        Assert.Matches("Selector=\"TextBox /template/ [^#\"]*#PART_Placeholder\">\\s*<Setter Property=\"Opacity\" Value=\"\\{DynamicResource PlaceholderOpacity\\}\"", axaml);
+        var res = LoadAppResources();
+        Assert.Equal(0.5, Assert.IsType<double>(res["PlaceholderOpacity"]));
+        ContrastPalette.Apply(res, highContrast: true, Simulated);
+        Assert.Equal(1.0, Assert.IsType<double>(res["PlaceholderOpacity"]));
+        Assert.Equal(Simulated.WindowText, ((ISolidColorBrush)res["TextControlPlaceholderForeground"]!).Color);
+        Assert.True(Ratio(Simulated.WindowText, Simulated.Window) >= 4.5);
+        ContrastPalette.Apply(res, highContrast: false, Simulated);
+        Assert.Equal(0.5, Assert.IsType<double>(res["PlaceholderOpacity"]));
+    }
+
+    [Fact]
+    public void The_progress_bar_moves_in_Highlight_on_a_Window_track_with_a_WindowText_edge_in_high_contrast()
+    {
+        Assert.Equal(ContrastPalette.Role.Highlight, ContrastPalette.Roles["ProgressFillBrush"]);
+        Assert.Equal(ContrastPalette.Role.Window, ContrastPalette.Roles["ProgressTrackBrush"]);
+        Assert.Equal(ContrastPalette.Role.WindowText, ContrastPalette.Roles["ProgressLineBrush"]);
+        var window = Read("src/SiteCheck.Desktop/MainWindow.axaml");
+        Assert.Matches("<Border [^>]*BorderBrush=\"\\{DynamicResource ProgressLineBrush\\}\"[^>]*>\\s*<ProgressBar Name=\"BusyBar\"[^>]*Foreground=\"\\{DynamicResource ProgressFillBrush\\}\" Background=\"\\{DynamicResource ProgressTrackBrush\\}\"", window);
+    }
+
+    [Fact]
+    public void Check_this_hostname_has_a_ButtonText_border_in_high_contrast()
+    {
+        Assert.Equal(ContrastPalette.Role.ButtonText, ContrastPalette.Roles["PrimaryLineBrush"]);
+        Assert.Matches("<Style Selector=\"Button.primary\">[^§]*?<Setter Property=\"BorderBrush\" Value=\"\\{DynamicResource PrimaryLineBrush\\}\"/>[^§]*?</Style>", Read("src/SiteCheck.Desktop/App.axaml"));
+        Assert.Equal("Transparent", AxamlColours()["PrimaryLineBrush"]);
+    }
+
+    [Fact]
+    public void Scope_choices_wrap_instead_of_running_past_the_window_edge()
+    {
+        Assert.Matches("<Style Selector=\"RadioButton /template/ ContentPresenter#PART_ContentPresenter\">\\s*<Setter Property=\"TextWrapping\" Value=\"Wrap\"/>", Read("src/SiteCheck.Desktop/App.axaml"));
+    }
+
+    [Fact]
+    public void The_footer_has_About_Rampart_first_as_in_the_Windows_app()
+    {
+        var window = Read("src/SiteCheck.Desktop/MainWindow.axaml");
+        var footer = window[window.IndexOf("DockPanel.Dock=\"Bottom\"", StringComparison.Ordinal)..window.IndexOf("<ScrollViewer>", StringComparison.Ordinal)];
+        var buttons = Regex.Matches(footer, "<Button Content=\"([^\"]+)\" Click=\"(\\w+)\"").Select(m => m.Groups[1].Value + "=" + m.Groups[2].Value).ToList();
+        Assert.Equal(new[] { "About Rampart=About_Click", "Lawful use=Lawful_Click", "Licence and warranty=Licence_Click" }, buttons);
+        var code = Read("src/SiteCheck.Desktop/MainWindow.axaml.cs");
+        Assert.Matches("private void About_Click\\([^)]*\\) =>\\s*ShowText\\(\"About Rampart\", SiteCheck\\.Core\\.AboutInfo\\.Text\\(", code);
+    }
 }
+

@@ -75,7 +75,9 @@ public class ContrastTests
         {
             var start = xaml.IndexOf($"x:Key=\"{style}\"", StringComparison.Ordinal);
             Assert.True(start >= 0, style);
-            var end = xaml.IndexOf("</Style>", start, StringComparison.Ordinal);
+            // The button style holds a nested TextBlock style, so it ends at the next keyed style, not the first </Style>.
+            var next = xaml.IndexOf("<Style x:Key=", start, StringComparison.Ordinal);
+            var end = next >= 0 ? next : xaml.Length;
             var body = xaml[start..end];
             var disabled = body.IndexOf("Property=\"IsEnabled\" Value=\"False\"", StringComparison.Ordinal);
             Assert.True(disabled >= 0, $"{style} has no disabled state");

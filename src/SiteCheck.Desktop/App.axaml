@@ -38,8 +38,17 @@
     <SolidColorBrush x:Key="DisabledLineBrush">#5B6B85</SolidColorBrush>
     <SolidColorBrush x:Key="PrimaryDisabledTextBrush">#C5D0DE</SolidColorBrush>
     <SolidColorBrush x:Key="GhostDisabledTextBrush">#B4C0D0</SolidColorBrush>
+    <!-- Check this hostname: no visible outline in normal mode; ButtonText in high contrast. -->
+    <SolidColorBrush x:Key="PrimaryLineBrush">Transparent</SolidColorBrush>
+    <!-- The progress bar: the same teal and line colours as before; in high contrast Highlight on a Window track
+         with a WindowText edge, as WinUI's ProgressBar does in its HighContrast dictionary. -->
+    <SolidColorBrush x:Key="ProgressFillBrush">#2DD4BF</SolidColorBrush>
+    <SolidColorBrush x:Key="ProgressTrackBrush">#243247</SolidColorBrush>
+    <SolidColorBrush x:Key="ProgressLineBrush">Transparent</SolidColorBrush>
     <!-- Example hostname in the empty box: white at the theme's 50 percent opacity is 5.3:1 on the box instead of about 2.4:1.
-         Set here (Application.Resources is read before the Fluent theme) so high contrast can swap them too. -->
+         Set here (Application.Resources is read before the Fluent theme) so high contrast can swap them too. In high
+         contrast the opacity goes to 1 (ContrastPalette), because WindowText at 50 percent was about 2.6:1 in Desert. -->
+    <x:Double x:Key="PlaceholderOpacity">0.5</x:Double>
     <SolidColorBrush x:Key="TextControlPlaceholderForeground">#FFFFFF</SolidColorBrush>
     <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#FFFFFF</SolidColorBrush>
     <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#FFFFFF</SolidColorBrush>
@@ -84,6 +93,7 @@
     <Style Selector="Button.primary">
       <Setter Property="Background" Value="{DynamicResource PrimaryBackBrush}"/>
       <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLineBrush}"/>
       <Setter Property="Padding" Value="22,12"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
@@ -108,8 +118,13 @@
     <Style Selector="TextBox /template/ Border#PART_BorderElement">
       <Setter Property="BorderBrush" Value="{DynamicResource FieldLineBrush}"/>
     </Style>
-    <Style Selector="TextBox /template/ TextBlock#PART_Watermark">
-      <Setter Property="Opacity" Value="1"/>
+    <!-- Avalonia 12 names the example text PART_Placeholder (the old PART_Watermark style matched nothing). -->
+    <Style Selector="TextBox /template/ :is(Visual)#PART_Placeholder">
+      <Setter Property="Opacity" Value="{DynamicResource PlaceholderOpacity}"/>
+    </Style>
+    <!-- The scope choices are long sentences: wrap them instead of running past the window edge. -->
+    <Style Selector="RadioButton /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="Expander">
       <Setter Property="Foreground" Value="{DynamicResource TealSoftBrush}"/>

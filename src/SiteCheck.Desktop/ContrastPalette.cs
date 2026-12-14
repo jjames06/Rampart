@@ -84,6 +84,12 @@ public static class ContrastPalette
         ["PrimaryTextBrush"] = Role.ButtonText,
         ["GhostTextBrush"] = Role.ButtonText,
         ["GhostLineBrush"] = Role.ButtonText,
+        ["PrimaryLineBrush"] = Role.ButtonText,
+        // Progress: Highlight is for UI "in progress" (Microsoft "Contrast themes"); WinUI's ProgressBar
+        // HighContrast dictionary uses Highlight on a Window track with a WindowText border.
+        ["ProgressFillBrush"] = Role.Highlight,
+        ["ProgressTrackBrush"] = Role.Window,
+        ["ProgressLineBrush"] = Role.WindowText,
         ["DisabledLineBrush"] = Role.GrayText,
         ["PrimaryDisabledTextBrush"] = Role.GrayText,
         ["GhostDisabledTextBrush"] = Role.GrayText,
@@ -137,6 +143,9 @@ public static class ContrastPalette
 
     private static readonly object Absent = new();
 
+    /// <summary>The example text's opacity: the theme's 0.5 in normal mode, full strength in high contrast.</summary>
+    public const string PlaceholderOpacityKey = "PlaceholderOpacity";
+
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IResourceDictionary, Dictionary<string, object?>> Snapshots = new();
 
     public static Color ColorFor(Role role, SystemPalette p) => role switch
@@ -160,12 +169,14 @@ public static class ContrastPalette
         var snapshot = Snapshots.GetValue(resources, r =>
         {
             var taken = new Dictionary<string, object?>(StringComparer.Ordinal);
-            foreach (var key in Roles.Keys.Concat(FluentRoles.Keys))
+            foreach (var key in Roles.Keys.Concat(FluentRoles.Keys).Append(PlaceholderOpacityKey))
             {
                 taken[key] = r.TryGetValue(key, out var v) ? v : Absent;
             }
             return taken;
         });
+        var opacity = snapshot[PlaceholderOpacityKey];
+        if (opacity != Absent) resources[PlaceholderOpacityKey] = highContrast ? 1.0 : opacity;
         foreach (var (key, role) in Roles.Concat(FluentRoles))
         {
             var normal = snapshot[key];

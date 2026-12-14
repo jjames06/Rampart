@@ -261,6 +261,10 @@ public partial class MainWindow : Window
             : "Report saved on this computer. Rampart does not upload it.";
     }
 
+    private void About_Click(object? sender, RoutedEventArgs e) =>
+        ShowText("About Rampart", SiteCheck.Core.AboutInfo.Text(System.Reflection.CustomAttributeExtensions
+            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(MainWindow).Assembly)?.InformationalVersion), sender as Control);
+
     private void Lawful_Click(object? sender, RoutedEventArgs e) =>
         ShowText("Lawful use  ·  Rampart", LoadEmbedded("LAWFUL-USE.md") ?? "See docs/lawful-use.md in the repository.", sender as Control);
 

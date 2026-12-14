@@ -31,6 +31,7 @@
         <TextBlock Foreground="{DynamicResource MutedBrush}" FontSize="12" TextWrapping="Wrap"
                    Text="Copyright 2026 Jesse Mosier-Bowers, operating as Operation Locked In, Courtice, Ontario. Rampart is free software under the GNU General Public License version 3. There is no warranty, to the extent permitted by law."/>
         <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+          <Button Content="About Rampart" Click="About_Click" Classes="ghost"/>
           <Button Content="Lawful use" Click="Lawful_Click" Classes="ghost"/>
           <Button Content="Licence and warranty" Click="Licence_Click" Classes="ghost"/>
         </StackPanel>
@@ -69,8 +70,10 @@
             <DockPanel Name="BusyPanel" IsVisible="False" Margin="0,10,0,0" AutomationProperties.Name="Check in progress">
               <TextBlock DockPanel.Dock="Left" Text="Check in progress" Foreground="{DynamicResource TealSoftBrush}" FontWeight="SemiBold" FontSize="14"
                          VerticalAlignment="Center" Margin="0,0,14,0"/>
-              <ProgressBar Name="BusyBar" IsIndeterminate="True" Height="6" MinHeight="6" VerticalAlignment="Center"
-                           Foreground="{DynamicResource TealBrush}" Background="{DynamicResource LineBrush}" AutomationProperties.Name="Check in progress"/>
+              <!-- The edge sits 1 px outside the bar (Margin -1): transparent in normal mode, WindowText in high contrast. -->
+              <Border Margin="-1" VerticalAlignment="Center" BorderThickness="1" BorderBrush="{DynamicResource ProgressLineBrush}">
+                <ProgressBar Name="BusyBar" IsIndeterminate="True" Height="6" MinHeight="6" Foreground="{DynamicResource ProgressFillBrush}" Background="{DynamicResource ProgressTrackBrush}" AutomationProperties.Name="Check in progress"/>
+              </Border>
             </DockPanel>
             <TextBlock Name="StatusText" Foreground="{DynamicResource TealSoftBrush}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" Margin="0,8,0,0"
                        AutomationProperties.LiveSetting="Polite"
