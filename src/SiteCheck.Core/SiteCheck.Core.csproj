@@ -22,6 +22,10 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Tests check the pinned connection settings (for example that no proxy is used) directly. -->
+    <InternalsVisibleTo Include="SiteCheck.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <EmbeddedResource Include="..\..\data\advisories.json" LogicalName="advisories.json" />
   </ItemGroup>
 

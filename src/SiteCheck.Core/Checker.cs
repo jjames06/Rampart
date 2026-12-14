@@ -113,6 +113,11 @@ public static class Checker
                 break;
             }
         }
+        var proxySet = SystemProxySetFor(hostname);
+        if (StopsForProxy(workingIp is not null, proxySet))
+        {
+            throw new CheckException(ProxyOnlyMessage);
+        }
         var ip = workingIp ?? orderedIps[0];
 
         progress?.Report("Reading HTTPS headers, the homepage, mail records, nameservers, and HTTP on port 80.");
@@ -355,6 +360,7 @@ public static class Checker
             "Unauthorized use of a computer system can be an offence in Canada (Criminal Code section 342.1). Operation Locked In does not authorize use without the operator's permission.",
             "This program is not legal advice. Paid website work still begins after a written quote."
         };
+        if (proxySet) limits.Add(ProxyIgnoredLimit);
         return new CheckReport(
             hostname,
             DateTimeOffset.UtcNow,
@@ -576,10 +582,60 @@ public static class Checker
         return d;
     }
 
-    private static SocketsHttpHandler PinnedHandler(string hostname, IPAddress ip, int port) =>
+    /// <summary>
+    /// Shown when no address answered directly and this computer has a proxy set. Rampart pins
+    /// every connection to the public address it checked, so it cannot honour a proxy safely:
+    /// a proxy would choose its own address and turn each HEAD or GET into a CONNECT request.
+    /// </summary>
+    public const string ProxyOnlyMessage =
+        "Rampart could not connect directly to that hostname, and this computer is set to send web traffic through a proxy server. " +
+        "Rampart connects only directly to the public address it checked, so it cannot run through a proxy. No web page was requested. " +
+        "If your network allows web traffic only through a proxy, run Rampart from a network that allows direct connections. " +
+        "If you do not use a proxy, the site may be down or blocking port 443, so try again later.";
+
+    /// <summary>Added to the report limits when a proxy is set but the direct connection worked.</summary>
+    public const string ProxyIgnoredLimit =
+        "This computer has a proxy server set. Rampart did not use it: it connected directly to the checked public address, because a proxy cannot be held to that address.";
+
+    /// <summary>True when <paramref name="proxy"/> would carry a request for <paramref name="target"/>.</summary>
+    public static bool ProxyConfiguredFor(Uri target, IWebProxy? proxy)
+    {
+        if (proxy is null) return false;
+        try
+        {
+            if (proxy.IsBypassed(target)) return false;
+            var via = proxy.GetProxy(target);
+            return via is not null && via != target;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Whether this computer's own proxy settings (environment or Windows settings) name a proxy for the hostname.</summary>
+    private static bool SystemProxySetFor(string hostname)
+    {
+        try
+        {
+            return ProxyConfiguredFor(new Uri($"https://{hostname}/"), HttpClient.DefaultProxy);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Stop with <see cref="ProxyOnlyMessage"/> only when no address answered directly and a proxy is set.</summary>
+    public static bool StopsForProxy(bool directAnswered, bool proxySet) => !directAnswered && proxySet;
+
+    internal static SocketsHttpHandler PinnedHandler(string hostname, IPAddress ip, int port) =>
         new()
         {
             AllowAutoRedirect = false,
+            // Never through a proxy. ConnectCallback pins the socket to the checked address, so a
+            // proxy would get a CONNECT (or an absolute-form request) sent to the website itself.
+            UseProxy = false,
             AutomaticDecompression = DecompressionMethods.All,
             ConnectTimeout = TimeSpan.FromMilliseconds(TimeoutMs),
             SslOptions =
@@ -662,27 +718,7 @@ public static class Checker
     {
         try
         {
-            using var handler = new SocketsHttpHandler
-            {
-                AllowAutoRedirect = false,
-                AutomaticDecompression = DecompressionMethods.All,
-                ConnectTimeout = TimeSpan.FromMilliseconds(TimeoutMs),
-                ConnectCallback = async (_, token) =>
-                {
-                    PrivateIp.EnsureAllowed(ip);
-                    var socket = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                    try
-                    {
-                        await socket.ConnectAsync(ip, 80, token);
-                        return new NetworkStream(socket, ownsSocket: true);
-                    }
-                    catch
-                    {
-                        socket.Dispose();
-                        throw;
-                    }
-                }
-            };
+            using var handler = PinnedHandler(hostname, ip, 80);
             using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(TimeoutMs) };
             using var request = new HttpRequestMessage(HttpMethod.Head, $"http://{hostname}/");
             request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
