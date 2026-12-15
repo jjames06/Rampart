@@ -81,13 +81,23 @@ public class ConsentTests
     [Fact]
     public void A_refused_hostname_keeps_both_boxes_ticked_for_a_second_try_in_a_row() => RampartApp.Run(app =>
     {
+        // The second press leaves the same text as the first, so the text alone cannot prove it happened.
+        // Each finished press announces the status line, so count those announcements.
+        var statusAnnouncements = 0;
+        using var handler = app.Window.RegisterAutomationEvent(app.Automation.EventLibrary.Element.LiveRegionChangedEvent,
+            FlaUI.Core.Definitions.TreeScope.Subtree,
+            (sender, _) => { if (RampartApp.Describe(sender) == "StatusText") Interlocked.Increment(ref statusAnnouncements); });
         app.TypeRefusedHostname(SafeHostname.Refused);
         Tick(app, "PermissionBox");
         Tick(app, "LawBox");
         for (var attempt = 1; attempt <= 2; attempt++)
         {
             app.TabTo("RunButton");
+            var before = Volatile.Read(ref statusAnnouncements);
             app.Press(VirtualKeyShort.SPACE);
+            RampartApp.WaitUntil(() => Volatile.Read(ref statusAnnouncements) > before,
+                () => $"press {attempt} to finish and announce the status line (announcements before: {before}, now: {Volatile.Read(ref statusAnnouncements)}). " +
+                      "If none came, the press did not run Check this hostname, or Run_Click no longer announces StatusText", 5000);
             app.WaitForText("StatusText", RefusedHostnameMessage, $"press {attempt} with a refused hostname");
             app.WaitForText("ConsentNote", ConsentFlow.KeptNote, $"press {attempt}: nothing ran, so the note says the boxes stay ticked");
             app.WaitForFocus("HostBox", $"press {attempt}: the hostname is what needs fixing");
@@ -152,7 +162,7 @@ public class ConsentTests
             FlaUI.Core.Input.Keyboard.Type(host!);
             FlaUI.Core.Input.Wait.UntilInputIsProcessed();
             // A dropped key press could leave a different name in the box; never press Check unless it is exactly the mapped name.
-            RampartApp.WaitUntil(() => app.HostBoxText() == host, $"the hostname box to hold exactly {host}; it holds \"{app.HostBoxText()}\"", 3000);
+            RampartApp.WaitUntil(() => app.HostBoxText() == host, () => $"the hostname box to hold exactly {host}; it holds \"{app.HostBoxText()}\"", 3000);
             Tick(app, "PermissionBox");
             Tick(app, "LawBox");
             app.TabTo("RunButton");

@@ -59,6 +59,47 @@ public static class Pixels
     }
 
     /// <summary>
+    /// Where a Rampart check box or radio button draws its box or circle: App.xaml docks a 20 x 20 border at the
+    /// left of the control, 2 px down from its top, with the label text starting 12 px to its right.
+    /// </summary>
+    public static Rectangle GlyphSquare(Rectangle control, double scale)
+    {
+        int size = (int)Math.Round(20 * scale), down = (int)Math.Round(2 * scale);
+        return new Rectangle(control.Left, control.Top + down, size, size);
+    }
+
+    /// <summary>
+    /// WCAG 1.4.11 for a check box or radio button: the strongest colour drawn inside the glyph square (on at
+    /// least <paramref name="minPixels"/> pixels) against the colour just outside it (the most common colour in a
+    /// band 3 px wide around the square). The label text is never sampled, so text cannot make a lost box pass.
+    /// </summary>
+    public static (Color Outside, double Contrast) GlyphContrast(Rectangle glyph, double scale, int minPixels = 6, Rectangle? ignore = null)
+    {
+        var band = (int)Math.Ceiling(3 * scale);
+        var outer = Rectangle.Inflate(glyph, band, band);
+        using var shot = Capture.Rectangle(outer);
+        var bmp = shot.Bitmap;
+        var inside = new Dictionary<int, int>();
+        var around = new Dictionary<int, int>();
+        for (var y = 0; y < bmp.Height; y++)
+            for (var x = 0; x < bmp.Width; x++)
+            {
+                int sx = outer.Left + x, sy = outer.Top + y;
+                if (ignore is { } skip && skip.Contains(sx, sy)) continue;
+                var argb = bmp.GetPixel(x, y).ToArgb();
+                var into = glyph.Contains(sx, sy) ? inside : around;
+                into[argb] = into.GetValueOrDefault(argb) + 1;
+            }
+        if (inside.Count == 0 || around.Count == 0) return (Color.Empty, 1.0);
+        var outside = Color.FromArgb(around.MaxBy(kv => kv.Value).Key);
+        var best = inside.Where(kv => kv.Value >= minPixels)
+            .Select(kv => Contrast(outside, Color.FromArgb(kv.Key)))
+            .DefaultIfEmpty(1.0)
+            .Max();
+        return (outside, best);
+    }
+
+    /// <summary>
     /// The share (0 to 1) of short lines, crossing the four straight edges just outside a control, that meet a
     /// drawn line with at least 3:1 contrast against the colour further out. Rampart's focus ring is a 2 px
     /// line 4 px outside the control (App.xaml KeyboardFocusRing), so a focused control scores close to 1 and an

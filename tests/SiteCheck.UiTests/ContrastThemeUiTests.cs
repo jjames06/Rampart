@@ -1,6 +1,6 @@
 // CODEMAP FILE: tests/SiteCheck.UiTests/ContrastThemeUiTests.cs
 // Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
-// Role: Looks at what the real Rampart.exe draws on screen, in the normal theme and with a Windows contrast theme on, and checks every control at start still shows: its text, border or glyph stands out from its own background by at least 3:1.
+// Role: Looks at what the real Rampart.exe draws on screen, in the normal theme and with a Windows contrast theme on, and checks every control at start still shows: a check box or radio button's box or circle stands out from what is around it by at least 3:1 (WCAG 1.4.11, label text not counted); for the hostname box and buttons, some text or border stands out from the control's own background by at least 3:1.
 // Called by: dotnet test (ui-tests.yml).
 // Calls: RampartApp, Pixels, HighContrast.
 // Invariants: The contrast-theme test changes a Windows setting, so it runs only on CI or a test VM (ThemeChangeFact) and always turns it off again.
@@ -18,7 +18,8 @@ public class ContrastThemeUiTests
     private static List<string> Measure(RampartApp app)
     {
         var problems = new List<string>();
-        var reach = (int)Math.Ceiling(9 * Pixels.Scale(app.Window));
+        var scale = Pixels.Scale(app.Window);
+        var reach = (int)Math.Ceiling(9 * scale);
         void Check(AutomationElement e)
         {
             var id = RampartApp.Describe(e);
@@ -26,6 +27,15 @@ public class ContrastThemeUiTests
             // Leave out the band where the focused control's ring is drawn: a neighbour's ring must not make this control pass.
             var focused = app.Focused()?.BoundingRectangle;
             System.Drawing.Rectangle? ring = focused is { } f ? System.Drawing.Rectangle.Inflate(f, reach, reach) : null;
+            var type = e.Properties.ControlType.ValueOrDefault;
+            if (type is ControlType.CheckBox or ControlType.RadioButton)
+            {
+                // WCAG 1.4.11: the box or circle itself must stand out; its label text does not count.
+                var (outside, glyph) = Pixels.GlyphContrast(Pixels.GlyphSquare(e.BoundingRectangle, scale), scale, ignore: ring);
+                if (glyph < 3.0)
+                    problems.Add($"{id}: its {(type == ControlType.CheckBox ? "box" : "circle")} is only {glyph:F2}:1 against the colour around it {outside.Name} (needs 3:1, WCAG 1.4.11)");
+                return;
+            }
             var (background, contrast) = Pixels.DrawnContrast(e.BoundingRectangle, ignore: ring);
             if (contrast < 3.0)
                 problems.Add($"{id}: the strongest colour drawn on it is only {contrast:F2}:1 against its background {background.Name} (needs 3:1)");

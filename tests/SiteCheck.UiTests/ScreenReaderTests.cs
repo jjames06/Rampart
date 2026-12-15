@@ -57,8 +57,26 @@ public class ScreenReaderTests
         app.WaitForText("StatusText", ConsentTests.RefusedHostnameMessage, "the refused hostname answer");
 
         RampartApp.WaitUntil(() => raised.Contains("StatusText") && raised.Contains("ConsentNote"),
-            "LiveRegionChanged from both the status line and the permission note (Run_Click announces both when a press ends). " +
-            $"Raised so far: {string.Join(", ", raised.Distinct())}. Without them a screen reader says nothing when the check ends", 5000);
+            () => "LiveRegionChanged from both the status line and the permission note (Run_Click announces both when a press ends). " +
+                  $"Raised so far: {string.Join(", ", raised.Distinct())}. Without them a screen reader says nothing when the check ends", 5000);
+
+        // After a finished press the note is polite, so it does not cut off the name of the field that took focus.
+        var after = app.ById("ConsentNote").Properties.LiveSetting.ValueOrDefault;
+        Assert.True(after == LiveSetting.Polite,
+            $"After a finished press the permission note's live setting is {after}, expected Polite (Announce(ConsentNote, Polite) at the end of Run_Click). " +
+            "Assertive here would interrupt the screen reader reading the field that just took focus.");
+
+        // Then a press with a box missing switches it to assertive, because it answers the press just made.
+        app.TabTo("LawBox");
+        app.Press(VirtualKeyShort.SPACE);
+        RampartApp.WaitUntil(() => app.Box("LawBox").ToggleState == ToggleState.Off, "Space to untick the second permission box");
+        app.TabTo("RunButton");
+        app.Press(VirtualKeyShort.SPACE);
+        app.WaitForText("ConsentNote", ConsentFlow.MissingConsentMessage(true, false), "a press with the second box unticked");
+        var missing = app.ById("ConsentNote").Properties.LiveSetting.ValueOrDefault;
+        Assert.True(missing == LiveSetting.Assertive,
+            $"After a press with a box missing the permission note's live setting is {missing}, expected Assertive, so the missing box is heard at once. " +
+            "Check the NeedConsent case in Run_Click.");
     });
 
     [Fact]
@@ -71,7 +89,7 @@ public class ScreenReaderTests
         app.Press(VirtualKeyShort.SPACE);
         app.WaitForText("ConsentNote", ConsentFlow.MissingConsentMessage(false, false), "the missing-box answer");
         RampartApp.WaitUntil(() => raised.Contains("ConsentNote"),
-            "LiveRegionChanged from the permission note after a press with no box ticked", 5000);
+            () => $"LiveRegionChanged from the permission note after a press with no box ticked. Raised so far: {string.Join(", ", raised.Distinct())}", 5000);
         Assert.True(app.ById("ConsentNote").Properties.LiveSetting.ValueOrDefault == LiveSetting.Assertive,
             "The answer to a press with a box missing must be assertive, so it is heard before the long name of the box that takes focus.");
     });

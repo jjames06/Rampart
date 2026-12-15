@@ -140,6 +140,20 @@ public class KeyboardTests
         RampartApp.WaitUntil(() => box.ToggleState == ToggleState.Off, "a second Space to untick the first permission box");
     });
 
+    [Fact]
+    public void The_tests_refuse_to_press_Enter_or_Space_on_the_email_link() => RampartApp.Run(app =>
+    {
+        // Proves the safety stop matches the real control. No key is ever sent to the email link.
+        app.TabTo("Button:Info@operationlockedin.com");
+        var here = app.SettledFocus();
+        Assert.True(RampartApp.NeverActivate.ContainsKey(here),
+            $"Focus is on the email link, which reads '{here}', but that is not in RampartApp.NeverActivate, so the safety stop " +
+            "would not recognise it. Update NeverActivate to match.");
+        foreach (var key in new[] { VirtualKeyShort.RETURN, VirtualKeyShort.SPACE })
+            Assert.Throws<InvalidOperationException>(() => RampartApp.RequireSafeToActivate(here, key));
+        RampartApp.RequireSafeToActivate(here, VirtualKeyShort.TAB);
+    });
+
     [Theory]
     [InlineData(VirtualKeyShort.RETURN)]
     [InlineData(VirtualKeyShort.SPACE)]

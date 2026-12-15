@@ -187,8 +187,29 @@ public sealed class RampartApp : IDisposable
 
     // ---------- Keyboard ----------
 
+    /// <summary>
+    /// Controls a test must never activate: they leave Rampart (the mail program) or open a system file dialog
+    /// that would block the run. Keyed by RampartApp.Describe.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> NeverActivate = new Dictionary<string, string>
+    {
+        ["Button:Info@operationlockedin.com"] = "it opens the computer's mail program",
+        ["OpenButton"] = "it opens a system file dialog",
+    };
+
+    /// <summary>Throws, before any key is sent, if Enter or Space would activate a control in NeverActivate (or any mail link).</summary>
+    public static void RequireSafeToActivate(string focused, VirtualKeyShort key)
+    {
+        if (key is not (VirtualKeyShort.RETURN or VirtualKeyShort.SPACE)) return;
+        if (NeverActivate.TryGetValue(focused, out var why) || focused.Contains('@'))
+            throw new InvalidOperationException(
+                $"Test safety stop: the test tried to press {key} while focus was on '{focused}', and {why ?? "it would open an outside program"}. " +
+                "Nothing was pressed. Check the Tab steps in the test: focus ended somewhere other than intended.");
+    }
+
     public void Press(VirtualKeyShort key)
     {
+        RequireSafeToActivate(FocusedId(), key);
         Keyboard.Type(key);
         Wait.UntilInputIsProcessed();
         Thread.Sleep(120);
@@ -217,18 +238,45 @@ public sealed class RampartApp : IDisposable
     /// <summary>What the hostname box really holds, read through UI Automation.</summary>
     public string HostBoxText() => ById("HostBox").Patterns.Value.Pattern.Value.Value ?? "";
 
-    /// <summary>Moves keyboard focus with Tab until the control is focused, the way a keyboard user would.</summary>
+    /// <summary>
+    /// Moves keyboard focus with Tab until the control is focused, the way a keyboard user would. After each Tab it
+    /// waits for focus to move and settle, so the next step never acts on where focus used to be.
+    /// </summary>
     public void TabTo(string id, int maxSteps = 40)
     {
         for (var i = 0; i < maxSteps; i++)
         {
-            if (FocusedId() == id) return;
+            var here = SettledFocus();
+            if (here == id) return;
             Press(VirtualKeyShort.TAB);
+            try { WaitUntil(() => FocusedId() != here, "focus to move", 2000); } catch (TimeoutException) { }
         }
-        throw new InvalidOperationException($"Tab did not reach '{id}' within {maxSteps} presses. Last focus: {FocusedId()}.");
+        throw new InvalidOperationException($"Tab did not reach '{id}' within {maxSteps} presses. Last focus: {FocusedId()}. " +
+                                            "Check the Tab order in MainWindow.xaml and that the control is enabled and visible.");
     }
 
-    public static void WaitUntil(Func<bool> condition, string what, int ms = 10000)
+    /// <summary>The focused control once it reads the same twice in a row, 150 ms apart (up to 2 seconds).</summary>
+    public string SettledFocus()
+    {
+        var sw = Stopwatch.StartNew();
+        var last = FocusedId();
+        while (sw.ElapsedMilliseconds < 2000)
+        {
+            Thread.Sleep(150);
+            var now = FocusedId();
+            if (now == last) return now;
+            last = now;
+        }
+        return last;
+    }
+
+    public static void WaitUntil(Func<bool> condition, string what, int ms = 10000) => WaitUntil(condition, () => what, ms);
+
+    /// <summary>
+    /// Waits for a condition. The failure message is built after the last check, so any value it quotes (focus,
+    /// text, events) is what was there when the wait gave up, not what was there before it started.
+    /// </summary>
+    public static void WaitUntil(Func<bool> condition, Func<string> what, int ms = 10000)
     {
         var sw = Stopwatch.StartNew();
         while (sw.ElapsedMilliseconds < ms)
@@ -236,14 +284,16 @@ public sealed class RampartApp : IDisposable
             try { if (condition()) return; } catch { }
             Thread.Sleep(100);
         }
-        if (!condition()) throw new TimeoutException($"Waited {ms / 1000} seconds for {what}, and it did not happen.");
+        bool ok;
+        try { ok = condition(); } catch { ok = false; }
+        if (!ok) throw new TimeoutException($"Waited {ms / 1000.0:0.#} seconds for {what()}, and it did not happen.");
     }
 
     public void WaitForFocus(string id, string why) =>
-        WaitUntil(() => FocusedId() == id, $"keyboard focus to move to '{id}' ({why}); focus is on '{FocusedId()}'");
+        WaitUntil(() => FocusedId() == id, () => $"keyboard focus to move to '{id}' ({why}); focus is on '{FocusedId()}'");
 
     public void WaitForText(string id, string expected, string why) =>
-        WaitUntil(() => Text(id) == expected, $"'{id}' to read \"{expected}\" ({why}); it reads \"{Text(id)}\"");
+        WaitUntil(() => Text(id) == expected, () => $"'{id}' to read \"{expected}\" ({why}); it reads \"{Text(id)}\"");
 }
 
 /// <summary>
