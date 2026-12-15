@@ -231,6 +231,7 @@ public partial class MainWindow : Window
             MoveFocus(ConsentFlow.FocusAfterCheck(outcome));
             Announce(StatusText);
             Announce(ConsentNote, AutomationLiveSetting.Polite);
+            Announce(HostBox);
         }
     }
 
