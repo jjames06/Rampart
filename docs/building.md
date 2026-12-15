@@ -67,6 +67,27 @@ Three tests skip outside CI: the one that needs a hosts-file entry mapping `RAMP
 
 The test collections, and the tests within each class, run in a random order on every run, so a test that depends on another one fails. Classes that share a collection keep their fixed order. The first line of the run prints the seed; set `RAMPART_TEST_SEED` to that number to repeat the same order.
 
+### Mutation tests
+
+Mutation testing checks the tests themselves. Stryker.NET makes many small changes to `SiteCheck.Core` (each one a planted bug, called a mutant: `>` becomes `>=`, `&&` becomes `||`, a line is removed), runs the unit tests against each one, and reports which ones no test notices. A mutant that survives is a bug the tests would miss.
+
+`.github/workflows/mutation.yml` runs it on Linux by hand (Actions, **Mutation tests**, **Run workflow**), every Monday, and on pull requests that are ready for review and change `src/SiteCheck.Core`, `tests/SiteCheck.Tests` or the mutation setup. Each run tests every file, because a changed-files-only score cannot be compared with the whole-project floor. The job fails, with a plain message, when the score falls under the floor (`thresholds.break` in `tests/SiteCheck.Tests/stryker-config.json`), when Stryker.NET errors, or when it writes no report. The HTML, JSON and Markdown reports are uploaded as the `mutation-report` artifact, and the score per file is on the run's summary page.
+
+To run it on your own PC (unit tests only, no network, about 6 minutes on 8 cores):
+
+```
+dotnet tool restore
+cd tests\SiteCheck.Tests
+dotnet tool run dotnet-stryker --output ..\..\stryker-output
+python ..\..\tools\mutation-score.py ..\..\stryker-output\reports\mutation-report.json stryker-config.json --local
+```
+
+`--local` tells the score check that you are reading Stryker's own output; in CI the check also needs Stryker's exit code and fails without it. `dotnet-tools.json` pins the Stryker.NET version. CI sets `RAMPART_TEST_SEED`, so the tests run in the same order on every run. The drawn-contrast Avalonia tests are left out of the mutation run (`test-case-filter`), because they test the Desktop app's look, not Core, and take most of the test time.
+
+Current score (15 December 2026, Stryker.NET 5.2.0, Standard level): **28.48%** on the Linux runner (28.61% on Windows), up from 27.47% before the tests in `MutationGuardTests.cs`. The floor is **28%**. For the safety rules: `Hostname.cs` 87.18% (was 70.94%), `PrivateIp.cs` 92.31% (was 79.49%). `Checker.cs` is 15.27%: most of it only runs while connected to a real website. Much of the rest of the gap is wording in `FixGuides.cs`, `Advice.cs` and `EnterpriseSurface.cs`, where a changed sentence is not caught by any test.
+
+How to read the report: open `mutation-report.html` and pick a file. **Killed** (or **Timeout**) means a test caught the planted bug. **Survived** means tests ran over that line and none noticed the change. **No coverage** means no test reaches the line at all. The score is caught mutants divided by caught plus survived plus no coverage; compile errors and ignored mutants do not count. Not every survivor is a real gap: some changes make no difference to behaviour (for example removing `RegexOptions.Compiled`), and code that only runs while talking to a real website (sockets, the HTTP client timeout, DNS queries) cannot be reached by tests that never leave the computer. Before raising the floor, measure a new score; never set it above a measured run.
+
 ## Release checklist
 
 The release build (`.github/workflows/release-build.yml`) runs only by hand and never creates or edits a GitHub release.

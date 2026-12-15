@@ -4,7 +4,7 @@ Every observation in Rampart is paired with a method and a caveat. If a method c
 
 ## Addresses
 
-The hostname is parsed to a DNS name. IP literals, localhost, ports, and home-network suffixes are refused. International names are converted to ASCII (punycode). Userinfo in a pasted URL is discarded and never sent.
+The hostname is parsed to a DNS name of at most 253 characters and at most ten labels (the parts between dots), each label 1 to 63 letters, digits or hyphens, not starting or ending with a hyphen. IP literals, localhost, ports, and home-network suffixes are refused. International names are converted to ASCII (punycode). Userinfo in a pasted URL is discarded and never sent.
 
 Windows then resolves A and AAAA records. Only public addresses are kept. For IPv4 that means dropping loopback, RFC 1918, link-local (including the cloud metadata address 169.254.169.254), CGNAT (100.64.0.0/10), the IETF protocol block 192.0.0.0/24, benchmarking, documentation prefixes, multicast, reserved space and broadcast. For IPv6 only global unicast (2000::/3) is kept, minus the special-purpose blocks inside it: 2001::/23 (including Teredo), documentation 2001:db8::/32 and 3fff::/20, and 6to4 2002::/16. Every IPv6 form that carries an IPv4 address inside it (mapped, compatible, translated, NAT64 and 6to4) is dropped whatever IPv4 address it carries, and so is any address with a zone id. These rules follow the IANA special-purpose address registries (checked December 14, 2026) and match the company website's own site check row for row. Remaining addresses are treated as public Internet addresses. IPv4 is tried before IPv6 for the TLS handshake. Up to three public addresses are tried if the first handshake does not complete.
 

@@ -1,0 +1,88 @@
+# CODEMAP FILE: .github/workflows/mutation.yml
+# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.4
+# Role: Mutation tests. Stryker.NET plants small bugs (mutants) in SiteCheck.Core, runs tests/SiteCheck.Tests against each one and reports which ones no test catches. The job fails when the score falls under the floor in tests/SiteCheck.Tests/stryker-config.json, when Stryker errors, or when the report is missing.
+# Called by: GitHub Actions: by hand, weekly, and on ready (not draft) pull requests to main that change Core, the unit tests or the mutation setup.
+# Calls: actions/checkout, actions/setup-dotnet, dotnet tool restore (dotnet-tools.json pins dotnet-stryker), dotnet tool run dotnet-stryker, tools/mutation-score.py, actions/upload-artifact (the HTML, JSON and Markdown reports).
+# Invariants: Read-only token, not kept in the checkout. No network to customer hosts: the unit tests never leave the runner. Every pull request run is a full run, because a since (changed files only) score covers only the changed files and cannot be compared with the whole-project floor. Never raise the floor above a measured score.
+# Sisters: ci.yml (unit tests and builds), ui-tests.yml, codeql.yml, commit-policy.yml, release-build.yml.
+# Map: docs/CODEMAP.md
+name: Mutation tests
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Mondays 07:23 UTC.
+    - cron: '23 7 * * 1'
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'src/SiteCheck.Core/**'
+      - 'tests/SiteCheck.Tests/**'
+      - 'src/SiteCheck.Desktop/**'
+      - 'dotnet-tools.json'
+      - 'global.json'
+      - 'tools/mutation-score.py'
+      - '.github/workflows/mutation.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stryker:
+    name: Stryker.NET on SiteCheck.Core
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      STRYKER_OUT: ${{ github.workspace }}/stryker-output
+      # A fixed test order (RandomTestOrder.cs), so two runs of the same commit test in the same order.
+      RAMPART_TEST_SEED: '20261215'
+    steps:
+      # v7.0.1, resolved through the GitHub API to this commit. SHA pin, not a floating tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # v6.1.0, resolved through the GitHub API to this commit. global.json installs the .NET 10.0 SDK.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # dotnet-tools.json pins dotnet-stryker to one exact version from the stryker-mutator owner on nuget.org.
+      - name: Restore the pinned Stryker.NET tool
+        run: |
+          if ! dotnet tool restore; then
+            echo "::error::Could not restore the pinned Stryker.NET tool from dotnet-tools.json. Check nuget.org is reachable and the version still exists."
+            exit 1
+          fi
+          dotnet tool list --local
+      # The exit code is saved, not acted on here, so the next step can say plainly what went wrong.
+      # Under the job limit, so a hang stops here and the next step can still say why.
+      - name: Run Stryker.NET
+        timeout-minutes: 38
+        working-directory: tests/SiteCheck.Tests
+        run: |
+          set +e
+          dotnet tool run dotnet-stryker --skip-version-check --output "$STRYKER_OUT"
+          code=$?
+          echo "Stryker.NET exit code: $code"
+          echo "$code" > "$RUNNER_TEMP/stryker-exit-code"
+          exit 0
+      - name: Check the mutation score floor
+        if: ${{ !cancelled() }}
+        run: |
+          code=$(cat "$RUNNER_TEMP/stryker-exit-code" 2>/dev/null || echo "missing (the Stryker step did not finish)")
+          python3 -I tools/mutation-score.py "$STRYKER_OUT/reports/mutation-report.json" tests/SiteCheck.Tests/stryker-config.json "$code" "$GITHUB_STEP_SUMMARY"
+      - name: Upload the mutation report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report
+          path: ${{ env.STRYKER_OUT }}/reports
+          retention-days: 30
+          if-no-files-found: error
