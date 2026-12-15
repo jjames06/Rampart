@@ -108,15 +108,16 @@ jobs:
         timeout-minutes: 3
         run: ./tests/nvda/scripts/verify-nvda-bundle.ps1 -CachePath $env:GUIDEPUP_SCREEN_READERS_PATH -ExpectedVersion $env:RAMPART_NVDA_BUNDLE
       - name: NVDA tests
+        id: nvda
         working-directory: tests/nvda
         timeout-minutes: 15
         run: npm test
+      # Only once the tests have started: they write the log after every test, so a missing log then is an error.
       - name: Upload what NVDA said
-        if: failure() || cancelled()
+        if: (failure() || cancelled()) && steps.nvda.outcome != 'skipped' && steps.nvda.outcome != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nvda-spoken-phrases
           path: nvda-artifacts
           retention-days: 14
-          # The tests write the log after every test, so a missing log means the tests never started; say so.
           if-no-files-found: error

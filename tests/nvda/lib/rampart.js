@@ -94,6 +94,7 @@ export class Rampart {
       proc.kill();
       const t0 = Date.now();
       while (this.exited === null && Date.now() - t0 < 10000) await delay(100);
+      if (this.exited === null) { try { proc.kill(); } catch { /* reported below */ } }
       if (this.exited === null) throw new Error(`Rampart.exe (pid ${proc.pid}) did not exit within 10 seconds of being stopped, so the next test could talk to the wrong window.`);
     }
   }

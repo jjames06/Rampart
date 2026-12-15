@@ -6,7 +6,7 @@
   "type": "module",
   "engines": { "node": ">=24" },
   "scripts": {
-    "test": "node --test --test-concurrency=1 --test-timeout=180000 --test-reporter=spec \"test/**/*.test.js\""
+    "test": "node --test --test-force-exit --test-concurrency=1 --test-timeout=180000 --test-reporter=spec \"test/**/*.test.js\""
   },
   "devDependencies": {
     "@guidepup/guidepup": "0.41.0",

@@ -55,7 +55,14 @@ const CHECK = ["Check this hostname", "button"];
 
 before(async () => {
   mkdirSync(artifacts, { recursive: true });
-  await within(60000, nvda.start({ capture: false }), "Starting NVDA (Guidepup nvda.start)");
+  const starting = nvda.start({ capture: false });
+  try {
+    await within(60000, starting, "Starting NVDA (Guidepup nvda.start)");
+  } catch (e) {
+    // If NVDA does come up later, stop it, so nothing is left running; --test-force-exit then ends the run.
+    starting.then(() => nvda.stop()).catch(() => { /* it never started, so there is nothing to stop */ });
+    throw e;
+  }
   const nvdaExe = process.env.RAMPART_NVDA_EXE;
   if (!nvdaExe) throw new Error("RAMPART_NVDA_EXE is not set to the bundle's nvda.exe. The workflow sets it after the signature check.");
   await speech.connect(nvdaExe);
@@ -69,14 +76,18 @@ after(async () => {
   for (const h of heardFor) console.log(`  ${h.check}: ${h.said.map((s) => `'${s}'`).join(" then ")}`);
 });
 
+/** Set when a Rampart.exe would not stop: every later test then fails at once instead of talking to the wrong window. */
+let brokenRun = null;
+
 beforeEach(async () => {
+  if (brokenRun) throw new Error(`Not started: ${brokenRun} The remaining checks cannot be trusted in this run.`);
   app = new Rampart(speech);
   await app.start();
 });
 
 afterEach(async () => {
   writeLog();
-  await app.stop();
+  try { await app.stop(); } catch (e) { brokenRun = e.message; throw e; }
 });
 
 function record(check, said) { heardFor.push({ check, said }); }
