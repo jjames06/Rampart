@@ -255,6 +255,24 @@ public sealed class RampartApp : IDisposable
                                             "Check the Tab order in MainWindow.xaml and that the control is enabled and visible.");
     }
 
+    /// <summary>
+    /// A control's screen rectangle once it reads the same twice in a row, 150 ms apart (up to 2 seconds), so a
+    /// window still scrolling after a Tab is not photographed in the wrong place.
+    /// </summary>
+    public static System.Drawing.Rectangle SettledBounds(AutomationElement e)
+    {
+        var sw = Stopwatch.StartNew();
+        var last = e.BoundingRectangle;
+        while (sw.ElapsedMilliseconds < 2000)
+        {
+            Thread.Sleep(150);
+            var now = e.BoundingRectangle;
+            if (now == last) return now;
+            last = now;
+        }
+        return last;
+    }
+
     /// <summary>The focused control once it reads the same twice in a row, 150 ms apart (up to 2 seconds).</summary>
     public string SettledFocus()
     {

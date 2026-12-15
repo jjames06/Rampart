@@ -15,9 +15,10 @@ namespace SiteCheck.UiTests;
 public class ContrastThemeUiTests
 {
     /// <summary>Every control at start, scrolled into view one at a time by Tab, plus the two that are off.</summary>
-    private static List<string> Measure(RampartApp app)
+    private static List<string> Measure(RampartApp app, string theme)
     {
         var problems = new List<string>();
+        var log = new List<string>();
         var scale = Pixels.Scale(app.Window);
         var reach = (int)Math.Ceiling(9 * scale);
         void Check(AutomationElement e)
@@ -28,15 +29,19 @@ public class ContrastThemeUiTests
             var focused = app.Focused()?.BoundingRectangle;
             System.Drawing.Rectangle? ring = focused is { } f ? System.Drawing.Rectangle.Inflate(f, reach, reach) : null;
             var type = e.Properties.ControlType.ValueOrDefault;
+            var bounds = RampartApp.SettledBounds(e);
             if (type is ControlType.CheckBox or ControlType.RadioButton)
             {
                 // WCAG 1.4.11: the box or circle itself must stand out; its label text does not count.
-                var (outside, glyph) = Pixels.GlyphContrast(Pixels.GlyphSquare(e.BoundingRectangle, scale), scale, ignore: ring);
+                var square = Pixels.GlyphSquare(bounds, scale);
+                var (outside, glyph) = Pixels.GlyphContrast(square, scale, ignore: ring);
+                log.Add($"{id}\tglyph {square}\t{glyph:F2}:1 against {outside.Name}");
                 if (glyph < 3.0)
                     problems.Add($"{id}: its {(type == ControlType.CheckBox ? "box" : "circle")} is only {glyph:F2}:1 against the colour around it {outside.Name} (needs 3:1, WCAG 1.4.11)");
                 return;
             }
-            var (background, contrast) = Pixels.DrawnContrast(e.BoundingRectangle, ignore: ring);
+            var (background, contrast) = Pixels.DrawnContrast(bounds, ignore: ring);
+            log.Add($"{id}\tcontrol {bounds}\t{contrast:F2}:1 against {background.Name}");
             if (contrast < 3.0)
                 problems.Add($"{id}: the strongest colour drawn on it is only {contrast:F2}:1 against its background {background.Name} (needs 3:1)");
         }
@@ -51,13 +56,15 @@ public class ContrastThemeUiTests
         }
         app.TabTo("RunButton");
         foreach (var id in new[] { "CopyButton", "SaveButton" }) Check(app.ById(id));
+        // Every measurement, pass or fail, for anyone checking what the test looked at.
+        File.WriteAllLines(Path.Combine(RampartApp.ArtifactDir, $"contrast-{theme}.txt"), log);
         return problems;
     }
 
     [Fact]
     public void In_the_normal_theme_every_control_shows() => RampartApp.Run(app =>
     {
-        var problems = Measure(app);
+        var problems = Measure(app, "normal");
         Assert.True(problems.Count == 0, "In the normal theme some controls do not stand out:\n" + string.Join("\n", problems) +
             "\nCheck the brushes in src/SiteCheck.App/App.xaml. A screenshot is in the ui-artifacts folder.");
     });
@@ -74,7 +81,7 @@ public class ContrastThemeUiTests
             Assert.True(field.ToArgb() == HighContrast.WindowColour.ToArgb(),
                 $"Windows reports a contrast theme on, but Rampart still fills the hostname box with {field.Name}, not the theme's Window colour " +
                 $"{HighContrast.WindowColour.Name}. Check App.ApplyContrastTheme and ContrastTheme.Apply.");
-            var problems = Measure(app);
+            var problems = Measure(app, "contrast");
             Assert.True(problems.Count == 0, "With a Windows contrast theme on, some controls do not stand out:\n" + string.Join("\n", problems) +
                 "\nCheck src/SiteCheck.App/ContrastTheme.cs (every brush key needs a system colour role). A screenshot is in the ui-artifacts folder.");
         });
