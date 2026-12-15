@@ -104,8 +104,9 @@ public class AccessibleStructureTests
             Assert.Equal(AutomationHeadingLevel.Level2, LevelOf("THIS RUN"));
             Assert.Equal(AutomationHeadingLevel.Level2, LevelOf("WHAT TO DO NEXT"));
             Assert.Equal(AutomationHeadingLevel.Level2, LevelOf("Limits of this check"));
-            Assert.Equal(AutomationHeadingLevel.Level2, LevelOf(ReportText.SectionName(FindingState.Attention)));
-            Assert.Equal(AutomationHeadingLevel.Level2, LevelOf(ReportText.SectionName(FindingState.Present)));
+            // The section title (22 px) is a heading; the same words on each card's state label are not.
+            Assert.Equal(AutomationHeadingLevel.Level2, LevelOf(ReportText.SectionName(FindingState.Attention), x => x.FontSize == 22));
+            Assert.Equal(AutomationHeadingLevel.Level2, LevelOf(ReportText.SectionName(FindingState.Present), x => x.FontSize == 22));
             Assert.Equal(AutomationHeadingLevel.Level3, LevelOf("HTTPS", x => x.FontSize == 18));
             Assert.Equal(AutomationHeadingLevel.Level3, LevelOf("Cookie flags", x => x.FontSize == 18));
             // Body text is not a heading.
