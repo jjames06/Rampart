@@ -66,6 +66,6 @@ The release build (`.github/workflows/release-build.yml`) runs only by hand and 
 
 ## Signing
 
-The grey **Windows protected your PC** box is Microsoft Defender SmartScreen (unrecognized publisher), not a Defender malware finding. A Defender scan of `Rampart.exe` reports no threats. Every published Rampart EXE so far (up to 1.9.3) is `NotSigned`.
+The grey **Windows protected your PC** box is Microsoft Defender SmartScreen (unrecognized publisher), not a Defender malware finding. A Defender scan of `Rampart.exe` reports no threats. Every published Rampart EXE so far (up to 1.9.4) is `NotSigned`.
 
 Sign with an OV/EV Authenticode certificate or Microsoft Trusted Signing, then publish the signed `Rampart.exe` as the next version (never replace a file on a published release). Until that certificate is on this PC, `tools\sign-windows.ps1` warns and the handbook still says **More info**, then **Run anyway**. See [signing.md](signing.md).
