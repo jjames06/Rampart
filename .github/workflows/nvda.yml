@@ -1,0 +1,125 @@
+# CODEMAP FILE: .github/workflows/nvda.yml
+# Product: Rampart: read-only public-surface hostname checker
+# Role: NVDA screen-reader tests of the real Rampart.exe. Publishes it exactly as ui-tests.yml does, installs the pinned Guidepup NVDA bundle (NVDA 2026.3.2), refuses to start NVDA unless every program in the bundle is validly signed by NV Access Limited, then checks what NVDA says for the permission boxes, Check this hostname, the results list, the live regions and the Tab order.
+# Called by: GitHub Actions: nightly, by hand (workflow_dispatch), and ready (not draft) pull requests that change the window code, the Core messages it speaks, the build settings or these tests.
+# Calls: actions/checkout, actions/setup-dotnet, actions/setup-node, dotnet publish, dotnet build tests/nvda/uia-reader, npm ci, npx @guidepup/setup install, tests/nvda/scripts/verify-nvda-bundle.ps1, npm test in tests/nvda, actions/upload-artifact.
+# Invariants: Throwaway GitHub runner only: NVDA's bundle opens Remote Access on port 6837 with a publicly known key, so it never runs on a person's PC, and the runner is discarded after the job. Read-only token, not kept in the checkout. No test reaches the Internet (same hosts-file rule as ui-tests.yml). Keep the publish flags in step with tools/publish.ps1.
+# Sisters: ui-tests.yml (FlaUI and Axe.Windows), ci.yml, codeql.yml, release-build.yml, commit-policy.yml.
+# Map: docs/CODEMAP.md
+name: NVDA screen reader
+
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'src/SiteCheck.App/**'
+      # The spoken words come from Core (ConsentFlow and Checker messages), and the exe is built from global.json and the publish flags.
+      - 'src/SiteCheck.Core/**'
+      - 'global.json'
+      - 'tools/publish.ps1'
+      - 'tests/nvda/**'
+      - '.github/workflows/nvda.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nvda:
+    name: NVDA reads the real Rampart.exe
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      RAMPART_EXE: ${{ github.workspace }}\ui-exe\Rampart.exe
+      RAMPART_NVDA_ARTIFACTS: ${{ github.workspace }}\nvda-artifacts
+      RAMPART_UI_PRIVATE_HOST: rampart-ui-private.example
+      GUIDEPUP_SCREEN_READERS_PATH: ${{ github.workspace }}\guidepup-cache
+      # The bundle @guidepup/guidepup 0.41.0 pins (by SHA-256, in its manifest). Update with the package, in a pull request.
+      RAMPART_NVDA_BUNDLE: 0.2.1-2026.3.2
+    steps:
+      # v7.0.1, resolved through the GitHub API to this commit. SHA pin, not a floating tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # v6.1.0, resolved through the GitHub API to this commit. global.json installs the .NET 10.0 SDK.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # v7.2.0, resolved through the GitHub API to this commit.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Publish Rampart.exe as shipped (same flags as tools/publish.ps1, unsigned)
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          dotnet publish src/SiteCheck.App/SiteCheck.App.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false `
+            -p:EnableCompressionInSingleFile=true -o ui-exe --nologo
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Rampart.exe failed. See the build output above." }
+          Rename-Item ui-exe/SiteCheck.App.exe Rampart.exe
+          $v = (Get-Item $env:RAMPART_EXE).VersionInfo
+          "Testing $env:RAMPART_EXE, FileVersion $($v.FileVersion), $([math]::Round((Get-Item $env:RAMPART_EXE).Length/1MB,1)) MB"
+      - name: Build the read-only UI Automation reader the tests use for safety checks and event counts
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          dotnet restore tests/nvda/uia-reader/UiaReader.csproj --locked-mode
+          if ($LASTEXITCODE -ne 0) { throw "Restoring tests/nvda/uia-reader against its packages.lock.json failed. A package changed; update the lock file in a pull request." }
+          dotnet build tests/nvda/uia-reader/UiaReader.csproj -c Release -o uia-reader-bin --nologo --no-restore
+          if ($LASTEXITCODE -ne 0) { throw "Building tests/nvda/uia-reader failed. See the build output above." }
+          "RAMPART_UIA_READER=$PWD\uia-reader-bin\UiaReader.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Map the private test name in this runner's hosts file (no lookup leaves the runner)
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
+          Add-Content -Path $hosts -Value "`n10.255.255.1 $env:RAMPART_UI_PRIVATE_HOST`nfd00::1 $env:RAMPART_UI_PRIVATE_HOST" -Encoding ascii
+          ipconfig /flushdns | Out-Null
+          $found = [System.Net.Dns]::GetHostAddresses($env:RAMPART_UI_PRIVATE_HOST) | ForEach-Object { $_.ToString() }
+          "$env:RAMPART_UI_PRIVATE_HOST resolves to: $($found -join ', ')"
+          if (-not $found -or ($found | Where-Object { $_ -ne '10.255.255.1' -and $_ -ne 'fd00::1' })) {
+            throw "The test name does not resolve to the private test addresses only, so the NVDA tests were not started."
+          }
+      - name: Install the pinned test packages (lockfile only, no install scripts)
+        working-directory: tests/nvda
+        timeout-minutes: 5
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { throw "npm ci failed, so the pinned test packages are not installed. See the output above." }
+          npm audit signatures
+          if ($LASTEXITCODE) { throw "npm audit signatures failed: a package's registry signature or attestation did not verify." }
+      - name: Install the pinned NVDA bundle
+        working-directory: tests/nvda
+        timeout-minutes: 5
+        run: |
+          npx --no-install guidepup install nvda
+          if ($LASTEXITCODE) { throw "Installing the NVDA bundle failed. See the output above." }
+      - name: Check every NVDA program's signature (NV Access Limited, Valid) before NVDA starts
+        shell: pwsh
+        timeout-minutes: 3
+        run: ./tests/nvda/scripts/verify-nvda-bundle.ps1 -CachePath $env:GUIDEPUP_SCREEN_READERS_PATH -ExpectedVersion $env:RAMPART_NVDA_BUNDLE
+      - name: NVDA tests
+        id: nvda
+        working-directory: tests/nvda
+        timeout-minutes: 15
+        run: npm test
+      # Only once the tests have started: they write the log after every test, so a missing log then is an error.
+      - name: Upload what NVDA said
+        if: (failure() || cancelled()) && steps.nvda.outcome != 'skipped' && steps.nvda.outcome != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nvda-spoken-phrases
+          path: nvda-artifacts
+          retention-days: 14
+          if-no-files-found: error
