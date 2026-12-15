@@ -1,6 +1,6 @@
 // CODEMAP FILE: tests/nvda/test/rampart.nvda.test.js
 // Product: Rampart (oli-site-check), read-only public-surface hostname checker
-// Role: What the NVDA screen reader really says in the real Rampart.exe: the two permission boxes, Check this hostname, the results list, the assertive note after a press with a box missing, the polite status line after a finished check (CI only), and the Tab order.
+// Role: What the NVDA screen reader really says in the real Rampart.exe: the two permission boxes, Check this hostname, the results list, the permission note after a press with a box missing (assertive, read through UI Automation), the status line after a private-name check that Rampart's private-address rule stops (polite, announced once and spoken once, CI only), and the Tab order.
 // Called by: npm test in tests/nvda (.github/workflows/nvda.yml).
 // Calls: Guidepup NVDA (NVDA 2026.3.2 bundle), lib/speech.js, lib/rampart.js, known-problems.txt.
 // Invariants: Throwaway GitHub runners only, never a person's own PC. No test reaches the Internet: offline tests type nothing (an empty hostname is refused before any lookup), and the one check that starts uses a name the CI hosts file maps to private addresses only. Key words are matched, never whole sentences, punctuation or counts of words.
@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import guidepup from "@guidepup/guidepup";
 import { SpeechLog, norm } from "../lib/speech.js";
-import { Rampart } from "../lib/rampart.js";
+import { Rampart, readUia } from "../lib/rampart.js";
 
 const { nvda } = guidepup;
 const here = dirname(fileURLToPath(import.meta.url));
@@ -35,6 +35,19 @@ const found = new Set();
 let listProbeRan = false;
 /** NVDA names the role last: "<name>, list" or just "list". */
 const isListPhrase = (p) => /(^|, )list$/i.test(p.trim());
+/** A list NVDA reads with no name at all. */
+const isBareList = (p) => /^list$/i.test(p.trim());
+/** The status line's words at start. In Rampart's window it is the object just before the results list. */
+const STATUS_AT_START = "No check has been run yet";
+
+/** Rejects if the promise has not settled within ms, with a plain message. */
+function within(ms, promise, what) {
+  let t;
+  return Promise.race([promise, new Promise((_, reject) => { t = setTimeout(() => reject(new Error(`${what} did not finish within ${ms / 1000} seconds.`)), ms); })])
+    .finally(() => clearTimeout(t));
+}
+
+function writeLog() { writeFileSync(join(artifacts, "spoken-phrases.txt"), speech.dump()); }
 
 const BOX1 = ["I operate this hostname", "check box"];
 const BOX2 = ["I will not use this program", "check box"];
@@ -42,14 +55,14 @@ const CHECK = ["Check this hostname", "button"];
 
 before(async () => {
   mkdirSync(artifacts, { recursive: true });
-  await nvda.start({ capture: false });
+  await within(60000, nvda.start({ capture: false }), "Starting NVDA (Guidepup nvda.start)");
   const nvdaExe = process.env.RAMPART_NVDA_EXE;
   if (!nvdaExe) throw new Error("RAMPART_NVDA_EXE is not set to the bundle's nvda.exe. The workflow sets it after the signature check.");
   await speech.connect(nvdaExe);
 });
 
 after(async () => {
-  writeFileSync(join(artifacts, "spoken-phrases.txt"), speech.dump());
+  writeLog();
   speech.close();
   try { await nvda.stop(); } catch { /* NVDA already stopped; nothing else to clean up */ }
   console.log("\nWhat NVDA said for each check:");
@@ -61,7 +74,10 @@ beforeEach(async () => {
   await app.start();
 });
 
-afterEach(async () => { await app.stop(); });
+afterEach(async () => {
+  writeLog();
+  await app.stop();
+});
 
 function record(check, said) { heardFor.push({ check, said }); }
 
@@ -113,50 +129,56 @@ test("Tab goes from box 1 to box 2 to Check this hostname, then onward to Open r
   record("Tab order from box 1", order.flat());
 });
 
-test("a press with a box missing speaks the assertive permission note", async () => {
+test("a press with a box missing speaks the permission note, which UI Automation reports as assertive", async () => {
   await app.tabTo("RunButton");
   const m = await app.space("RunButton");
   const said = await speech.waitFor(m, ["Nothing was checked", "tick the first box"], "the permission note ('Nothing was checked ... tick the first box')");
   record("Check pressed with no box ticked", said);
+  const u = await readUia(app.proc.pid);
+  assert.equal(u.noteLive, "Assertive",
+    `After a press with a box missing, the permission note's live setting is ${u.noteLive}, expected Assertive, so it is heard at once. Check the NeedConsent case in Run_Click.`);
 });
 
 test("the results list says its name and list", async () => {
   // The results list is not in the Tab order, so walk to it with NVDA object navigation from the focused control,
-  // the way a screen-reader user explores a window. Each step waits for NVDA to speak (it may say nothing at the
-  // end of a group), and the walk climbs to the containing object when a step says nothing new.
+  // the way a screen-reader user explores a window. The walk only moves to the next object (never up), stops at the
+  // first list, and that list counts as Rampart's results list only if the object NVDA read just before it is
+  // Rampart's status line, so a list in another window (the taskbar) can never be mistaken for it.
+  const u = await readUia(app.proc.pid);
+  assert.equal(u.sectionList?.type, "ControlType.List",
+    `UI Automation does not see the results list (SectionList) as a List in Rampart's window: ${JSON.stringify(u.sectionList)}.`);
   const m = speech.mark();
+  const walk = [];
   const step = async (command, name) => {
     const s = speech.mark();
     await nvda.perform(nvda.keyboardCommands[command], { capture: false });
-    try { await speech.waitFor(s, [], `anything after ${name}`, 5000); } catch { /* recorded below as (nothing) */ }
+    try { await speech.waitFor(s, [], `anything after ${name}`, 5000); } catch (e) { if (speech.lost) throw e; }
     const said = speech.since(s);
-    walk.push(`${name}: ${said.join(" / ") || "(nothing)"}`);
+    walk.push({ name, said });
     return said;
   };
-  const walk = [];
   await step("moveToFocusObject", "move to focus");
-  let sawList = false;
-  for (let i = 0; i < 30 && !sawList; i++) {
+  let listAt = -1;
+  for (let i = 0; i < 30 && listAt < 0; i++) {
     const said = await step("moveToNextObject", "next object");
-    sawList = said.some(isListPhrase);
-    if (!sawList && said.length === 0) {
-      const up = await step("moveToContainingObject", "containing object");
-      if (up.length === 0) break;
-    }
+    if (said.some(isListPhrase)) listAt = walk.length - 1;
+    else if (said.length === 0) break;
   }
-  console.log(`Object navigation walk:\n  ${walk.join("\n  ")}`);
-  const all = speech.since(m);
-  record("Object navigation towards the results list", all);
-  const listPhrase = all.find(isListPhrase);
-  if (!listPhrase) {
+  console.log(`Object navigation walk:\n  ${walk.map((w) => `${w.name}: ${w.said.join(" / ") || "(nothing)"}`).join("\n  ")}`);
+  record("Object navigation towards the results list", speech.since(m));
+  if (listAt < 0) {
     found.add("results list | NVDA object navigation does not reach it");
-  } else if (!/findings|results/i.test(listPhrase)) {
-    found.add("results list | NVDA says 'list' with no name");
+  } else {
+    const before = walk[listAt - 1]?.said.join(" / ") ?? "";
+    assert.ok(before.includes(STATUS_AT_START),
+      `NVDA reached a list, but the object before it was not Rampart's status line ('${STATUS_AT_START}...'), so it may not be Rampart's results list. Before it NVDA said: '${before}'. The list: '${walk[listAt].said.join(" / ")}'.`);
+    if (walk[listAt].said.some(isBareList)) found.add("results list | NVDA says 'list' with no name");
   }
   listProbeRan = true;
 });
 
-test("after a finished private-name check the polite status line is spoken once", { skip: onCi ? false : "Needs the CI hosts-file entry for a private test name." }, async () => {
+test("after a private-name check that Rampart's private-address rule stops, the polite status line is announced once and spoken once",
+  { skip: onCi ? false : "Needs the CI hosts-file entry for a private test name." }, async () => {
   const host = process.env.RAMPART_UI_PRIVATE_HOST;
   assert.ok(host, "RAMPART_UI_PRIVATE_HOST is not set. nvda.yml must add the hosts-file entry and set it before the tests.");
   const addrs = await dns.lookup(host, { all: true });
@@ -171,16 +193,30 @@ test("after a finished private-name check the polite status line is spoken once"
     await speech.waitFor(m, ["checked"], `'checked' after Space on ${id}`);
   }
   await app.tabTo("RunButton");
-  const m = await app.space("RunButton");
-  const words = ["only points at private or reserved addresses"];
-  await speech.waitFor(m, words, "the status line ('That hostname only points at private or reserved addresses ...')", 30000);
-  // Give any repeat time to arrive, then count.
-  await new Promise((r) => setTimeout(r, 4000));
-  await speech.quiet();
-  const said = speech.since(m);
-  record("Status after the private-name check", said);
-  const times = said.filter((s) => norm(s).includes(norm(words[0]))).length;
-  assert.equal(times, 1, `NVDA said the status line ${times} times after one finished check, expected once. It said: ${said.map((s) => `'${s}'`).join(" then ")}`);
+  const watcher = await app.watchLiveRegions();
+  try {
+    const m = await app.space("RunButton");
+    const words = ["only points at private or reserved addresses"];
+    await speech.waitFor(m, words, "the status line ('That hostname only points at private or reserved addresses ...')", 30000);
+    // Give any repeat time to arrive, then count, both what the app raised and what NVDA said.
+    await new Promise((r) => setTimeout(r, 4000));
+    await speech.quiet();
+    const said = speech.since(m);
+    record("Status after the private-name check", said);
+    const raised = watcher.count("StatusText");
+    assert.equal(raised, 1,
+      `Rampart raised LiveRegionChanged for the status line ${raised} times after one check, expected once (Run_Click announces it once when a press ends). ` +
+      `Events raised: ${watcher.events.join(", ") || "none"}. NVDA can merge back-to-back announcements, so this is counted from UI Automation, not from the speech.`);
+    const times = said.filter((s) => norm(s).includes(norm(words[0]))).length;
+    assert.equal(times, 1, `NVDA said the status line ${times} times after one check, expected once. It said: ${said.map((s) => `'${s}'`).join(" then ")}`);
+    const u = await readUia(app.proc.pid);
+    assert.equal(u.statusLive, "Polite",
+      `The status line's live setting is ${u.statusLive}, expected Polite, so it never cuts off the name of the box that just took focus. Check AutomationProperties.LiveSetting on StatusText.`);
+    assert.equal(u.noteLive, "Polite",
+      `After the check the permission note's live setting is ${u.noteLive}, expected Polite (Announce(ConsentNote, Polite) at the end of Run_Click).`);
+  } finally {
+    watcher.stop();
+  }
 });
 
 test("known-problems.txt matches what NVDA found, both ways", () => {

@@ -1,9 +1,9 @@
 // CODEMAP FILE: tests/nvda/lib/speech.js
 // Product: Rampart (oli-site-check), read-only public-surface hostname checker
-// Role: Hears everything NVDA says, in order and with a time, through a second listen-only connection to the NVDA Remote Access server that the Guidepup NVDA bundle starts on 127.0.0.1:6837. Gives the tests waits that fail loudly with what NVDA really said.
+// Role: Hears everything NVDA says, in order and with a time, through a second controller connection that sends no keys, to the NVDA Remote Access server that the Guidepup NVDA bundle starts on 127.0.0.1:6837. Gives the tests waits that fail loudly with what NVDA really said.
 // Called by: tests/nvda/test/rampart.nvda.test.js.
 // Calls: node:tls, the Guidepup NVDA bundle's local relay certificate (public, shipped in the bundle).
-// Invariants: Connects to 127.0.0.1 only. Sends nothing but the join and protocol messages, so it never presses a key. Every wait has a time limit and its failure quotes what was heard.
+// Invariants: Connects to 127.0.0.1 only. It joins in NVDA Remote's controller role ("master" in the protocol), the only role that receives speech, but sends nothing after the join and protocol messages, so it never presses a key. If the connection drops or errors, every read throws instead of reporting silence. Every wait has a time limit and its failure quotes what was heard.
 // Map: docs/CODEMAP.md
 import { connect } from "node:tls";
 import { readFileSync, existsSync } from "node:fs";
@@ -28,8 +28,10 @@ export class SpeechLog {
   #socket = null;
   #buffer = "";
   #started = Date.now();
+  /** Why the speech connection was lost, or null while it is up. */
+  lost = null;
 
-  /** Opens the listen-only connection. Fails plainly after 20 seconds. */
+  /** Opens the second controller connection (it sends no keys). Fails plainly after 20 seconds. */
   async connect(nvdaExePath) {
     const pem = join(dirname(nvdaExePath), "userConfig", "remoteAccess", "localRelay", "NvdaRemoteRelay.pem");
     if (!existsSync(pem)) {
@@ -61,7 +63,16 @@ export class SpeechLog {
       const timer = setTimeout(() => {
         if (!joined) { socket.destroy(); reject(new Error("no channel_joined reply within 5 seconds")); }
       }, 5000);
-      socket.on("error", (e) => { clearTimeout(timer); if (!joined) reject(e); });
+      socket.on("error", (e) => {
+        clearTimeout(timer);
+        if (!joined) reject(e);
+        else this.lost ??= `error: ${e.message}`;
+      });
+      socket.on("close", () => {
+        clearTimeout(timer);
+        if (!joined) reject(new Error("the connection closed before NVDA answered"));
+        else if (this.#socket === socket) this.lost ??= "NVDA closed the connection";
+      });
       socket.on("data", (chunk) => {
         this.#buffer += chunk;
         let nl;
@@ -86,19 +97,25 @@ export class SpeechLog {
   }
 
   close() {
-    try { this.#socket?.destroy(); } catch { /* already closed */ }
+    const s = this.#socket;
     this.#socket = null;
+    try { s?.destroy(); } catch { /* already closed */ }
+  }
+
+  /** Throws if the speech connection dropped, so silence is never reported when the tests simply stopped hearing. */
+  #alive() {
+    if (this.lost) throw new Error(`The tests lost the NVDA speech connection (${this.lost}), so they cannot tell what NVDA said. NVDA may have stopped.`);
   }
 
   /** A position in the log. Waits look only at what NVDA said after it. */
   mark() { return this.entries.length; }
 
   /** Everything said since the mark, one phrase per item. */
-  since(mark) { return this.entries.slice(mark).map((e) => e.text); }
+  since(mark) { this.#alive(); return this.entries.slice(mark).map((e) => e.text); }
 
   /** Everything said since the mark, quoted for a failure message. */
   heard(mark) {
-    const said = this.since(mark);
+    const said = this.entries.slice(mark).map((e) => e.text);
     return said.length === 0 ? "(nothing at all)" : said.map((s) => `'${s}'`).join(" then ");
   }
 
@@ -115,6 +132,7 @@ export class SpeechLog {
   async waitFor(mark, words, what, timeoutMs = SPEECH_TIMEOUT_MS) {
     const want = words.map(norm);
     const hit = () => this.since(mark).some((p) => want.every((w) => norm(p).includes(w)));
+    this.#alive();
     const t0 = Date.now();
     while (!hit()) {
       if (Date.now() - t0 > timeoutMs) {
@@ -130,6 +148,7 @@ export class SpeechLog {
   async quiet(ms = QUIET_MS, limitMs = 20000) {
     const t0 = Date.now();
     for (;;) {
+      this.#alive();
       const last = this.entries.at(-1)?.at ?? 0;
       if (Date.now() - last >= ms) return;
       if (Date.now() - t0 > limitMs) throw new Error(`NVDA kept talking for ${limitMs / 1000} seconds without a pause. Last phrase: '${this.entries.at(-1)?.text}'`);

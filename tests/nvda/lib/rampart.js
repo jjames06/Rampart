@@ -2,10 +2,11 @@
 // Product: Rampart (oli-site-check), read-only public-surface hostname checker
 // Role: Starts and stops the real Rampart.exe for one NVDA test, sends keys through NVDA the way a screen-reader user would, and refuses any key press that could leave the app or start a lookup it should not.
 // Called by: tests/nvda/test/rampart.nvda.test.js.
-// Calls: Guidepup (nvda.press, nvda.type), lib/uia.ps1 (read-only focus and hostname reader), lib/speech.js.
+// Calls: Guidepup (nvda.press, nvda.type), lib/uia.ps1 (read-only focus, hostname, live-setting and results-list reader), lib/uia-events.ps1 (read-only LiveRegionChanged counter), lib/speech.js.
 // Invariants: Stops only the process it started. Never presses Enter. Presses Space only after UI Automation confirms focus is on the control the test named, and never on the email link or Open report. Types a hostname only on CI, only the one mapped to private addresses, and reads the box back before Check is pressed.
 // Map: docs/CODEMAP.md
 import { spawn, execFile } from "node:child_process";
+import { createInterface } from "node:readline";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -29,14 +30,20 @@ export function exePath() {
   return p;
 }
 
-/** Reads focus and the hostname box through UI Automation. Read only. Fails plainly after 20 seconds. */
+/**
+ * Reads focus, the hostname box, the live settings and the results list through UI Automation. Read only.
+ * Fails plainly after 20 seconds, and rejects when the reader reports any read it could not make.
+ */
 export function readUia(pid) {
   return new Promise((resolve, reject) => {
     execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", join(here, "uia.ps1"), "-ProcessId", String(pid)],
       { timeout: 20000, windowsHide: true }, (err, stdout, stderr) => {
         if (err) { reject(new Error(`The UI Automation safety reader failed (${err.message}). ${stderr}`.trim())); return; }
-        try { resolve(JSON.parse(stdout.trim())); }
-        catch { reject(new Error(`The UI Automation safety reader printed something that is not JSON: '${stdout.trim().slice(0, 200)}'`)); }
+        let r;
+        try { r = JSON.parse(stdout.trim()); }
+        catch { reject(new Error(`The UI Automation safety reader printed something that is not JSON: '${stdout.trim().slice(0, 200)}'`)); return; }
+        if (r.error) { reject(new Error(`The UI Automation safety reader could not read Rampart: ${r.error}. Nothing was pressed.`)); return; }
+        resolve(r);
       });
   });
 }
@@ -61,7 +68,7 @@ export class Rampart {
       const said = this.speech.since(m);
       if (said.some((p) => /hostname/i.test(p) && /\bedit\b/i.test(p))) break;
       if (Date.now() - t0 > 90000) {
-        const f = await readUia(this.proc.pid).catch((e) => ({ error: e.message }));
+        const f = await readUia(this.proc.pid).catch((e) => ({ readerError: e.message }));
         throw new Error(`Rampart.exe started, but NVDA did not say 'Hostname edit' within 90 seconds. It said: ${this.speech.heard(m)}. UI Automation sees focus: ${JSON.stringify(f)}`);
       }
       await delay(200);
@@ -73,13 +80,23 @@ export class Rampart {
     }
   }
 
+  /** Stops the Rampart.exe this test started. Throws if it is still running 10 seconds later. */
   async stop() {
-    if (this.proc && this.exited === null) {
-      this.proc.kill();
+    const proc = this.proc;
+    this.proc = null;
+    if (proc && this.exited === null) {
+      proc.kill();
       const t0 = Date.now();
       while (this.exited === null && Date.now() - t0 < 10000) await delay(100);
+      if (this.exited === null) throw new Error(`Rampart.exe (pid ${proc.pid}) did not exit within 10 seconds of being stopped, so the next test could talk to the wrong window.`);
     }
-    this.proc = null;
+  }
+
+  /** Starts counting LiveRegionChanged events in this Rampart window. */
+  async watchLiveRegions() {
+    const w = new LiveRegionWatcher(this.proc.pid);
+    await w.ready();
+    return w;
   }
 
   async focus() {
@@ -144,4 +161,43 @@ export class Rampart {
       await delay(300);
     }
   }
+}
+
+/**
+ * Counts UI Automation LiveRegionChanged events in one Rampart window, through lib/uia-events.ps1 (read only).
+ * NVDA can merge two announcements that come back to back into one phrase, so the count of announcements is
+ * read here, from the app, not from the speech.
+ */
+export class LiveRegionWatcher {
+  /** @type {string[]} */
+  events = [];
+  #proc;
+  #ready;
+  #failed = null;
+
+  constructor(pid) {
+    this.#proc = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", join(here, "uia-events.ps1"), "-ProcessId", String(pid)],
+      { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    let stderr = "";
+    this.#proc.stderr.on("data", (d) => { stderr += d; });
+    this.#ready = new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error(`The LiveRegionChanged counter did not start within 30 seconds. ${stderr}`.trim())), 30000);
+      createInterface({ input: this.#proc.stdout }).on("line", (line) => {
+        if (line === "READY") { clearTimeout(t); resolve(); }
+        else if (line.startsWith("EVENT ")) this.events.push(line.slice(6));
+        else if (line.startsWith("ERROR ")) { clearTimeout(t); this.#failed = line.slice(6); reject(new Error(`The LiveRegionChanged counter failed: ${this.#failed}`)); }
+      });
+      this.#proc.once("exit", (code) => { clearTimeout(t); if (!this.#failed) { this.#failed = `it stopped (exit ${code}). ${stderr}`.trim(); reject(new Error(`The LiveRegionChanged counter ${this.#failed}`)); } });
+    });
+  }
+
+  ready() { return this.#ready; }
+
+  /** How many events the given automation id raised so far. Throws if the counter has stopped. */
+  count(id) {
+    if (this.#failed) throw new Error(`The LiveRegionChanged counter is not running (${this.#failed}), so announcements cannot be counted.`);
+    return this.events.filter((e) => e === id).length;
+  }
+
+  stop() { this.#failed ??= "stopped by the test"; try { this.#proc.kill(); } catch { /* already gone */ } }
 }
