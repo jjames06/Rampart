@@ -1,11 +1,11 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/ReportTextTests.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
 // Role: Locks plaintext report sections: hostname, findings, limits, authorization.
 // Called by: dotnet test.
 // Calls: ReportText.
 // Invariants: A saved report must still say this is not a pentest.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 using SiteCheck.Core;
 
@@ -56,6 +56,6 @@ public class ReportTextTests
         var json = ReportJson.Format(report);
         Assert.Contains("\"hostname\": \"example.com\"", json, StringComparison.Ordinal);
         Assert.Contains("\"present\": 1", json, StringComparison.Ordinal);
-        Assert.Contains("operation-locked-in-rampart/1.9.3", json, StringComparison.Ordinal);
+        Assert.Contains("operation-locked-in-rampart/1.9.4", json, StringComparison.Ordinal);
     }
 }

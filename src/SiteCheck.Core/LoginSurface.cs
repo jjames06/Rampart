@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.Core/LoginSurface.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
-// Role: Allowlisted GET of common public sign-in and admin paths. Brochure sites without /admin are Present (correctly absent), not Attention.
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Role: Allowlisted GET of common public sign-in and admin paths. Brochure sites whose admin paths answer 404 or 410 (or 401/403, "refused or not found") are Present, not Attention. No answer, 429, 5xx or another status is Incomplete (PathAnswer), never "not published".
 // Called by: Checker parallel probes. ProbeNamedPathsAsync is shared with ExposedSurface and PeopleSoftSurface.
 // Calls: HttpClient GET only, no auth, no POST.
 // Invariants: Do not send credentials. Do not treat a marketing CMS login as a confirmed compromise. How-to must follow the advertised stack (no OLI /account/sign-in on a client kit).
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 namespace SiteCheck.Core;
 
@@ -41,19 +41,39 @@ public static class LoginSurface
 
     public static Finding Summary(IReadOnlyList<LoginHit> hits, bool wordpressAdvertised = false)
     {
-        var live = hits
-            .Where(h => AccountPaths.Contains(h.Path) && h.Alive)
+        var mine = hits.Where(h => AccountPaths.Contains(h.Path)).ToArray();
+        var rows = mine.Select(h => (h.Path, h.Status)).ToArray();
+        var live = mine
+            .Where(h => h.Alive)
             .Select(h => h.Path + " HTTP " + h.Status)
             .Take(8)
             .ToArray();
         if (live.Length == 0)
         {
+            if (mine.Length == 0 || PathAnswer.AnyUnclear(rows))
+            {
+                return new Finding(
+                    "Sign-in pages",
+                    FindingState.Incomplete,
+                    mine.Length == 0
+                        ? "Rampart could not confirm the sign-in paths: none of the requests completed. " + PathAnswer.TryAgain
+                        : "None of the common public sign-in paths answered 2xx or 3xx, but "
+                            + PathAnswer.CouldNotConfirm("whether they are missing", rows),
+                    "GET each allowlisted account path on the same public address, redirects disabled, body capped at 64 KB.",
+                    PathAnswer.UnclearCaveat);
+            }
+
+            var refused = PathAnswer.AnyRefused(rows);
+            var answered = (refused
+                    ? "Each common public sign-in path was refused or not found: "
+                    : "Each common public sign-in path was not found: ")
+                + PathAnswer.StatusList(rows) + ".";
             if (wordpressAdvertised)
             {
                 return new Finding(
                     "Sign-in pages",
                     FindingState.NotFound,
-                    "This hostname advertised WordPress, but none of the common public sign-in paths answered 2xx or 3xx.",
+                    "This hostname advertised WordPress, but none of the common public sign-in paths answered 2xx or 3xx. " + answered,
                     "GET each allowlisted account path on the same public address, redirects disabled, body capped at 64 KB.",
                     "A renamed wp-login.php is not found this way.");
             }
@@ -61,28 +81,56 @@ public static class LoginSurface
             return new Finding(
                 "Sign-in pages",
                 FindingState.Present,
-                "None of the common public sign-in paths answered 2xx or 3xx. That is expected on a hostname with no public accounts.",
+                answered + " That is expected on a hostname with no public accounts.",
                 "GET each allowlisted account path on the same public address, redirects disabled, body capped at 64 KB.",
-                "A custom login URL is not found this way. That is not proof the site has no accounts.");
+                refused
+                    ? "A custom login URL is not found this way, and a 401 or 403 is a refusal, not proof the page is absent. That is not proof the site has no accounts."
+                    : "A custom login URL is not found this way. That is not proof the site has no accounts.");
         }
 
         return new Finding(
             "Sign-in pages",
             FindingState.Present,
-            "Public sign-in or account paths that answered: " + string.Join("; ", live) + ".",
+            "Public sign-in or account paths that answered: " + string.Join("; ", live) + ". Status per path: " + PathAnswer.StatusList(rows) + "." + NotConfirmedTail(rows),
             "GET allowlisted account paths on the same public address. Redirects are not followed. Passwords are not sent.",
             "This is not a login test and not a credential check. Only GET is used.");
     }
 
     public static Finding AdminSummary(IReadOnlyList<LoginHit> hits)
     {
-        var live = hits.Where(h => AdminPaths.Contains(h.Path) && h.Alive).ToArray();
+        var mine = hits.Where(h => AdminPaths.Contains(h.Path)).ToArray();
+        var rows = mine.Select(h => (h.Path, h.Status)).ToArray();
+        var live = mine.Where(h => h.Alive).ToArray();
         if (live.Length == 0)
         {
+            if (mine.Length == 0 || PathAnswer.AnyUnclear(rows))
+            {
+                return new Finding(
+                    "Admin pages",
+                    FindingState.Incomplete,
+                    mine.Length == 0
+                        ? "Rampart could not confirm the admin paths: none of the requests completed. " + PathAnswer.TryAgain
+                        : "No common public admin path answered 2xx or 3xx, but "
+                            + PathAnswer.CouldNotConfirm("whether those dashboards are published", rows),
+                    "GET each allowlisted admin path on the same public address, redirects disabled, body capped.",
+                    PathAnswer.UnclearCaveat);
+            }
+
+            if (PathAnswer.AnyRefused(rows))
+            {
+                return new Finding(
+                    "Admin pages",
+                    FindingState.Present,
+                    "Common public admin paths were refused or not found: " + PathAnswer.StatusList(rows)
+                        + ". A signed-out visitor was turned away or found nothing at those paths.",
+                    "GET each allowlisted admin path on the same public address, redirects disabled, body capped.",
+                    "A 401 or 403 is a refusal, not proof the dashboard is absent. A custom admin URL is not found this way. That is not proof there is no admin.");
+            }
+
             return new Finding(
                 "Admin pages",
                 FindingState.Present,
-                "Common public admin paths did not answer 2xx or 3xx: " + string.Join(", ", AdminPaths)
+                "Common public admin paths were not found: " + PathAnswer.StatusList(rows)
                     + ". Those dashboards are not published on this hostname.",
                 "GET each allowlisted admin path on the same public address, redirects disabled, body capped.",
                 "A custom admin URL is not found this way. That is not proof there is no admin.");
@@ -103,11 +151,23 @@ public static class LoginSurface
         return new Finding(
             "Admin pages",
             FindingState.Present,
-            "Admin paths that answered: " + string.Join("; ", live.Select(h => h.Path + " HTTP " + h.Status))
-                + ". Those responses look like a login wall or a redirect, not an open dashboard.",
+            "Admin paths that answered: " + string.Join("; ", live.Select(Answered))
+                + ". Status per path: " + PathAnswer.StatusList(rows) + "." + NotConfirmedTail(rows),
             "GET allowlisted admin paths on the same public address. Redirects are not followed.",
-            "A 302 to a login page is expected. This is not a privilege check.");
+            "Rampart read only the first answer. It did not follow a redirect or sign in, so it cannot say what sits behind it. A 302 to a login page is the usual protection. This is not a privilege check.");
     }
+
+    /// <summary>What one live admin answer showed, and nothing more: where a redirect pointed, or that the capped body had no dashboard markup.</summary>
+    private static string Answered(LoginHit h) =>
+        h.Status is >= 300 and < 400
+            ? h.Path + " HTTP " + h.Status + " to " + (string.IsNullOrWhiteSpace(h.Location) ? "no Location header" : h.Location) + " (redirect not followed)"
+            : h.Path + " HTTP " + h.Status + " (Rampart did not see dashboard markup in the capped body)";
+
+    /// <summary>When some paths answered and others did not, say which ones were not confirmed.</summary>
+    private static string NotConfirmedTail(IReadOnlyList<(string Path, int? Status)> rows) =>
+        PathAnswer.AnyUnclear(rows)
+            ? " Rampart could not confirm the other paths: " + PathAnswer.UnclearList(rows) + ". " + PathAnswer.TryAgain
+            : "";
 
     public static IEnumerable<Finding> Issues(IReadOnlyList<LoginHit> hits)
     {

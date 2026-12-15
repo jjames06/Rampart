@@ -1,12 +1,12 @@
 /**
  * CODEMAP FILE: tools/build-advisories.mjs
- * Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+ * Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
  * Role: Release-time builder for data/advisories.json from Retire.js jsrepository.json and GitHub Advisory npm packages (next, react, vue, …).
  * Called by: Human/CI before publish: node tools/build-advisories.mjs from repo root.
  * Calls: HTTPS GET to Retire.js raw + GitHub Advisory API at build time only.
  * Invariants: Runtime Rampart never runs this. Do not add Cloudflare Radar (CC BY-NC). WordPress core ranges only when a version is advertised.
  * Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
- * Map: docs/CODEMAP.md — read that file first for the run/load graph.
+ * Map: docs/CODEMAP.md. Read that file first for the run/load graph.
  */
 /**
  * Builds data/advisories.json from:
@@ -25,6 +25,20 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outPath = join(root, "data", "advisories.json");
+
+// Company copy never shows em or en dashes. Third-party summaries sometimes have them, so the
+// builder swaps them out (the app's AdvisoryDb.PlainText does the same for older catalogues).
+const EM = String.fromCharCode(0x2014);
+const EN = String.fromCharCode(0x2013);
+function plainSummary(text) {
+  return String(text)
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" " + EM + " ").join(": ")
+    .split(EM).join(", ")
+    .split(" " + EN + " ").join(" - ")
+    .split(EN).join("-");
+}
 
 const RETIRE_URL =
   "https://raw.githubusercontent.com/RetireJS/retire.js/master/repository/jsrepository.json";
@@ -82,7 +96,7 @@ function retireVulns(rec) {
       ids.retid ||
       null;
     if (!id) continue;
-    const summary = (ids.summary || rec.summary || String(id)).replace(/\s+/g, " ").trim();
+    const summary = plainSummary(ids.summary || rec.summary || String(id));
     const info = Array.isArray(v.info) ? v.info : [];
     const source =
       info.find((u) => typeof u === "string" && u.includes("github.com/advisories")) ||
@@ -164,7 +178,7 @@ async function ghsaNpm(pkg, display) {
       if (ranges.length === 0) continue;
       vulns.push({
         id,
-        summary: String(adv.summary || id).replace(/\s+/g, " ").trim().slice(0, 280),
+        summary: plainSummary(adv.summary || id).slice(0, 280),
         source: adv.html_url || `https://github.com/advisories/${id}`,
         severity: adv.severity || null,
         ranges,
@@ -203,7 +217,7 @@ async function ghsaWordpress() {
         if (ranges.length === 0) continue;
         vulns.push({
           id,
-          summary: String(adv.summary || id).replace(/\s+/g, " ").trim().slice(0, 280),
+          summary: plainSummary(adv.summary || id).slice(0, 280),
           source: adv.html_url || `https://github.com/advisories/${id}`,
           severity: adv.severity || null,
           ranges,

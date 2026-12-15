@@ -1,11 +1,11 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/AdvisoryTests.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
 // Role: Locks catalogue matching: version in range hits, unknown product misses, plugin slug is not a version.
 // Called by: dotnet test.
 // Calls: AdvisoryDb, VersionCmp.
 // Invariants: Tests use fixtures, not live NVD.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 using SiteCheck.Core;
 
@@ -75,5 +75,36 @@ public class AdvisoryTests
         Assert.True(VersionCmp.Satisfies("16.3.5", ">=", "16.2.0"));
         Assert.True(VersionCmp.Satisfies("16.3.5", "<", "16.3.6"));
         Assert.False(VersionCmp.Satisfies("16.3.6", "<", "16.3.6"));
+    }
+    [Theory]
+    [InlineData("attacker markup \u2014 pure HTML reparse", "attacker markup: pure HTML reparse")]
+    [InlineData("a\u2014b", "a, b")]
+    [InlineData("versions 1\u20133", "versions 1-3")]
+    [InlineData("no dash here", "no dash here")]
+    [InlineData(null, "")]
+    public void PlainText_removes_em_and_en_dashes(string? raw, string expected)
+    {
+        Assert.Equal(expected, AdvisoryDb.PlainText(raw));
+    }
+
+    [Fact]
+    public void Every_catalogue_summary_is_shown_without_a_dash()
+    {
+        using var stream = typeof(AdvisoryDb).Assembly.GetManifestResourceStream("advisories.json");
+        Assert.NotNull(stream);
+        using var doc = System.Text.Json.JsonDocument.Parse(stream!);
+        var count = 0;
+        foreach (var product in doc.RootElement.GetProperty("products").EnumerateArray())
+        {
+            if (!product.TryGetProperty("vulns", out var vulns)) continue;
+            foreach (var v in vulns.EnumerateArray())
+            {
+                var shown = AdvisoryDb.PlainText(v.GetProperty("summary").GetString());
+                Assert.DoesNotContain('\u2014', shown);
+                Assert.DoesNotContain('\u2013', shown);
+                count++;
+            }
+        }
+        Assert.True(count > 1000, $"Only {count} summaries read; the catalogue looks wrong.");
     }
 }

@@ -1,12 +1,12 @@
 <!--
   CODEMAP FILE: tests/SiteCheck.Tests/SiteCheck.Tests.csproj
-  Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+  Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
   Role: xUnit test project referencing Core. No network to live origins in CI.
   Called by: dotnet test; tools/publish.ps1 should run tests first.
-  Calls: SiteCheck.Core.
+  Calls: SiteCheck.Core; SiteCheck.Desktop (ContrastPalette and the App resources); Avalonia.Headless runs the real Avalonia App without a window (AvaloniaDrawnTests).
   Invariants: Do not add tests that hit operationlockedin.com or LAN.
   Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-  Map: docs/CODEMAP.md — read that file first for the run/load graph.
+  Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 -->
 
 <Project Sdk="Microsoft.NET.Sdk">
@@ -21,6 +21,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="12.2.1" />
     <PackageReference Include="coverlet.collector" Version="10.1.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
@@ -32,7 +33,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Shared address parity table; the website keeps the same rows (see the file header). -->
+    <None Include="data\address-parity.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\SiteCheck.Core\SiteCheck.Core.csproj" />
+    <!-- The Avalonia app, for its high contrast palette (AvaloniaContrastTests). Avalonia runs on Windows, Linux and macOS. -->
+    <ProjectReference Include="..\..\src\SiteCheck.Desktop\SiteCheck.Desktop.csproj" />
   </ItemGroup>
 
 </Project>

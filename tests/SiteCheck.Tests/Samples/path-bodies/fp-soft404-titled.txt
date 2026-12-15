@@ -1,0 +1,1 @@
+<html><head><title>phpinfo()</title></head><body><h1>Not found</h1><p>The page phpinfo.php does not exist. Looking for PHP Version info?</p></body></html>

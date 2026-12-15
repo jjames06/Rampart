@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.Core/FixGuides.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
 // Role: Copyable how-to lines and when-to/when-not notes. Ensure() attaches a panel to every non-Present finding so Admin Not-found still explains itself.
 // Called by: Checker after Advice.Build. All three UIs render NextStep.Lines via FindingGuide.
 // Calls: EdgeProfile, hostname, stack booleans.
 // Invariants: How-to follows the advertised stack. Never tell a kit operator to create /account/sign-in. Never send Cloudflare steps to a Vercel-only origin.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 namespace SiteCheck.Core;
 
@@ -65,7 +65,12 @@ public static class FixGuides
             if (!already && OptionalUntilAdvised(f.Title)) continue;
             var existing = filled.FirstOrDefault(s => s.Related.Equals(f.Title, StringComparison.OrdinalIgnoreCase));
             IReadOnlyList<FixLine>? lines;
-            if (f.State == FindingState.Incomplete)
+            var publicFile = PublicFileLines(f, hostname);
+            if (publicFile != null)
+            {
+                lines = publicFile;
+            }
+            else if (f.State == FindingState.Incomplete)
             {
                 lines = Fallback(f, hostname, nextJs, wordpress);
             }
@@ -145,6 +150,43 @@ public static class FixGuides
     private static string HowToBody(Finding f) =>
         "The card above is the observation from this run. The lines below are the steps for this hostname only. Copy one line at a time. Do not paste passwords into Rampart.";
 
+    /// <summary>
+    /// security.txt and robots.txt cards that are not a plain miss: a redirect Rampart did not
+    /// follow (RFC 9116 and RFC 9309 both allow one), or a 401 or 403 (Not found, worded refused) on a file meant for everyone.
+    /// Null for every other card, which keeps its usual lines.
+    /// </summary>
+    private static IReadOnlyList<FixLine>? PublicFileLines(Finding f, string hostname)
+    {
+        var robots = f.Title.Equals("robots.txt", StringComparison.OrdinalIgnoreCase);
+        if (!robots && !f.Title.Equals("security.txt", StringComparison.OrdinalIgnoreCase)) return null;
+        var url = "https://" + hostname + (robots ? "/robots.txt" : "/.well-known/security.txt");
+        if (f.State == FindingState.Incomplete && f.Observation.Contains("does not follow redirects", StringComparison.Ordinal))
+        {
+            return new[]
+            {
+                L("Open this address in a browser and note where the Location in the card sends you.", url),
+                L(robots
+                    ? "If the redirect ends at a robots.txt you control, crawlers that follow RFC 9309 will use it and nothing needs to change."
+                    : "If the redirect ends at a security.txt on a domain you control, RFC 9116 allows it. Researchers are asked to check that it is yours before they trust it."),
+                L(robots
+                    ? "To remove any doubt, serve robots.txt directly at this address with HTTP 200."
+                    : "To remove any doubt, serve the file directly at this address with HTTP 200. RFC 9116 says the /.well-known/ copy is the one that counts.")
+            };
+        }
+        if (f.State == FindingState.NotFound && f.Observation.Contains("refused", StringComparison.Ordinal))
+        {
+            return new[]
+            {
+                L("This file is meant for everyone. A 401 or 403 usually comes from a sign-in wall, a firewall or a CDN rule in front of the whole site.", url),
+                L("Allow an anonymous GET of this one address in that rule, then run the check again."),
+                L(robots
+                    ? "If you do not want a robots.txt, let the address answer 404 instead of a refusal."
+                    : "If you do not publish a security contact, let the address answer 404 instead of a refusal.")
+            };
+        }
+        return null;
+    }
+
     private static IReadOnlyList<FixLine> Fallback(Finding f, string hostname, bool nextJs, bool wordpress)
     {
         var lines = new List<FixLine>
@@ -161,8 +203,9 @@ public static class FixGuides
         }
         if (f.State == FindingState.Incomplete)
         {
-            lines.Add(L("The network step did not finish. Confirm the hostname is public, that this computer can reach port 443, and that a firewall is not blocking Rampart."));
-            lines.Add(L("Run the check again after the host answers. A timeout is not proof the control is missing."));
+            lines.Add(L("The network step did not finish, or the host answered with a rate limit (HTTP 429), a server error (HTTP 5xx) or another status that proves nothing. When the card is about paths, it lists each path and what it answered."));
+            lines.Add(L("Confirm the hostname is public, that this computer can reach port 443, and that a firewall is not blocking Rampart."));
+            lines.Add(L("Run the check again later, after the host answers normally. A timeout or an error is not proof the control is missing or present."));
             return lines;
         }
         if (nextJs)

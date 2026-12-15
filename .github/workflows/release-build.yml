@@ -1,10 +1,10 @@
 # CODEMAP FILE: .github/workflows/release-build.yml
-# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.2
+# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.4
 # Role: Builds the release assets with tools/publish.ps1 on windows-latest, then runs a Windows launch smoke test of Rampart.exe. Uploads dist as an artifact.
-# Called by: GitHub Actions, manual run (workflow_dispatch) for a numbered release.
+# Called by: GitHub Actions, manual run (workflow_dispatch) from the release tag (vX.Y.Z) of a numbered release. The guard step stops the build when it was started from a branch, from a tag that does not match the version in src/SiteCheck.App/SiteCheck.App.csproj exactly (ordinal, case-sensitive, plain ASCII vX.Y.Z with no hidden characters), or from a tag whose commit is not on main. Older refs (release/1.9.2, v1.9.3 and older branches) carry this workflow without the guard, so start runs only from the new release tag.
 # Calls: actions/checkout, actions/setup-dotnet, tools/publish.ps1, actions/upload-artifact.
-# Invariants: Read-only token. This workflow never creates or edits a GitHub Release. The operator attaches the artifact files to the release by hand after checking them.
-# Sisters: ci.yml (tests and desktop builds on every push).
+# Invariants: Read-only token, not persisted in the checkout. One release build at a time; a new run waits and never cancels a running build. This workflow never creates or edits a GitHub Release. The operator attaches the artifact files to the release by hand after checking them.
+# Sisters: ci.yml (tests and desktop builds on every push), codeql.yml (code scanning).
 # Map: docs/CODEMAP.md
 name: Release build
 
@@ -14,11 +14,47 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history and every branch, so the guard can confirm the tag is on main.
+          fetch-depth: 0
+      - name: Release tag guard (run only from a tag that matches the project version)
+        shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if ($env:REF_TYPE -ne 'tag') {
+            throw "Start this workflow from a release tag such as v1.9.4, not from the branch '$env:REF_NAME'. Nothing was built."
+          }
+          [xml]$project = Get-Content -Raw src/SiteCheck.App/SiteCheck.App.csproj
+          $version = @($project.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
+          if (-not $version) { throw "Could not read <Version> from src/SiteCheck.App/SiteCheck.App.csproj. Nothing was built." }
+          # Plain ASCII vX.Y.Z only. [0-9] (not \d, which also matches other scripts' digits) and \z
+          # (not $, which also matches before a final newline).
+          if ($env:REF_NAME -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+\z') {
+            throw "Tag '$env:REF_NAME' is not a plain release tag of the form vX.Y.Z (letters v and digits only, no hidden characters). Nothing was built."
+          }
+          # Ordinal: the case-sensitive PowerShell operators compare by culture, which ignores invisible characters such as a
+          # soft hyphen or a zero-width space, so a look-alike tag matched. Ordinal is also case-sensitive.
+          if (-not [string]::Equals($env:REF_NAME, "v$version", [StringComparison]::Ordinal)) {
+            throw "Tag '$env:REF_NAME' does not match the project version $version (expected v$version). Nothing was built."
+          }
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE -ne 0) {
+            throw "Tag '$env:REF_NAME' points at a commit that is not on main. Tag the merged main commit and start the build from that tag. Nothing was built."
+          }
+          "Tag $env:REF_NAME matches project version $version and is on main."
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json

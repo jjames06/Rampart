@@ -2,7 +2,7 @@
 
 **Read-only public-surface assessment of a hostname you operate**
 
-Version **1.9.3**
+Version **1.9.4**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](#run-a-release-build)
@@ -31,7 +31,7 @@ It is not a penetration test, not a red-team engagement, and not a guarantee. Pa
 | Document | Topic |
 |----------|--------|
 | [docs/CODEMAP.md](docs/CODEMAP.md) | File-by-file map. Start here if you did not write this code. Every source file has a matching header. |
-| [docs/PRODUCT.md](docs/PRODUCT.md) | Honest product judgment: what 1.9.3 is, what it will not become |
+| [docs/PRODUCT.md](docs/PRODUCT.md) | Honest product judgment: what 1.9.4 is, what it will not become |
 | [Official site](https://www.operationlockedin.com/rampart) | Product home and download |
 | [docs/how-to-use.md](docs/how-to-use.md) | Permission boxes, states, How to fix this |
 | [docs/what-is-checked.md](docs/what-is-checked.md) | Every check and how it was gathered |
@@ -70,7 +70,7 @@ Check only hostnames you operate or for which you have written permission. Unaut
 
 The GitHub release contains `Rampart.exe` (Windows), testing zips for Linux and macOS, and `LICENSE`, `NOTICE`, and `THIRD-PARTY.md`. On Windows, double-click the executable. If Microsoft Defender SmartScreen shows **Windows protected your PC**, that is an unsigned-publisher warning, not a malware finding. Choose **More info**, then **Run anyway**, for a copy from this repository. Then tick the permission box, enter a hostname such as `www.example.com`, and choose **Check this hostname** or press Enter. Choose **Stop this check** or press Escape if you need to cancel.
 
-To build from source, install the .NET 10.0 SDK. It includes the runtime that runs the tests. `global.json` selects SDK 10.0.404 or any later 10.0 feature release. That line ships Roslyn 5.0 or newer.
+To build from source, install the .NET 10.0 SDK. It includes the runtime that runs the tests. `global.json` selects SDK 10.0.405 (which bundles the .NET 10.0.16 runtime, the December 8, 2026 security release) or any later 10.0 feature release. That line ships Roslyn 5.0 or newer.
 
 Avalonia 12 needs Roslyn 4.14.0.0 or newer for its XAML source generator, and the generator in the Avalonia 12 package was built against 4.14.0.0. SDK 8.0.428 ships Roslyn 4.11.0.0, so the generator does not load and a Release build of SiteCheck.Desktop reports missing `InitializeComponent` and named controls.
 
@@ -91,4 +91,4 @@ It will not crawl every URL, follow redirects, post credentials, download plugin
 
 ## Version
 
-This tree is Rampart 1.9.3. The User-Agent is `operation-locked-in-rampart/1.9.3`. Findings are grouped (needs attention first). Next steps name the stack they were written for. Lawful use: [docs/lawful-use.md](docs/lawful-use.md). Rebuild the local catalogue with `node tools\build-advisories.mjs` before a release that should pick up new Retire.js or GitHub Advisory ranges.
+This tree is Rampart 1.9.4. The User-Agent is `operation-locked-in-rampart/1.9.4`. Findings are grouped (needs attention first). Next steps name the stack they were written for. Lawful use: [docs/lawful-use.md](docs/lawful-use.md). Rebuild the local catalogue with `node tools\build-advisories.mjs` before a release that should pick up new Retire.js or GitHub Advisory ranges.

@@ -1,0 +1,1 @@
+<html><head><title>Why you should delete phpinfo() pages</title></head><body><article><p>A phpinfo() page shows PHP Version 8.3 in a table like this:</p><table><tr><td class="e">System </td><td class="v">Linux</td></tr></table></article></body></html>

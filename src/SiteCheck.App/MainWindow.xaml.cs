@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.App/MainWindow.xaml.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
 // Role: Windows WPF shell for Rampart.exe. Consent → Checker.RunAsync → FindingGuide → ReportProtect on save.
-// Called by: User. Enter runs, Escape cancels.
+// Called by: User. Enter in the hostname box or a permission box runs a check (ConsentFlow.EnterStartsCheck); Escape stops a running check.
 // Calls: SiteCheck.Core only for the actual check.
 // Invariants: Must stay in lockstep with Desktop and Maui (same cards, same how-to). Do not add Windows-only findings.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 using System.Diagnostics;
 using System.IO;
@@ -13,10 +13,13 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using SiteCheck.Core;
 
@@ -36,6 +39,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DarkTitleBar.Apply(this);
+        ConsentNote.Text = ConsentFlow.FirstUseNote;
         UpdateRunHint();
         HostBox.Focus();
     }
@@ -48,49 +52,95 @@ public partial class MainWindow : Window
             Cancel_Click(sender, e);
             return;
         }
-        if (e.Key == Key.Enter && RunButton.IsEnabled)
+        // Enter means Check this hostname only from the hostname box or a permission box.
+        // Everywhere else (Save report, Copy report, Open report, Stop this check, footer links)
+        // the focused control keeps its own Enter behaviour.
+        if (e.Key == Key.Enter && ConsentFlow.EnterStartsCheck(EnterTargetOf(), _runCts is not null))
         {
             e.Handled = true;
             Run_Click(sender, e);
         }
     }
 
-    private void Consent_Changed(object sender, RoutedEventArgs e) => UpdateRunEnabled();
+    private EnterTarget EnterTargetOf()
+    {
+        if (HostBox?.IsKeyboardFocusWithin == true) return EnterTarget.HostnameBox;
+        if (PermissionBox?.IsKeyboardFocusWithin == true || LawBox?.IsKeyboardFocusWithin == true) return EnterTarget.PermissionBox;
+        return EnterTarget.Other;
+    }
+
+    private void Consent_Changed(object sender, RoutedEventArgs e)
+    {
+        // Once the missing box is ticked, the "tick the first box" prompt is no longer true.
+        if (ConsentNote is not null && PermissionBox?.IsChecked == true && LawBox?.IsChecked == true
+            && ConsentNote.Text != ConsentFlow.ClearedNote)
+        {
+            ConsentNote.Text = ConsentFlow.FirstUseNote;
+        }
+        UpdateRunEnabled();
+    }
 
     private void Scope_Changed(object sender, RoutedEventArgs e) => UpdateRunEnabled();
 
     private void UpdateRunEnabled()
     {
         if (PermissionBox is null || LawBox is null || RunButton is null) return;
-        var ok = PermissionBox.IsChecked == true && LawBox.IsChecked == true && _runCts is null;
-        RunButton.IsEnabled = ok;
+        // The button stays pressable while no check runs, so a press can say what is missing
+        // (ConsentFlow.Decide is the gate). It is off only while a check is running.
+        RunButton.IsEnabled = _runCts is null;
         UpdateRunHint();
     }
 
     private void HostBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateRunHint();
 
     /// <summary>
-    /// Explains in plain words why the buttons are greyed out. Never changes the permission wording
-    /// and never enables anything. The consent boxes stay the only gate.
+    /// Says in plain words what each check needs. Text comes from ConsentFlow.Hint. Never changes
+    /// the permission wording and never runs anything. The consent boxes stay the only gate.
     /// </summary>
     private void UpdateRunHint()
     {
         if (RunHint is null || PermissionBox is null || LawBox is null || HostBox is null) return;
-        var parts = new List<string>();
-        if (_runCts is null)
+        var text = ConsentFlow.Hint(PermissionBox.IsChecked == true, LawBox.IsChecked == true, HostBox.Text, _report is not null, _runCts is not null);
+        RunHint.Text = text;
+        RunHint.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Asks screen readers to read a live region now. WPF does not raise LiveRegionChanged by
+    /// itself; it is queued after the text change (and after any focus retry, which runs at
+    /// Loaded priority) so Narrator does not drop it and reads the newly focused control first.
+    /// </summary>
+    private static void Announce(FrameworkElement element)
+    {
+        element.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
         {
-            var bothTicked = PermissionBox.IsChecked == true && LawBox.IsChecked == true;
-            if (!bothTicked && string.IsNullOrWhiteSpace(HostBox.Text))
-                parts.Add("Check this hostname is off until you enter a hostname and tick both permission boxes.");
-            else if (!bothTicked)
-                parts.Add("Check this hostname is off until you tick both permission boxes.");
-            else if (string.IsNullOrWhiteSpace(HostBox.Text))
-                parts.Add("Check this hostname is off until you enter a hostname.");
-            if (_report is null)
-                parts.Add("Copy report and Save report turn on after a check finishes.");
-        }
-        RunHint.Text = string.Join(" ", parts);
-        RunHint.Visibility = parts.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            var peer = UIElementAutomationPeer.FromElement(element) ?? UIElementAutomationPeer.CreatePeerForElement(element);
+            peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        });
+    }
+
+    /// <summary>
+    /// Announces with the given UIA live setting. Assertive interrupts the screen reader (Microsoft
+    /// Learn, AutomationLiveSetting), so it is kept for the answer to an unticked press; the note
+    /// after a check is polite, so it never cuts off the name of the box that just took focus.
+    /// </summary>
+    private static void Announce(FrameworkElement element, AutomationLiveSetting live)
+    {
+        AutomationProperties.SetLiveSetting(element, live);
+        Announce(element);
+    }
+
+    private void SetStatus(string text)
+    {
+        StatusText.Text = text;
+        Announce(StatusText);
+    }
+
+    /// <summary>Clears both boxes on purpose after a check. The note is set and announced by Run_Click after focus moves.</summary>
+    private void ClearConsentForNextCheck()
+    {
+        PermissionBox.IsChecked = false;
+        LawBox.IsChecked = false;
     }
 
     private CheckScope SelectedScope() =>
@@ -98,17 +148,24 @@ public partial class MainWindow : Window
 
     private async void Run_Click(object sender, RoutedEventArgs e)
     {
-        if (PermissionBox.IsChecked != true || LawBox.IsChecked != true)
+        var owner = PermissionBox.IsChecked == true;
+        var law = LawBox.IsChecked == true;
+        switch (ConsentFlow.Decide(owner, law, HostBox.Text))
         {
-            StatusText.Text = "Tick both permission boxes. Operation Locked In does not authorize use against a hostname without the operator's permission.";
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(HostBox.Text))
-        {
-            StatusText.Text = "Enter a public hostname such as www.example.com.";
-            HostBox.Focus();
-            return;
+            case StartDecision.NeedConsent:
+                // Do not silently do nothing: name the box and move keyboard focus to it.
+                // Shown once, in the note beside the boxes, and announced once. Assertive: it answers
+                // the press just made, and the box that takes focus has a long name.
+                // The status line keeps what it said before, so the sentence does not appear twice.
+                var missing = ConsentFlow.MissingConsentMessage(owner, law);
+                ConsentNote.Text = missing;
+                Announce(ConsentNote, AutomationLiveSetting.Assertive);
+                (owner ? LawBox : PermissionBox).Focus();
+                return;
+            case StartDecision.NeedHostname:
+                SetStatus(ConsentFlow.HostnameMissingMessage);
+                HostBox.Focus();
+                return;
         }
 
         _runCts?.Cancel();
@@ -117,6 +174,8 @@ public partial class MainWindow : Window
         var ct = _runCts.Token;
 
         SetBusy(true);
+        // The focused control was just turned off; move focus to Stop this check (WCAG 2.4.3).
+        MoveFocus(ConsentFlow.FocusWhenCheckStarts);
         StatusText.Text = "Resolving public Internet addresses.";
         SectionList.ItemsSource = null;
         NextList.ItemsSource = null;
@@ -127,9 +186,12 @@ public partial class MainWindow : Window
         _report = null;
 
         var progress = new Progress<string>(msg => StatusText.Text = msg);
+        var outcome = RunOutcome.Failed;
+        var hostText = HostBox.Text;
         try
         {
-            var report = await Checker.RunAsync(HostBox.Text, progress, ct, SelectedScope());
+            var report = await Checker.RunAsync(hostText, progress, ct, SelectedScope());
+            outcome = RunOutcome.Finished;
             _report = report;
             SectionList.ItemsSource = ToSections(report.Findings, report.NextSteps);
             if (report.NextSteps.Count > 0)
@@ -159,14 +221,17 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException)
         {
+            outcome = RunOutcome.Stopped;
             StatusText.Text = "The check was stopped. Nothing further was requested from the hostname.";
         }
         catch (CheckException ex)
         {
+            outcome = ConsentFlow.OutcomeForRefusal(hostText);
             StatusText.Text = ex.Message;
         }
         catch (Exception)
         {
+            outcome = RunOutcome.Failed;
             StatusText.Text = "The check did not finish. Confirm the hostname is public, that you have permission, and try again.";
         }
         finally
@@ -176,7 +241,57 @@ public partial class MainWindow : Window
             _runCts?.Dispose();
             _runCts = null;
             SetBusy(false);
+            // Per-check confirmation: every check that reached the network needs a fresh tick of
+            // both boxes. A refused hostname started nothing, so the boxes stay as they were.
+            if (ConsentFlow.ClearsConsent(outcome)) ClearConsentForNextCheck();
+            // The note fits what happened: cleared, or kept after a refused hostname.
+            ConsentNote.Text = ConsentFlow.NoteAfterCheck(outcome);
+            // Stop this check is now hidden. Move focus to the next step (the first box, or the
+            // hostname box after a refused hostname), then announce the status line and the note,
+            // both polite, so a screen reader reads the field it lands on first.
+            MoveFocus(ConsentFlow.FocusAfterCheck(outcome));
+            Announce(StatusText);
+            Announce(ConsentNote, AutomationLiveSetting.Polite);
         }
+    }
+
+    private UIElement FocusElement(FocusTarget target) => target switch
+    {
+        FocusTarget.StopButton => CancelButton,
+        FocusTarget.FirstPermissionBox => PermissionBox,
+        _ => HostBox,
+    };
+
+    /// <summary>
+    /// Moves keyboard focus to the target. A control that was just made visible may not take focus
+    /// until layout runs, so a refused move is tried once more after layout, and only if the
+    /// control is still visible and on by then.
+    /// </summary>
+    private void MoveFocus(FocusTarget target)
+    {
+        var element = FocusElement(target);
+        if (element.Focus()) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (element.IsVisible && element.IsEnabled) element.Focus();
+        });
+    }
+
+    private bool _bringingIntoView;
+
+    /// <summary>
+    /// When Tab (or a focus move) scrolls a control into view, scroll 12 px further on every side,
+    /// so the focus ring drawn 4 px outside the control is not cut off at the edge of the view.
+    /// </summary>
+    private void Content_RequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)
+    {
+        if (_bringingIntoView || e.TargetObject is not FrameworkElement target) return;
+        var area = e.TargetRect.IsEmpty ? new Rect(target.RenderSize) : e.TargetRect;
+        area.Inflate(12, 12);
+        e.Handled = true;
+        _bringingIntoView = true;
+        try { target.BringIntoView(area); }
+        finally { _bringingIntoView = false; }
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
@@ -280,7 +395,7 @@ public partial class MainWindow : Window
             var text = ReportProtect.LooksProtected(raw)
                 ? ReportProtect.UnprotectForCurrentWindowsUser(raw)
                 : raw;
-            ShowTextWindow("Saved report  ·  Rampart", text);
+            ShowTextWindow("Saved report  ·  Rampart", text, OpenButton);
             StatusText.Text = ReportProtect.LooksProtected(raw)
                 ? "Opened a file protected for this Windows user."
                 : "Opened a saved report. It is not a live check.";
@@ -301,21 +416,25 @@ public partial class MainWindow : Window
             .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
             .FirstOrDefault()?.InformationalVersion;
-        ShowTextWindow("About Rampart", SiteCheck.Core.AboutInfo.Text(info));
+        ShowTextWindow("About Rampart", SiteCheck.Core.AboutInfo.Text(info), sender as IInputElement);
     }
 
     private void Lawful_Click(object sender, RoutedEventArgs e)
     {
-        ShowTextWindow("Lawful use  ·  Rampart", LoadEmbedded("LAWFUL-USE.md") ?? LoadEmbedded("lawful-use.md") ?? "See docs/lawful-use.md in the repository.");
+        ShowTextWindow("Lawful use  ·  Rampart", LoadEmbedded("LAWFUL-USE.md") ?? LoadEmbedded("lawful-use.md") ?? "See docs/lawful-use.md in the repository.", sender as IInputElement);
     }
 
     private void Licence_Click(object sender, RoutedEventArgs e)
     {
         var text = LoadLicenceText();
-        ShowTextWindow("Licence and warranty  ·  Rampart", text);
+        ShowTextWindow("Licence and warranty  ·  Rampart", text, sender as IInputElement);
     }
 
-    private void ShowTextWindow(string title, string text)
+    /// <summary>
+    /// Shows text in a modal window. Escape closes it, and focus goes back to the button that
+    /// opened it (WCAG 2.4.3), not to the top of the main window.
+    /// </summary>
+    private void ShowTextWindow(string title, string text, IInputElement? opener)
     {
         var window = new Window
         {
@@ -325,9 +444,10 @@ public partial class MainWindow : Window
             Height = 640,
             MinWidth = 520,
             MinHeight = 400,
-            Background = (Brush)FindResource("NavyBrush"),
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
+        // Resource references, not copies, so a Windows contrast theme reaches this window live (ContrastTheme).
+        window.SetResourceReference(BackgroundProperty, "NavyBrush");
         var box = new System.Windows.Controls.TextBox
         {
             Text = text,
@@ -335,16 +455,33 @@ public partial class MainWindow : Window
             TextWrapping = TextWrapping.Wrap,
             AcceptsReturn = true,
             BorderThickness = new Thickness(0),
-            Background = (Brush)FindResource("Navy900Brush"),
-            Foreground = (Brush)FindResource("TextBrush"),
             FontFamily = new FontFamily("Consolas"),
             FontSize = 12,
             Padding = new Thickness(20),
-            VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto
+            VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
+            // The text fills the window, so the app focus ring is drawn just inside it, and the
+            // caret shows where keyboard reading starts.
+            FocusVisualStyle = (Style)FindResource("KeyboardFocusRingInset"),
+            IsReadOnlyCaretVisible = true,
         };
+        box.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "Navy900Brush");
+        box.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "TextBrush");
+        box.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "TealBrush");
         window.Content = box;
+        // Without this, UI Automation named the window after its whole text (a screen reader
+        // would start reading the licence as the window name). Name it after its title.
+        AutomationProperties.SetName(window, title);
+        AutomationProperties.SetName(box, title);
+        window.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            e.Handled = true;
+            window.Close();
+        };
+        window.Loaded += (_, _) => box.Focus();
         DarkTitleBar.Apply(window);
         window.ShowDialog();
+        opener?.Focus();
     }
 
     private void Email_Click(object sender, RoutedEventArgs e)
@@ -414,47 +551,59 @@ public partial class MainWindow : Window
         }
     }
 
-    private static List<FindingSectionView> ToSections(IReadOnlyList<Finding> findings, IReadOnlyList<NextStep> nextSteps)
+    internal static List<FindingSectionView> ToSections(IReadOnlyList<Finding> findings, IReadOnlyList<NextStep> nextSteps)
     {
         var sections = new List<FindingSectionView>();
         FindingState? last = null;
-        foreach (var f in findings.OrderBy(x => ReportText.Rank(x.State)))
+        var ordered = findings.OrderBy(x => ReportText.Rank(x.State)).ToArray();
+        // Cards that share a title (one "Sign-in redirect" card per path, for example) get their
+        // position in the Copy button names, so every accessible name stays unique.
+        var repeats = ordered.GroupBy(x => x.Title).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+        var seen = new Dictionary<string, int>();
+        foreach (var f in ordered)
         {
             if (last != f.State)
             {
                 sections.Add(new FindingSectionView { Title = ReportText.SectionName(f.State) });
                 last = f.State;
             }
-            sections[^1].Cards.Add(ToView(f, FindingGuide.For(f, nextSteps)));
+            int? card = null;
+            if (repeats.Contains(f.Title)) card = seen[f.Title] = seen.GetValueOrDefault(f.Title) + 1;
+            sections[^1].Cards.Add(ToView(f, FindingGuide.For(f, nextSteps), card));
         }
         return sections;
     }
 
-    private static FindingView ToView(Finding f, NextStep? step)
+    /// <summary>
+    /// The colour group of a finding's label and rail: Present (teal), Attention (amber, also used
+    /// for Not found) or Incomplete (muted). The card template picks the named brush for the group
+    /// with DynamicResource, so a Windows contrast theme reaches cards already on screen.
+    /// </summary>
+    internal static string StateKindOf(FindingState state) => state switch
     {
-        var teal = (Brush)Application.Current.Resources["TealBrush"];
-        var muted = (Brush)Application.Current.Resources["MutedBrush"];
-        var amber = (Brush)Application.Current.Resources["AmberBrush"];
-        var incomplete = (Brush)Application.Current.Resources["RailIncomplete"];
-        var (labelBrush, rail) = f.State switch
-        {
-            FindingState.Present => (teal, (Brush)Application.Current.Resources["RailPresent"]),
-            FindingState.NotFound => (amber, (Brush)Application.Current.Resources["RailAttention"]),
-            FindingState.Attention => (amber, (Brush)Application.Current.Resources["RailAttention"]),
-            _ => (muted, incomplete)
-        };
+        FindingState.Present => "Present",
+        FindingState.NotFound or FindingState.Attention => "Attention",
+        _ => "Incomplete"
+    };
+
+    private static FindingView ToView(Finding f, NextStep? step, int? card = null)
+    {
         var hasFix = FindingGuide.ShowsHowTo(f, step);
         var hasWhen = FindingGuide.ShowsWhen(step);
         var lines = new List<FixLineView>();
         if (hasFix && step!.Lines != null)
         {
+            var number = 0;
             foreach (var line in step.Lines)
             {
+                number++;
                 var hasCopy = !string.IsNullOrWhiteSpace(line.Copy);
                 lines.Add(new FixLineView
                 {
                     Text = line.Text,
                     Copy = line.Copy ?? "",
+                    CopyName = FindingGuide.CopyName(f.Title, number, line, card),
+                    CopyHelp = FindingGuide.CopyHelp(line),
                     CopyVisibility = hasCopy ? Visibility.Visible : Visibility.Collapsed
                 });
             }
@@ -463,8 +612,7 @@ public partial class MainWindow : Window
         {
             Title = f.Title,
             State = ReportText.StateLabel(f.State),
-            StateBrush = labelBrush,
-            AccentBrush = rail,
+            StateKind = StateKindOf(f.State),
             Observation = f.Observation,
             Method = f.Method,
             Caveat = f.Caveat,
@@ -484,6 +632,10 @@ public sealed class FixLineView
 {
     public string Text { get; set; } = "";
     public string Copy { get; set; } = "";
+    /// <summary>Accessible name of this line's Copy button (FindingGuide.CopyName); the visible label stays "Copy".</summary>
+    public string CopyName { get; set; } = "";
+    /// <summary>Accessible help text of this line's Copy button (FindingGuide.CopyHelp).</summary>
+    public string CopyHelp { get; set; } = "";
     public Visibility CopyVisibility { get; set; } = Visibility.Collapsed;
 }
 
@@ -497,8 +649,8 @@ public sealed class FindingView
 {
     public string Title { get; set; } = "";
     public string State { get; set; } = "";
-    public Brush StateBrush { get; set; } = Brushes.White;
-    public Brush AccentBrush { get; set; } = Brushes.White;
+    /// <summary>Present, Attention or Incomplete (<see cref="MainWindow.StateKindOf"/>).</summary>
+    public string StateKind { get; set; } = "Incomplete";
     public string Observation { get; set; } = "";
     public string Method { get; set; } = "";
     public string Caveat { get; set; } = "";

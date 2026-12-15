@@ -1,0 +1,69 @@
+# CODEMAP FILE: .github/workflows/codeql.yml
+# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.4
+# Role: CodeQL code scanning with the security-extended query suite. C# is built by hand (dotnet build SiteCheck.sln) on windows-latest so the WPF app, XAML-generated code and Avalonia source-generated code are all compiled and extracted. GitHub Actions workflows are scanned without a build.
+# Called by: GitHub Actions (push to main, pull requests to main, weekly schedule, manual run).
+# Calls: actions/checkout, actions/setup-dotnet, github/codeql-action init/analyze, dotnet build.
+# Invariants: Top-level token is read-only. Only the analyze job gets security-events: write, to upload results. No live network against customer hosts. Never builds src/SiteCheck.Maui (not in SiteCheck.sln; needs MAUI workloads).
+# Sisters: ci.yml (tests and builds), release-build.yml (manual release assets).
+# Map: docs/CODEMAP.md
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Mondays 07:17 UTC. Off the hour to avoid the top-of-hour queue.
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: csharp
+            build-mode: manual
+            os: windows-latest
+          - language: actions
+            build-mode: none
+            os: ubuntu-latest
+    steps:
+      # v7.0.1. SHA pin, not a floating tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # v6.1.0. global.json installs the .NET 10.0 SDK.
+      - if: matrix.language == 'csharp'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # v4.39.6. SHA pin, not a floating tag.
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+      # The CodeQL tracer reads each new compiler process, so the shared compiler server is turned off
+      # and every project is compiled again rather than reused from up-to-date outputs.
+      - if: matrix.build-mode == 'manual'
+        name: Build SiteCheck.sln for CodeQL
+        run: dotnet build SiteCheck.sln -c Release --nologo --no-incremental -p:UseSharedCompilation=false
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: "/language:${{ matrix.language }}"

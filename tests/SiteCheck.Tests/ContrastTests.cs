@@ -1,11 +1,11 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/ContrastTests.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
 // Role: Guards WCAG AA contrast for the app palette, including the greyed-out (disabled) states.
 // Called by: dotnet test.
 // Calls: nothing outside the test project. Reads src/SiteCheck.App/App.xaml as text.
 // Invariants: Do not add tests that hit operationlockedin.com or LAN.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 using System.Globalization;
 
@@ -75,7 +75,9 @@ public class ContrastTests
         {
             var start = xaml.IndexOf($"x:Key=\"{style}\"", StringComparison.Ordinal);
             Assert.True(start >= 0, style);
-            var end = xaml.IndexOf("</Style>", start, StringComparison.Ordinal);
+            // The button style holds a nested TextBlock style, so it ends at the next keyed style, not the first </Style>.
+            var next = xaml.IndexOf("<Style x:Key=", start, StringComparison.Ordinal);
+            var end = next >= 0 ? next : xaml.Length;
             var body = xaml[start..end];
             var disabled = body.IndexOf("Property=\"IsEnabled\" Value=\"False\"", StringComparison.Ordinal);
             Assert.True(disabled >= 0, $"{style} has no disabled state");

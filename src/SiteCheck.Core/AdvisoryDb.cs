@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.Core/AdvisoryDb.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
 // Role: Load embedded data/advisories.json and match advertised product versions against ranges.
 // Called by: Checker via CveCatalog facade. Built at release by tools/build-advisories.mjs.
 // Calls: VersionCmp.
 // Invariants: Runtime never calls NVD, OSV, or GitHub. Catalogue is Apache-2.0 Retire.js + CC BY 4.0 GHSA ranges. Embedded resource LogicalName advisories.json.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 using System.Reflection;
 using System.Text.Json;
@@ -116,7 +116,7 @@ public static class AdvisoryDb
                         new CveCatalog.Entry(
                             product.Name,
                             vuln.Id,
-                            vuln.Summary,
+                            PlainText(vuln.Summary),
                             vuln.Source,
                             _ => true),
                         hint));
@@ -125,6 +125,22 @@ public static class AdvisoryDb
             }
         }
         return hits;
+    }
+
+    /// <summary>
+    /// Advisory summaries come from third-party databases and sometimes contain em or en dashes.
+    /// Operation Locked In copy never shows those characters, so they are replaced for display
+    /// (" \u2014 " becomes ": ", any other dash becomes a comma or a hyphen). The catalogue file
+    /// itself is generated and not hand-edited.
+    /// </summary>
+    public static string PlainText(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return "";
+        return text
+            .Replace(" \u2014 ", ": ", StringComparison.Ordinal)
+            .Replace("\u2014", ", ", StringComparison.Ordinal)
+            .Replace(" \u2013 ", " - ", StringComparison.Ordinal)
+            .Replace("\u2013", "-", StringComparison.Ordinal);
     }
 
     private static bool RangeHit(string version, VulnDto vuln)

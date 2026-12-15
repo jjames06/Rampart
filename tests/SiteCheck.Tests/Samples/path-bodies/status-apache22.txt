@@ -1,0 +1,8 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<html><head>
+<title>Apache Status</title>
+</head><body>
+<h1>Apache Server Status for example.com</h1>
+
+<dl><dt>Server Version: Apache/2.2.34 (Unix)</dt>
+</dl>

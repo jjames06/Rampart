@@ -18,7 +18,7 @@ Rampart is a read-only checker for a hostname the operator confirms they may tes
 
 ## What the program must not do
 
-- Contact loopback, RFC 1918, link-local, CGNAT, documentation, multicast, unique-local, discard, local-use NAT64, or IPv4 that is only reachable by embedding it in well-known NAT64 or 6to4
+- Contact loopback, RFC 1918, link-local, CGNAT, benchmarking, documentation, multicast, reserved or broadcast IPv4, or any IPv6 address outside global unicast 2000::/3. Inside 2000::/3 it also refuses 2001::/23 (including Teredo), 2001:db8::/32, 2002::/16 (6to4) and 3fff::/20. Every IPv6 form that carries an IPv4 address (mapped, compatible, translated, NAT64, 6to4) is refused whatever IPv4 it carries, and so is any address with a zone id. Text that is not a plain address is refused, never allowed
 - Follow redirects
 - Request plugin zip files, xmlrpc.php, or version.php
 - Crawl, follow redirects, or POST credentials
@@ -26,7 +26,7 @@ Rampart is a read-only checker for a hostname the operator confirms they may tes
 - Upload reports
 - Scrape the National Vulnerability Database live
 
-Sockets are pinned to the resolved public address so a later DNS change cannot send the HTTP client onto a private network. TXT names cannot be used to inject resolver arguments; DnsClient is given a parsed name, not a shell string.
+Sockets are pinned to the resolved public address so a later DNS change cannot send the HTTP client onto a private network, and the address is checked again just before each socket opens. The address rules match the company website's site check; both are tested against the same table (`tests/SiteCheck.Tests/data/address-parity.tsv`). TXT names cannot be used to inject resolver arguments; DnsClient is given a parsed name, not a shell string.
 
 Unauthorized use of a computer system can be an offence in Canada (Criminal Code section 342.1) and under similar laws elsewhere. See `docs/lawful-use.md`. Operation Locked In does not authorize use without the operator's permission. This program does not send exploit traffic.
 

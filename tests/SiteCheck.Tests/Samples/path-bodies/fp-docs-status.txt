@@ -1,0 +1,1 @@
+<html><head><title>mod_status - Apache HTTP Server</title></head><body><h1>Apache Module mod_status</h1><p>The page title is "Apache Status" and the heading reads "Apache Server Status for" your host, then Server Version: ...</p></body></html>

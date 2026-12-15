@@ -1,0 +1,37 @@
+<!--
+  CODEMAP FILE: tests/SiteCheck.App.Tests/SiteCheck.App.Tests.csproj
+  Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+  Role: Windows-only xUnit tests that load the real WPF app (App.xaml resources and MainWindow) on an STA thread, with a Windows contrast theme simulated through ContrastTheme.Apply.
+  Called by: dotnet test on Windows (CI windows job, tools/publish.ps1). Not run on Linux: WPF needs Windows.
+  Calls: SiteCheck.App (InternalsVisibleTo), SiteCheck.Core.
+  Invariants: No network. Never changes this PC's theme, colours or settings: the contrast theme is simulated in the app's own resources only.
+  Map: docs/CODEMAP.md. Read that file first for the run/load graph.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="10.1.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SiteCheck.App\SiteCheck.App.csproj" />
+    <ProjectReference Include="..\..\src\SiteCheck.Core\SiteCheck.Core.csproj" />
+  </ItemGroup>
+
+</Project>

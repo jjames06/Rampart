@@ -1,11 +1,11 @@
 # CODEMAP FILE: tools/publish.ps1
-# Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
-# Role: Publish Rampart.exe + linux/osx zips into dist/, SHA256SUMS, copy docs. Does not bump 1.9.3.
+# Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+# Role: Publish Rampart.exe + linux/osx zips into dist/, SHA256SUMS, copy docs. Does not bump 1.9.4.
 # Called by: Operator on this Windows PC after dotnet test.
 # Calls: dotnet publish App and Desktop. Optional sign-windows.ps1.
 # Invariants: Unsigned EXE is acceptable. Do not pay for Authenticode unless asked. Copy dist/Rampart.exe to Desktop for Jesse to run.
 # Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-# Map: docs/CODEMAP.md — read that file first for the run/load graph.
+# Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $dotnet = "C:\Program Files\dotnet\dotnet.exe"
@@ -13,6 +13,8 @@ if (-not (Test-Path $dotnet)) { $dotnet = "dotnet" }
 Set-Location $root
 & $dotnet test tests\SiteCheck.Tests\SiteCheck.Tests.csproj -c Release --nologo
 if ($LASTEXITCODE -ne 0) { throw "Tests failed." }
+& $dotnet test tests\SiteCheck.App.Tests\SiteCheck.App.Tests.csproj -c Release --nologo
+if ($LASTEXITCODE -ne 0) { throw "Windows app tests failed." }
 $out = Join-Path $root "dist"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out | Out-Null

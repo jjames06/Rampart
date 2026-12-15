@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.App/DarkTitleBar.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
 // Role: Makes the Windows title bar match the dark app instead of showing a white bar above dark content.
 // Called by: MainWindow and the text windows it opens (About, Lawful use, Licence, Saved report).
 // Calls: dwmapi DwmSetWindowAttribute only. No registry writes, no settings changed.
 // Invariants: Cosmetic only. Every call is best effort: on a Windows build that lacks an attribute the title bar simply stays as Windows draws it.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -42,12 +42,36 @@ internal static class DarkTitleBar
         if (new WindowInteropHelper(window).Handle != IntPtr.Zero) ApplyNow(window);
     }
 
+    /// <summary>Applies or clears the custom title bar after a contrast theme change.</summary>
+    public static void Refresh(Window window)
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763)) return;
+        if (new WindowInteropHelper(window).Handle != IntPtr.Zero) ApplyNow(window);
+    }
+
+    // DWMWA_COLOR_DEFAULT: Windows draws its own caption, text and border colour.
+    private const int ColorDefault = unchecked((int)0xFFFFFFFF);
+
     private static void ApplyNow(Window window)
     {
         try
         {
             var hwnd = new WindowInteropHelper(window).Handle;
             if (hwnd == IntPtr.Zero) return;
+            if (SystemParameters.HighContrast)
+            {
+                // A contrast theme: let Windows draw the title bar in the user's own colours.
+                var off = 0;
+                DwmSetWindowAttribute(hwnd, DwmaUseImmersiveDarkMode, ref off, sizeof(int));
+                if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
+                var reset = ColorDefault;
+                DwmSetWindowAttribute(hwnd, DwmaCaptionColor, ref reset, sizeof(int));
+                reset = ColorDefault;
+                DwmSetWindowAttribute(hwnd, DwmaTextColor, ref reset, sizeof(int));
+                reset = ColorDefault;
+                DwmSetWindowAttribute(hwnd, DwmaBorderColor, ref reset, sizeof(int));
+                return;
+            }
             var on = 1;
             if (DwmSetWindowAttribute(hwnd, DwmaUseImmersiveDarkMode, ref on, sizeof(int)) != 0)
                 DwmSetWindowAttribute(hwnd, DwmaUseImmersiveDarkModeBefore20H1, ref on, sizeof(int));

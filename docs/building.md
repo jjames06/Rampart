@@ -1,6 +1,6 @@
 # Building Rampart
 
-Install the 64-bit .NET 10.0 SDK. It includes the runtime that runs the tests and `SiteCheck.Desktop`. `global.json` selects SDK 10.0.404 or any later 10.0 feature release. Avalonia 12 generates the desktop window with a source generator built against Roslyn 4.14.0.0. The .NET 10.0 SDK ships Roslyn 5.0 or newer, so the generator runs. The projects target net10.0.
+Install the 64-bit .NET 10.0 SDK. It includes the runtime that runs the tests and `SiteCheck.Desktop`. `global.json` selects SDK 10.0.405 (which bundles the .NET 10.0.16 runtime, the December 8, 2026 security release) or any later 10.0 feature release. Avalonia 12 generates the desktop window with a source generator built against Roslyn 4.14.0.0. The .NET 10.0 SDK ships Roslyn 5.0 or newer, so the generator runs. The projects target net10.0.
 
 A `Microsoft.Net.Compilers.Toolset` package can swap in a newer compiler for one project. `global.json` covers the desktop program, the tests, and CI, and the `dotnet` host stops with an SDK message when the installed compiler is older than the generators require. The .NET 9 SDK is out of support. The pin stays on the .NET 10.0 line, which is the supported SDK that meets the compiler requirement.
 
@@ -25,7 +25,7 @@ The executable is self-contained. The person who runs it does not install the .N
 
 Do not enable `PublishTrimmed`. Trimming has broken WPF resource lookup on this project before. Compression of the single file stays on so the download stays a reasonable size. SmartScreen is about Authenticode, not that flag.
 
-After the EXE is named `Rampart.exe`, `tools\sign-windows.ps1` Authenticode-signs it when `RAMPART_SIGN_PFX` or a Code Signing certificate is present. Keep the product version at 1.9.3 when you only add a signature. Full notes: [signing.md](signing.md).
+After the EXE is named `Rampart.exe`, `tools\sign-windows.ps1` Authenticode-signs it when `RAMPART_SIGN_PFX` or a Code Signing certificate is present. Keep the product version at 1.9.4 when you only add a signature. Full notes: [signing.md](signing.md).
 
 ## User interfaces
 
@@ -45,18 +45,27 @@ dotnet publish src\SiteCheck.Desktop\SiteCheck.Desktop.csproj -c Release -r osx-
 dotnet publish src\SiteCheck.Desktop\SiteCheck.Desktop.csproj -c Release -r osx-arm64 --self-contained true -o dist\osx-arm64
 ```
 
-`tools\publish.ps1` also writes those folders. Zip each folder with `LICENSE`, `NOTICE`, `THIRD-PARTY.md`, `LICENSE.MOBILE`, `how-to-use.md`, `lawful-use.md`, and `TESTING.txt`, then attach `Rampart-linux-x64.zip`, `Rampart-osx-arm64.zip`, and `Rampart-osx-x64.zip` to the v1.9.3 release. Notarize macOS copies with a Developer ID before you treat them as a finished Mac distribution. Store steps: [stores/SUBMIT.md](stores/SUBMIT.md).
+`tools\publish.ps1` also writes those folders. Zip each folder with `LICENSE`, `NOTICE`, `THIRD-PARTY.md`, `LICENSE.MOBILE`, `how-to-use.md`, `lawful-use.md`, and `TESTING.txt`, then attach `Rampart-linux-x64.zip`, `Rampart-osx-arm64.zip`, and `Rampart-osx-x64.zip` to the v1.9.4 release. Notarize macOS copies with a Developer ID before you treat them as a finished Mac distribution. Store steps: [stores/SUBMIT.md](stores/SUBMIT.md).
 
 ## Tests
 
-Unit tests cover hostname parsing (including international names and userinfo stripping), private-address refusal (including NAT64 and 6to4 embeddings), cookie flag reading that does not split on Expires commas, HSTS `max-age=0` and short max-age, DMARC `p=none`, SPF `+all`, TLS cipher helpers, homepage tabnabbing and http forms, advice that does not invent header fixes when HTTPS never finished, fingerprints (including Next.js from `/_next/static`), and the CVE catalogue.
+Unit tests cover hostname parsing (including international names and userinfo stripping), private and special-purpose address refusal (the shared address parity table, including every IPv4-in-IPv6 form), cookie flag reading that does not split on Expires commas, HSTS `max-age=0` and short max-age, DMARC `p=none`, SPF `+all`, TLS cipher helpers, homepage tabnabbing and http forms, advice that does not invent header fixes when HTTPS never finished, fingerprints (including Next.js from `/_next/static`), and the CVE catalogue.
 
 ```
 dotnet test tests\SiteCheck.Tests\SiteCheck.Tests.csproj -c Release
 ```
 
+## Release checklist
+
+The release build (`.github/workflows/release-build.yml`) runs only by hand and never creates or edits a GitHub release.
+
+1. Merge the release pull request into `main`, then create the tag `vX.Y.Z` (lower-case `v`, matching `<Version>` in `src/SiteCheck.App/SiteCheck.App.csproj`) on that merged `main` commit.
+2. Start **Release build** from the tag `vX.Y.Z`, not from a branch. Before you use the artifact, open the run and confirm its ref shows the tag `vX.Y.Z`. The guard step stops a run from a branch, from a tag that is not plain `vX.Y.Z` (ASCII digits, no hidden characters such as a soft hyphen or zero-width space), from a tag that does not match the version exactly (compared character by character), or from a tag whose commit is not on `main`. Type the tag; do not paste it from a document.
+3. Start runs only from the new tag. Older refs (`release/1.9.2`, the tag `v1.9.3` and older branches) still carry this workflow without the guard, so a run started from one of them would build without these checks.
+4. Check the artifact files and `SHA256SUMS.txt`, attach them to the new release by hand, and publish the customer changelog and the website What's new at the same time. Never replace a file on a published release.
+
 ## Signing
 
-The grey **Windows protected your PC** box is Microsoft Defender SmartScreen (unrecognized publisher), not a Defender malware finding. A Defender scan of `Rampart.exe` reports no threats. The public 1.9.3 EXE was `NotSigned`.
+The grey **Windows protected your PC** box is Microsoft Defender SmartScreen (unrecognized publisher), not a Defender malware finding. A Defender scan of `Rampart.exe` reports no threats. Every published Rampart EXE so far (up to 1.9.4) is `NotSigned`.
 
-Sign with an OV/EV Authenticode certificate or Microsoft Trusted Signing, then replace the v1.9.3 `Rampart.exe` asset. Until that certificate is on this PC, `tools\sign-windows.ps1` warns and the handbook still says **More info**, then **Run anyway**. See [signing.md](signing.md).
+Sign with an OV/EV Authenticode certificate or Microsoft Trusted Signing, then publish the signed `Rampart.exe` as the next version (never replace a file on a published release). Until that certificate is on this PC, `tools\sign-windows.ps1` warns and the handbook still says **More info**, then **Run anyway**. See [signing.md](signing.md).

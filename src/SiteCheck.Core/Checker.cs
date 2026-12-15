@@ -1,15 +1,16 @@
 // CODEMAP FILE: src/SiteCheck.Core/Checker.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
 // Role: Orchestrator for one permissioned run. Parse host, resolve public A/AAAA, pin sockets, TLS leaf, parallel HEAD/GET and DNS, fingerprint, catalogue match, allowlisted extra GETs, then Advice + FixGuides.
 // Called by: SiteCheck.App.MainWindow, SiteCheck.Desktop.MainWindow, SiteCheck.Maui.MainPage. Never call from a background service without the two consent boxes.
 // Calls: Hostname, PrivateIp, HeaderFacts, TlsFacts, HtmlSurface, LoginSurface, ExposedSurface, PeopleSoftSurface, EnterpriseSurface, HostPair, EdgeSurface, Fingerprint, AdvisoryDb, DnsTxt, Advice, FixGuides.
-// Invariants: GET/HEAD only. Redirects off. Sockets pinned to a remaining public IP. Body cap 256 KiB. Timeout 8s. UA must stay operation-locked-in-rampart/1.9.3 until a numbered release. No exploit payloads, no POST, no private RFC1918/CGNAT.
+// Invariants: GET/HEAD only. Redirects off. Sockets pinned to a remaining public IP. Body cap 256 KiB. Timeout 8s. UA must stay operation-locked-in-rampart/1.9.4 until a numbered release. No exploit payloads, no POST, no private RFC1918/CGNAT.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 using System.Net;
 using System.Net.Http;
 using System.Net.Security;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography;
@@ -24,14 +25,14 @@ namespace SiteCheck.Core;
 /// Downstream: Hostname, PrivateIp, Fingerprint, AdvisoryDb, LoginSurface,
 /// ExposedSurface, PeopleSoftSurface, EnterpriseSurface, HostPair, EdgeSurface, HtmlSurface, Advice, FixGuides.
 /// Invariants: redirects off, sockets pinned to a public IP, GET/HEAD only, bodies capped,
-/// no exploit payloads. User-Agent must stay operation-locked-in-rampart/1.9.3 until a numbered release.
+/// no exploit payloads. User-Agent must stay operation-locked-in-rampart/1.9.4 until a numbered release.
 /// </summary>
 public static class Checker
 {
     public const int TimeoutMs = 8000;
     public const int MaxTlsAttempts = 3;
     public const int MaxBodyBytes = 256 * 1024;
-    public const string UserAgent = "operation-locked-in-rampart/1.9.3";
+    public const string UserAgent = "operation-locked-in-rampart/1.9.4";
 
     private static readonly string[] HeaderNames =
     {
@@ -88,15 +89,20 @@ public static class Checker
             ?? throw new CheckException("Use a public hostname such as example.com. Do not enter an IP address, localhost, or a home network name.");
 
         progress?.Report("Resolving public Internet addresses.");
-        var publicIps = await ResolvePublicAsync(hostname, cancellationToken);
+        var lookup = await ResolveAsync(hostname, cancellationToken);
+        var publicIps = lookup.Public;
         if (publicIps.Count == 0)
         {
-            throw new CheckException("That hostname has no public Internet address, or it only points at a private address. This program does not contact private networks.");
+            throw new CheckException(NoPublicAddressMessage(lookup.Outcome));
         }
 
         var orderedIps = publicIps
             .OrderBy(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 0 : 1)
             .ToArray();
+
+        // Read this computer's proxy setting off the calling (UI) thread: Windows can wait on WPAD
+        // or PAC discovery here. It runs while TLS opens, and Stop this check still cancels the wait.
+        var proxyTask = ProxySetForAsync(hostname, cancellationToken);
 
         progress?.Report("Opening TLS on a public address.");
         IPAddress? workingIp = null;
@@ -112,7 +118,16 @@ public static class Checker
                 break;
             }
         }
+        var proxySet = await proxyTask;
         var ip = workingIp ?? orderedIps[0];
+        // With a proxy set and no direct HTTPS answer, port 80 is tried first, and the check stops
+        // if the site does not answer it either (Port80StepAsync). Otherwise port 80 runs with the
+        // other probes below. Either way port 80 is asked once.
+        var http80Task = await Port80StepAsync(
+            httpsAnswered: workingIp is not null,
+            proxySet,
+            () => ProbeHttpPort80Async(hostname, ip, proxySet, cancellationToken),
+            progress);
 
         progress?.Report("Reading HTTPS headers, the homepage, mail records, nameservers, and HTTP on port 80.");
         var httpTask = ProbeHttpsAsync(hostname, ip, cancellationToken);
@@ -121,7 +136,6 @@ public static class Checker
         var dmarcTask = LookupDmarcAsync(hostname, cancellationToken);
         var mxTask = LookupMxAsync(hostname, cancellationToken);
         var nsTask = LookupNsAsync(hostname, cancellationToken);
-        var http80Task = ProbeHttpPort80Async(hostname, ip, cancellationToken);
         await Task.WhenAll(httpTask, pageTask, spfTask, dmarcTask, mxTask, nsTask, http80Task);
 
         var http = await httpTask;
@@ -354,6 +368,10 @@ public static class Checker
             "Unauthorized use of a computer system can be an offence in Canada (Criminal Code section 342.1). Operation Locked In does not authorize use without the operator's permission.",
             "This program is not legal advice. Paid website work still begins after a written quote."
         };
+        // TLS can fail on every attempt and the HTTPS HEAD or homepage GET still answer a moment
+        // later; then HTTPS did answer, and the note must not say it did not.
+        var proxyLimit = ProxyLimitFor(proxySet, HttpsAnsweredDirectly(workingIp is not null, http, page));
+        if (proxyLimit is not null) limits.Add(proxyLimit);
         return new CheckReport(
             hostname,
             DateTimeOffset.UtcNow,
@@ -365,19 +383,144 @@ public static class Checker
             LawfulUse.Record(scope, DateTimeOffset.UtcNow));
     }
 
-    private static async Task<IReadOnlyList<IPAddress>> ResolvePublicAsync(string hostname, CancellationToken ct)
+    /// <summary>Why a hostname gave no address Rampart may contact.</summary>
+    public enum LookupOutcome
+    {
+        /// <summary>At least one public address remained.</summary>
+        Public,
+        /// <summary>DNS answered: the name has no A or AAAA record, or does not exist.</summary>
+        NoRecords,
+        /// <summary>Every address DNS returned is private, reserved or special-purpose.</summary>
+        OnlyBlocked,
+        /// <summary>DNS did not answer (timeout, resolver failure).</summary>
+        LookupFailed,
+        /// <summary>No network interface is up, so this computer is offline.</summary>
+        Offline,
+    }
+
+    /// <summary>
+    /// Plain message for a run that stops before any connection. Each one says what happened,
+    /// that nothing was sent, and what to do next.
+    /// </summary>
+    public static string NoPublicAddressMessage(LookupOutcome outcome) => outcome switch
+    {
+        LookupOutcome.LookupFailed =>
+            "Rampart could not look up that hostname in DNS just now, so it did not connect and nothing was sent. Check the spelling and your internet connection, then try again in a minute.",
+        LookupOutcome.NoRecords =>
+            "DNS gave no public Internet address for that hostname (no A or AAAA record, or the name does not exist). Rampart did not connect, so nothing was sent. Check the spelling and your internet connection, then try again.",
+        LookupOutcome.Offline =>
+            "This computer does not seem to be connected to a network, so Rampart could not look up that hostname. Rampart did not connect, so nothing was sent. Check your internet connection, then try again.",
+        _ =>
+            "That hostname only points at private or reserved addresses, so Rampart did not connect and nothing was sent. Rampart never contacts private networks. If this is your public website, check that its DNS records (A or AAAA) point at a public address.",
+    };
+
+    /// <summary>Pure part of the lookup decision, so every branch has a test.</summary>
+    public static (IReadOnlyList<IPAddress> Public, LookupOutcome Outcome) ClassifyLookup(IReadOnlyList<IPAddress> all)
+    {
+        if (all.Count == 0) return (Array.Empty<IPAddress>(), LookupOutcome.NoRecords);
+        var open = all.Where(a => !PrivateIp.IsBlocked(a)).Distinct().ToArray();
+        return open.Length > 0 ? (open, LookupOutcome.Public) : (open, LookupOutcome.OnlyBlocked);
+    }
+
+    /// <summary>
+    /// Pure part of a failed lookup. "No network interface up, or none with an address beyond the local
+    /// link" is a reliable offline signal (NetworkAvailable, HasUsableAddress); "up" is not proof of a working connection,
+    /// because virtual and VPN adapters count, so a "host not found" stays NoRecords and that
+    /// message also asks the person to check the connection.
+    /// </summary>
+    public static LookupOutcome ClassifyLookupError(SocketError? code, bool networkAvailable)
+    {
+        if (!networkAvailable) return LookupOutcome.Offline;
+        return code is SocketError.HostNotFound or SocketError.NoData ? LookupOutcome.NoRecords : LookupOutcome.LookupFailed;
+    }
+
+    /// <summary>
+    /// Pure part of the offline test: true when at least one address can reach beyond the local link.
+    /// Loopback, IPv4 self-assigned (169.254.0.0/16), IPv6 link-local (fe80::/10) and the old IPv6
+    /// site-local range (fec0::/10, which Windows lists as placeholder DNS servers) do not count. An
+    /// adapter that is up with only these addresses got no address from the network (DHCP never answered),
+    /// and Windows then reports every lookup as "host not found", which says nothing about the hostname.
+    /// </summary>
+    public static bool HasUsableAddress(IEnumerable<IPAddress> unicast)
+    {
+        foreach (var a in unicast)
+        {
+            if (IPAddress.IsLoopback(a)) continue;
+            if (a.IsIPv4MappedToIPv6) { if (HasUsableAddress(new[] { a.MapToIPv4() })) return true; continue; }
+            if (a.AddressFamily == AddressFamily.InterNetwork)
+            {
+                var b = a.GetAddressBytes();
+                if (b[0] == 169 && b[1] == 254) continue;
+                if (b[0] == 0) continue;
+                return true;
+            }
+            if (a.AddressFamily == AddressFamily.InterNetworkV6)
+            {
+                if (a.IsIPv6LinkLocal || a.IsIPv6SiteLocal || a.Equals(IPAddress.IPv6None)) continue;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool NetworkAvailable()
+    {
+        try
+        {
+            if (!NetworkInterface.GetIsNetworkAvailable()) return false;
+            var addresses = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses.Select(u => u.Address));
+            return HasUsableAddress(addresses);
+        }
+        catch (Exception)
+        {
+            // Unknown is treated as available, so the plainer offline message is never claimed without evidence.
+            return true;
+        }
+    }
+
+    private static async Task<(IReadOnlyList<IPAddress> Public, LookupOutcome Outcome)> ResolveAsync(string hostname, CancellationToken ct)
     {
         IPAddress[] all;
         try
         {
             all = await Dns.GetHostAddressesAsync(hostname, ct);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (SocketException ex)
+        {
+            return (Array.Empty<IPAddress>(), ClassifyLookupError(ex.SocketErrorCode, NetworkAvailable()));
+        }
         catch (Exception)
         {
-            return Array.Empty<IPAddress>();
+            return (Array.Empty<IPAddress>(), ClassifyLookupError(null, NetworkAvailable()));
         }
-        return all.Where(a => !PrivateIp.IsBlocked(a)).Distinct().ToArray();
+        return ClassifyLookup(all);
     }
+
+    /// <summary>Why the mta-sts policy host was not requested, as an HTTP-like status and note.</summary>
+    public static (int? Status, string Note) PolicyHostStop(LookupOutcome outcome, string policyHost) => outcome switch
+    {
+        LookupOutcome.OnlyBlocked => (404, "The " + policyHost + " name points only at private or reserved addresses, so Rampart did not contact it."),
+        LookupOutcome.LookupFailed or LookupOutcome.Offline => (null, "The DNS lookup for " + policyHost + " did not answer, so the policy file was not requested."),
+        _ => (404, "The mta-sts subdomain has no public address."),
+    };
+
+    /// <summary>The www and apex finding when the sibling name gave no public address.</summary>
+    public static Finding SiblingStop(LookupOutcome outcome, string hostname, string sibling) => outcome switch
+    {
+        LookupOutcome.LookupFailed or LookupOutcome.Offline => new Finding(
+            "WWW and apex",
+            FindingState.Incomplete,
+            "The DNS lookup for " + sibling + " did not answer, so it was not requested.",
+            "Resolve A and AAAA for the sibling name, then HEAD / only if a public address exists.",
+            "A lookup that did not answer is not a finding about " + hostname + ". Try the check again."),
+        _ => HostPair.Summary(hostname, sibling, null, null, false),
+    };
 
     private sealed record CertResult(
         DateTimeOffset? NotAfter,
@@ -396,6 +539,7 @@ public static class Checker
     {
         try
         {
+            PrivateIp.EnsureAllowed(ip);
             using var tcp = new TcpClient(ip.AddressFamily);
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeoutMs);
@@ -499,13 +643,14 @@ public static class Checker
         return (null, null);
     }
 
-    private sealed record HttpResult(
+    internal sealed record HttpResult(
         int? Status,
         IReadOnlyDictionary<string, string> Headers,
         string Note,
         string? Body = null,
         string? Location = null,
-        IReadOnlyList<string>? Cookies = null);
+        IReadOnlyList<string>? Cookies = null,
+        bool ByProxy = false);
 
     private static Dictionary<string, string> MergeHeaders(
         IReadOnlyDictionary<string, string> a,
@@ -519,10 +664,152 @@ public static class Checker
         return d;
     }
 
-    private static SocketsHttpHandler PinnedHandler(string hostname, IPAddress ip, int port) =>
+    /// <summary>
+    /// Shown when no address answered directly and this computer has a proxy set. Rampart pins
+    /// every connection to the public address it checked, so it cannot honour a proxy safely:
+    /// a proxy would choose its own address and turn each HEAD or GET into a CONNECT request.
+    /// </summary>
+    public const string ProxyOnlyMessage =
+        "Rampart could not connect directly to that hostname on port 443 (HTTPS) or port 80 (HTTP), and this computer is set to send web traffic through a proxy server. " +
+        "Rampart connects only directly to the public address it checked, so it cannot run through a proxy. No report was made. " +
+        "If your network allows web traffic only through a proxy, run Rampart from a network that allows direct connections. " +
+        "If you do not use a proxy, the site may be down or blocking both ports, so try again later.";
+
+    /// <summary>Added to the report limits when a proxy is set but the direct connection worked.</summary>
+    public const string ProxyIgnoredLimit =
+        "This computer has a proxy server set. Rampart did not use it: it connected directly to the checked public address, because a proxy cannot be held to that address.";
+
+    /// <summary>Added to the report limits when a proxy is set, HTTPS did not answer directly, but something answered on port 80.</summary>
+    public const string ProxyNoHttpsLimit =
+        "This computer has a proxy server set. Rampart did not use it: this report was made from direct connections only. HTTPS on port 443 did not answer, but something answered on port 80. " +
+        "Because a proxy is set, that port 80 answer may have come from your network (a proxy or firewall that intercepts web traffic) rather than from the site, and the HTTPS results may describe your network too. " +
+        "To be sure, run Rampart again from a network that allows direct connections.";
+
+    /// <summary>The port 80 note when the answer came from a proxy on this network, not from the site.</summary>
+    public const string Port80ProxyNote =
+        "Port 80 was answered by a proxy on this network (it asked for proxy sign-in), not by the site, so this result says nothing about the site's port 80.";
+
+    /// <summary>
+    /// True when a port 80 answer looks like a proxy's answer rather than the site's. Only signals that
+    /// normally come from a proxy count (RFC 9110): status 407 (section 15.5.8) and the
+    /// Proxy-Authenticate header (section 11.7.1). Via is not used: CDNs and reverse proxies in front
+    /// of a site send it too (section 7.6.3), so it cannot tell this network's proxy from the site.
+    /// </summary>
+    internal static bool IsProxyAnswer(int status, IReadOnlyDictionary<string, string> headers) =>
+        status == 407 || headers.Keys.Any(k => k.Equals("Proxy-Authenticate", StringComparison.OrdinalIgnoreCase));
+    // Port80Result uses this only when a proxy is set: a site can send these too, and with no proxy
+    // set the answer is reported as the site's own.
+
+    /// <summary>
+    /// The port 80 result for a response. Only when this computer has a proxy set does a proxy answer
+    /// (<see cref="IsProxyAnswer"/>) count as no answer from the site. With no proxy set, nothing on
+    /// this network is expected to answer for the site, so a 407 or a Proxy-Authenticate header is
+    /// reported as the site's own port 80 answer, like any other status.
+    /// </summary>
+    internal static HttpResult Port80Result(int status, IReadOnlyDictionary<string, string> headers, string? location, bool proxySet) =>
+        proxySet && IsProxyAnswer(status, headers)
+            ? new HttpResult(null, new Dictionary<string, string>(), Port80ProxyNote, ByProxy: true)
+            : new HttpResult(status, headers, "Port 80 answered.", Location: location);
+
+    /// <summary>True when HTTPS answered a direct connection at any point: TLS, the HEAD or the homepage GET.</summary>
+    internal static bool HttpsAnsweredDirectly(bool tlsAnswered, HttpResult https, HttpResult page) =>
+        tlsAnswered || https.Status is not null || page.Status is not null;
+
+    /// <summary>
+    /// The port 80 step between TLS and the report. With a proxy set and no direct HTTPS answer,
+    /// port 80 is asked first and the check stops with <see cref="ProxyOnlyMessage"/> when the site
+    /// does not answer it (a proxy answer does not count). Otherwise the probe is started to run
+    /// with the others. Returns the one port 80 task the report uses, so port 80 is asked once.
+    /// </summary>
+    internal static async Task<Task<HttpResult>> Port80StepAsync(
+        bool httpsAnswered,
+        bool proxySet,
+        Func<Task<HttpResult>> probe80,
+        IProgress<string>? progress)
+    {
+        if (httpsAnswered || !proxySet) return probe80();
+        progress?.Report("HTTPS did not answer directly. Trying HTTP on port 80.");
+        var early = probe80();
+        var answered80 = (await early).Status is not null;
+        if (StopsForProxy(httpsAnswered: false, port80Answered: answered80, proxySet: true))
+        {
+            throw new CheckException(ProxyOnlyMessage);
+        }
+        return early;
+    }
+
+    /// <summary>The proxy note for the report limits, or null when no proxy is set.</summary>
+    public static string? ProxyLimitFor(bool proxySet, bool httpsAnswered) =>
+        !proxySet ? null : httpsAnswered ? ProxyIgnoredLimit : ProxyNoHttpsLimit;
+
+    /// <summary>
+    /// Reads the proxy setting on a thread-pool thread, never on the caller's (UI) context, because
+    /// Windows can block on WPAD or PAC discovery. Cancelling ends the wait at once; the lookup
+    /// itself finishes in the background and its answer is dropped.
+    /// </summary>
+    internal static Task<bool> ProxySetForAsync(string hostname, CancellationToken ct, Func<string, bool>? probe = null)
+    {
+        var read = probe ?? SystemProxySetFor;
+        return Task.Run(() => read(hostname), CancellationToken.None).WaitAsync(ct);
+    }
+
+    /// <summary>True when <paramref name="proxy"/> would carry a request for <paramref name="target"/>.</summary>
+    public static bool ProxyConfiguredFor(Uri target, IWebProxy? proxy)
+    {
+        if (proxy is null) return false;
+        try
+        {
+            if (proxy.IsBypassed(target)) return false;
+            var via = proxy.GetProxy(target);
+            return via is not null && via != target;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Whether this computer's own proxy settings (environment or Windows settings) name a proxy for the hostname.</summary>
+    private static bool SystemProxySetFor(string hostname)
+    {
+        try
+        {
+            return ProxyConfiguredFor(new Uri($"https://{hostname}/"), HttpClient.DefaultProxy);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Stop with <see cref="ProxyOnlyMessage"/> only when a proxy is set and neither HTTPS on port 443
+    /// nor HTTP on port 80 answered directly.
+    /// </summary>
+    public static bool StopsForProxy(bool httpsAnswered, bool port80Answered, bool proxySet) =>
+        proxySet && !httpsAnswered && !port80Answered;
+
+    /// <summary>
+    /// The note for a failed request: <see cref="PrivateIp.RefusedMessage"/> when the connect
+    /// callback refused a private or reserved address (HttpClient wraps that CheckException),
+    /// otherwise the usual timeout or no-answer note.
+    /// </summary>
+    internal static string FailureNote(Exception ex, string otherwise)
+    {
+        for (Exception? e = ex; e is not null; e = e.InnerException)
+        {
+            if (e is CheckException check && check.Message == PrivateIp.RefusedMessage) return PrivateIp.RefusedMessage;
+        }
+        return otherwise;
+    }
+
+    internal static SocketsHttpHandler PinnedHandler(string hostname, IPAddress ip, int port) =>
         new()
         {
             AllowAutoRedirect = false,
+            // Never through a proxy. ConnectCallback pins the socket to the checked address, so a
+            // proxy would get a CONNECT (or an absolute-form request) sent to the website itself.
+            UseProxy = false,
             AutomaticDecompression = DecompressionMethods.All,
             ConnectTimeout = TimeSpan.FromMilliseconds(TimeoutMs),
             SslOptions =
@@ -532,6 +819,7 @@ public static class Checker
             },
             ConnectCallback = async (_, token) =>
             {
+                PrivateIp.EnsureAllowed(ip);
                 var socket = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
                 try
                 {
@@ -546,7 +834,7 @@ public static class Checker
             }
         };
 
-    private static async Task<HttpResult> ProbeHttpsAsync(string hostname, IPAddress ip, CancellationToken ct)
+    internal static async Task<HttpResult> ProbeHttpsAsync(string hostname, IPAddress ip, CancellationToken ct)
     {
         try
         {
@@ -569,13 +857,13 @@ public static class Checker
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            return new HttpResult(null, new Dictionary<string, string>(), "HTTPS did not complete within the time limit.");
+            return new HttpResult(null, new Dictionary<string, string>(), FailureNote(ex, "HTTPS did not complete within the time limit."));
         }
     }
 
-    private static async Task<HttpResult> ReadHomepageAsync(string hostname, IPAddress ip, CancellationToken ct)
+    internal static async Task<HttpResult> ReadHomepageAsync(string hostname, IPAddress ip, CancellationToken ct)
     {
         try
         {
@@ -594,36 +882,17 @@ public static class Checker
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            return new HttpResult(null, new Dictionary<string, string>(), "Homepage GET did not complete.");
+            return new HttpResult(null, new Dictionary<string, string>(), FailureNote(ex, "Homepage GET did not complete."));
         }
     }
 
-    private static async Task<HttpResult> ProbeHttpPort80Async(string hostname, IPAddress ip, CancellationToken ct)
+    internal static async Task<HttpResult> ProbeHttpPort80Async(string hostname, IPAddress ip, bool proxySet, CancellationToken ct)
     {
         try
         {
-            using var handler = new SocketsHttpHandler
-            {
-                AllowAutoRedirect = false,
-                AutomaticDecompression = DecompressionMethods.All,
-                ConnectTimeout = TimeSpan.FromMilliseconds(TimeoutMs),
-                ConnectCallback = async (_, token) =>
-                {
-                    var socket = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                    try
-                    {
-                        await socket.ConnectAsync(ip, 80, token);
-                        return new NetworkStream(socket, ownsSocket: true);
-                    }
-                    catch
-                    {
-                        socket.Dispose();
-                        throw;
-                    }
-                }
-            };
+            using var handler = PinnedHandler(hostname, ip, 80);
             using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(TimeoutMs) };
             using var request = new HttpRequestMessage(HttpMethod.Head, $"http://{hostname}/");
             request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
@@ -631,15 +900,15 @@ public static class Checker
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             var (headers, _) = ReadHeaders(response);
             headers.TryGetValue("location", out var loc);
-            return new HttpResult((int)response.StatusCode, headers, "Port 80 answered.", Location: loc);
+            return Port80Result((int)response.StatusCode, headers, loc, proxySet);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            return new HttpResult(null, new Dictionary<string, string>(), "Port 80 did not answer. That can be correct if the host only speaks HTTPS.");
+            return new HttpResult(null, new Dictionary<string, string>(), FailureNote(ex, "Port 80 did not answer. That can be correct if the host only speaks HTTPS."));
         }
     }
 
@@ -672,7 +941,18 @@ public static class Checker
             if (n == 0) break;
             read += n;
         }
-        return Encoding.UTF8.GetString(buffer, 0, read);
+        return DecodeBody(buffer, read);
+    }
+
+    /// <summary>
+    /// The capped body as UTF-8 text, with one leading byte-order mark (U+FEFF) dropped. Notepad and
+    /// other editors save one, and every check reads the text after it (a security.txt Contact line,
+    /// whether a private file starts with HTML).
+    /// </summary>
+    internal static string DecodeBody(byte[] buffer, int read)
+    {
+        var text = Encoding.UTF8.GetString(buffer, 0, read);
+        return text.Length > 0 && text[0] == '\uFEFF' ? text[1..] : text;
     }
 
     private sealed record SpfResult(IReadOnlyList<string> Names, string? Record);
@@ -711,12 +991,13 @@ public static class Checker
         {
             return new HttpResult(null, new Dictionary<string, string>(), "The MTA-STS policy hostname could not be parsed.");
         }
-        var ips = await ResolvePublicAsync(policyHost, ct);
-        if (ips.Count == 0)
+        var lookup = await ResolveAsync(policyHost, ct);
+        if (lookup.Public.Count == 0)
         {
-            return new HttpResult(404, new Dictionary<string, string>(), "The mta-sts subdomain has no public address.");
+            var (status, note) = PolicyHostStop(lookup.Outcome, policyHost);
+            return new HttpResult(status, new Dictionary<string, string>(), note);
         }
-        var policyIp = ips
+        var policyIp = lookup.Public
             .OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1)
             .First();
         return await ReadPublicPathAsync(policyHost, policyIp, "/.well-known/mta-sts.txt", 16 * 1024, ct);
@@ -737,7 +1018,7 @@ public static class Checker
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             var (headers, _) = ReadHeaders(response);
             var body = await ReadCappedBodyAsync(response, cap, ct);
-            return new HttpResult((int)response.StatusCode, headers, "Read " + path, body);
+            return new HttpResult((int)response.StatusCode, headers, "Read " + path, body, response.Headers.Location?.ToString());
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -816,9 +1097,9 @@ public static class Checker
     {
         var sibling = HostPair.Sibling(hostname);
         if (sibling is null) return HostPair.Summary(hostname, null, null, null, false);
-        var ips = await ResolvePublicAsync(sibling, ct);
-        if (ips.Count == 0) return HostPair.Summary(hostname, sibling, null, null, false);
-        var ip = ips.OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).First();
+        var lookup = await ResolveAsync(sibling, ct);
+        if (lookup.Public.Count == 0) return SiblingStop(lookup.Outcome, hostname, sibling);
+        var ip = lookup.Public.OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).First();
         try
         {
             using var handler = PinnedHandler(sibling, ip, 443);
@@ -882,21 +1163,123 @@ public static class Checker
         return new SpfResult(names, found.Length == 0 ? null : string.Join(", ", found));
     }
 
-    private static Finding PublicFileFinding(string title, HttpResult result, string method)
+    /// <summary>A public file answered 429, 5xx or another status that proves nothing: Incomplete, never NotFound.</summary>
+    private static Finding UnclearFileFinding(string title, string file, int? status, string method, string? extra = null) =>
+        new(title, FindingState.Incomplete,
+            file + " answered " + PathAnswer.Reason(status) + ", so Rampart could not tell whether it is published. "
+                + (extra is null ? "" : extra + " ") + PathAnswer.TryAgain,
+            method,
+            PathAnswer.UnclearCaveat);
+
+    /// <summary>Where a 3xx pointed, from the Location header, or a plain note when it had none.</summary>
+    private static string LocationOf(HttpResult result)
     {
-        var ok = result.Status is >= 200 and < 300 && !string.IsNullOrWhiteSpace(result.Body);
+        var loc = result.Location;
+        if (string.IsNullOrWhiteSpace(loc) && result.Headers.TryGetValue("location", out var h)) loc = h;
+        return string.IsNullOrWhiteSpace(loc) ? "no Location header" : "Location " + loc;
+    }
+
+    /// <summary>
+    /// security.txt and robots.txt. A redirect (301, 302, 303, 307, 308) is not followed, so it is
+    /// Could not complete with where it pointed (RFC 9116 and RFC 9309 both allow one).
+    /// robots.txt: any 4xx except 429 is Not found, because RFC 9309 section 2.3.1.3 treats it as
+    /// unavailable (crawlers may crawl everything, as with no file). security.txt: 404 or 410 is
+    /// Not found, 401 or 403 is Not found worded "refused or not found", and a 200 is Present only
+    /// when it is a plain text file with a Contact line (RFC 9116 section 2.5.3). Anything else is
+    /// Could not complete.
+    /// </summary>
+    internal static Finding PublicFileFinding(string title, HttpResult result, string method)
+    {
+        const string hygiene = "This is a public RFC or convention file. Its absence is hygiene, not a breach.";
+        var robots = title.Equals("robots.txt", StringComparison.OrdinalIgnoreCase);
         if (result.Status is null)
         {
             return new Finding(title, FindingState.Incomplete, result.Note, method,
                 "A timeout is not proof the file is missing.");
         }
-        return new Finding(
-            title,
-            ok ? FindingState.Present : FindingState.NotFound,
-            ok ? $"{title} answered HTTP {result.Status} on this public address." : $"{title} was not a successful document (HTTP {result.Status}).",
-            method,
-            "This is a public RFC or convention file. Its absence is hygiene, not a breach.");
+
+        var status = result.Status.Value;
+        if (status is 301 or 302 or 303 or 307 or 308)
+        {
+            return new Finding(
+                title,
+                FindingState.Incomplete,
+                title + " answered HTTP " + status + " with " + LocationOf(result) + ". Rampart does not follow redirects, so it did not read the file at that address. "
+                    + (robots
+                        ? "RFC 9309 section 2.3.1.2 says crawlers \"SHOULD follow at least five consecutive redirects\", so a robots.txt at the end of the redirect still counts."
+                        : "RFC 9116 allows security.txt to redirect, and asks people to check where a redirect leads before they trust the file."),
+                method,
+                "A redirect is neither a missing file nor a published one until the target is read.");
+        }
+
+        if (robots && status is >= 400 and < 500 && status != 429)
+        {
+            var what = status switch
+            {
+                401 or 403 => "robots.txt was refused (HTTP " + status + "). ",
+                404 or 410 => "robots.txt was not found (HTTP " + status + "). ",
+                _ => "robots.txt answered HTTP " + status + ". "
+            };
+            return new Finding(title, FindingState.NotFound,
+                what + "RFC 9309 section 2.3.1.3 treats any 4xx answer as unavailable: crawlers may then crawl everything, the same as with no robots.txt.",
+                method,
+                status is 401 or 403
+                    ? "A refusal can be a firewall or CDN rule rather than the site itself. Rampart did not sign in. " + hygiene
+                    : hygiene);
+        }
+
+        var kind = status is >= 300 and < 400 ? PathAnswerKind.Unclear : PathAnswer.Classify(status);
+        switch (kind)
+        {
+            case PathAnswerKind.Unclear:
+                return UnclearFileFinding(title, title, status, method,
+                    robots && status is >= 500 and < 600
+                        ? "Under RFC 9309, crawlers treat a server error on robots.txt as \"do not crawl anything\" until it answers again."
+                        : null);
+            case PathAnswerKind.Refused:
+                return new Finding(title, FindingState.NotFound,
+                    title + " was refused or not found (HTTP " + status + "). It is meant to be read by anyone without signing in, so people who want to report a security problem cannot read it.",
+                    method,
+                    "A refusal can be a firewall or CDN rule rather than the site itself. Rampart did not sign in. " + hygiene);
+            case PathAnswerKind.NotFound:
+                return new Finding(title, FindingState.NotFound,
+                    title + " was not found (HTTP " + status + ").",
+                    method,
+                    hygiene);
+        }
+
+        if (string.IsNullOrWhiteSpace(result.Body))
+        {
+            return new Finding(title, FindingState.NotFound,
+                title + " answered HTTP " + status + " with an empty body.", method, hygiene);
+        }
+
+        if (!robots)
+        {
+            if (result.Body.TrimStart().StartsWith("<", StringComparison.Ordinal))
+            {
+                return new Finding(title, FindingState.NotFound,
+                    "security.txt answered HTTP " + status + " with an HTML page, not a security.txt file. RFC 9116 asks for a plain text file, so this does not count as published.",
+                    method,
+                    "Many sites answer every address with their main web page. " + hygiene);
+            }
+            if (!SecurityTxtContact.IsMatch(result.Body))
+            {
+                return new Finding(title, FindingState.NotFound,
+                    "security.txt answered HTTP " + status + " but has no Contact line, which RFC 9116 section 2.5.3 requires, so it is not a valid file.",
+                    method,
+                    hygiene);
+            }
+        }
+
+        return new Finding(title, FindingState.Present,
+            title + " answered HTTP " + status + " on this public address.", method, hygiene);
     }
+
+    private static readonly System.Text.RegularExpressions.Regex SecurityTxtContact = new(
+        @"^[ \t]*Contact:[ \t]*\S",
+        System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant,
+        TimeSpan.FromMilliseconds(100));
 
     private static async Task<Finding> LookupDnssecAsync(string hostname, CancellationToken ct)
     {
@@ -971,7 +1354,7 @@ public static class Checker
             "This program does not validate signatures or rotate keys.");
     }
 
-    private static Finding HttpsFinding(HttpResult http)
+    internal static Finding HttpsFinding(HttpResult http)
     {
         var ok = http.Status is >= 100 and < 500;
         return new Finding(
@@ -1150,8 +1533,17 @@ public static class Checker
             "This is the version and cipher used for this one connection. It is not a scan of every cipher the server still offers.");
     }
 
-    private static Finding HttpRedirectFinding(HttpResult http80)
+    internal static Finding HttpRedirectFinding(HttpResult http80)
     {
+        if (http80.ByProxy)
+        {
+            return new Finding(
+                "HTTP",
+                FindingState.Incomplete,
+                "Port 80 was answered by a proxy on this network, not from the site, so the site's port 80 was not seen.",
+                "Opened the same public address on port 80 and sent HEAD /. This computer has a proxy set, and the answer was an answer that normally comes from a proxy (status 407 or a Proxy-Authenticate header).",
+                "Run Rampart from a network without an intercepting proxy to see the site's own answer on port 80.");
+        }
         if (http80.Status is null)
         {
             return new Finding(
@@ -1441,30 +1833,47 @@ public static class Checker
             "Omitting the header entirely is also correct.");
     }
 
-    private static Finding MtaStsFileFinding(HttpResult result)
+    internal static Finding MtaStsFileFinding(HttpResult result)
     {
-        var ok = result.Status is >= 200 and < 300
-            && result.Body != null
-            && result.Body.Contains("STSv1", StringComparison.OrdinalIgnoreCase);
+        const string where = "GET /.well-known/mta-sts.txt on the same public address.";
         if (result.Status is null)
         {
-            return new Finding("MTA-STS policy", FindingState.Incomplete, result.Note,
-                "GET /.well-known/mta-sts.txt on the same public address.",
+            return new Finding("MTA-STS policy", FindingState.Incomplete, result.Note, where,
                 "A timeout is not proof the file is missing.");
         }
+        if (result.Status is >= 300 and < 400)
+        {
+            return new Finding("MTA-STS policy", FindingState.NotFound,
+                "mta-sts.txt answered HTTP " + result.Status + " with " + LocationOf(result)
+                    + ". RFC 8461 section 3.3 says mail servers must not follow redirects for this policy and accept only HTTP 200, so a redirect counts as no policy.",
+                "Resolved mta-sts. plus the apex, then GET /.well-known/mta-sts.txt on that public hostname (RFC 8461), body capped, no redirect.",
+                "Serve the policy directly on the mta-sts subdomain with HTTP 200.");
+        }
+        var kind = PathAnswer.Classify(result.Status);
+        if (kind == PathAnswerKind.Unclear)
+        {
+            return UnclearFileFinding("MTA-STS policy", "mta-sts.txt", result.Status, where);
+        }
+        var ok = kind == PathAnswerKind.Served
+            && result.Body != null
+            && result.Body.Contains("STSv1", StringComparison.OrdinalIgnoreCase);
+        // A real response carries the note "Read <path>"; a stop before the request (no address) carries its reason.
+        var stopNote = !string.IsNullOrWhiteSpace(result.Note) && !result.Note.StartsWith("Read ", StringComparison.Ordinal);
+        string observation;
+        if (ok) observation = "mta-sts.txt answered HTTP " + result.Status + " and named STSv1.";
+        else if (stopNote) observation = result.Note;
+        else if (kind == PathAnswerKind.Refused) observation = "mta-sts.txt was refused or not found (HTTP " + result.Status + "). Mail servers fetch it without signing in, so a refusal counts as no policy.";
+        else if (kind == PathAnswerKind.NotFound) observation = "mta-sts.txt was not found (HTTP " + result.Status + ").";
+        else observation = "mta-sts.txt answered HTTP " + result.Status + " but did not name STSv1, so it is not a valid policy.";
         return new Finding(
             "MTA-STS policy",
             ok ? FindingState.Present : FindingState.NotFound,
-            ok
-                ? "mta-sts.txt answered HTTP " + result.Status + " and named STSv1."
-                : (string.IsNullOrWhiteSpace(result.Note)
-                    ? "mta-sts.txt was not a successful STSv1 policy (HTTP " + result.Status + ")."
-                    : result.Note),
+            observation,
             "Resolved mta-sts. plus the apex, then GET /.well-known/mta-sts.txt on that public hostname (RFC 8461), body capped, no redirect.",
             "MTA-STS is for inbound SMTP on the apex. It does not replace SPF, DKIM, or DMARC. The policy host is a subdomain of the attested apex, not a third-party name.");
     }
 
-    private static Finding ChangePasswordFinding(HttpResult result)
+    internal static Finding ChangePasswordFinding(HttpResult result)
     {
         if (result.Status is null)
         {
@@ -1472,13 +1881,21 @@ public static class Checker
                 "GET /.well-known/change-password on the same public address.",
                 "A timeout is not proof the well-known URL is missing.");
         }
-        var ok = result.Status is >= 200 and < 400;
+        var kind = PathAnswer.Classify(result.Status);
+        if (kind == PathAnswerKind.Unclear)
+        {
+            return UnclearFileFinding("change-password", "change-password", result.Status,
+                "GET /.well-known/change-password on the same public address.");
+        }
+        var ok = kind == PathAnswerKind.Served;
         return new Finding(
             "change-password",
             ok ? FindingState.Present : FindingState.NotFound,
             ok
                 ? "change-password answered HTTP " + result.Status + ". Browsers can send a person to this URL to update a saved password."
-                : "change-password was not found (HTTP " + result.Status + ").",
+                : kind == PathAnswerKind.Refused
+                    ? "change-password was refused or not found (HTTP " + result.Status + "). A browser cannot use it to send a person to the password page."
+                    : "change-password was not found (HTTP " + result.Status + ").",
             "GET /.well-known/change-password on the same public address. Redirects are not followed; a 3xx still counts as a published pointer.",
             "This well-known URL is useful when the site has accounts. A marketing site without logins can omit it.");
     }

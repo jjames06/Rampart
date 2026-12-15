@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.Core/EnterpriseSurface.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
 // Role: GET-only fingerprints for internet-facing enterprise portals (SharePoint, NetScaler, FortiGate, and peers). Each advertised product becomes an Attention card that names the CISA KEV CVE as a patch prompt, not RCE proof.
 // Called by: Checker after PeopleSoft. Tests in EnterpriseSurfaceTests.
 // Calls: Shared ProbeNamedPathsAsync via Checker; homepage HTML, cookies, and headers already read.
 // Invariants: GET/HEAD only. No POST, no WAF-bypass, no ToolPane/wls-wsat/fgt_lang exploit paths. Brochure hosts emit no extra Present cards. WAF-only is not the patch.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 these paths.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 namespace SiteCheck.Core;
 

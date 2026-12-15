@@ -1,11 +1,11 @@
 // CODEMAP FILE: src/SiteCheck.Core/HeaderFacts.cs
-// Product: Rampart (oli-site-check) — read-only public-surface hostname checker, public pin 1.9.3
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
 // Role: Parse HSTS, CSP, cookies, CORS, X-Frame-Options and friends from response headers into Findings.
 // Called by: Checker after the HTTPS HEAD/GET of /.
 // Calls: Models.Finding.
 // Invariants: HSTS without includeSubDomains is an observation, not Attention, unless the operator asked for that bar. Missing headers on a failed TLS handshake must not become chores (Advice filters Incomplete).
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
-// Map: docs/CODEMAP.md — read that file first for the run/load graph.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
 namespace SiteCheck.Core;
 
