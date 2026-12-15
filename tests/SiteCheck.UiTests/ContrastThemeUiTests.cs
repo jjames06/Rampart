@@ -25,11 +25,14 @@ public class ContrastThemeUiTests
         {
             var id = RampartApp.Describe(e);
             if (e.Properties.IsOffscreen.ValueOrDefault) { problems.Add($"{id}: not on screen, so it could not be measured"); return; }
-            // Leave out the band where the focused control's ring is drawn: a neighbour's ring must not make this control pass.
-            var focused = app.Focused()?.BoundingRectangle;
-            System.Drawing.Rectangle? ring = focused is { } f ? System.Drawing.Rectangle.Inflate(f, reach, reach) : null;
-            var type = e.Properties.ControlType.ValueOrDefault;
+            // Read every position only after the window has stopped scrolling.
             var bounds = RampartApp.SettledBounds(e);
+            // Leave out the band where the focused control's ring is drawn: a neighbour's ring must not make this control pass.
+            var focusedElement = app.Focused();
+            System.Drawing.Rectangle? ring = focusedElement is null ? null
+                : System.Drawing.Rectangle.Inflate(RampartApp.SettledBounds(focusedElement), reach, reach);
+            if (RampartApp.SettledBounds(e) != bounds) { problems.Add($"{id}: moved while it was being measured"); return; }
+            var type = e.Properties.ControlType.ValueOrDefault;
             if (type is ControlType.CheckBox or ControlType.RadioButton)
             {
                 // WCAG 1.4.11: the box or circle itself must stand out; its label text does not count.

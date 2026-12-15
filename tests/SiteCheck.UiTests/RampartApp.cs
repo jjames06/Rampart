@@ -209,7 +209,8 @@ public sealed class RampartApp : IDisposable
 
     public void Press(VirtualKeyShort key)
     {
-        RequireSafeToActivate(FocusedId(), key);
+        // Enter and Space are checked against where focus has settled, not where it was a moment ago.
+        if (key is VirtualKeyShort.RETURN or VirtualKeyShort.SPACE) RequireSafeToActivate(SettledFocus(), key);
         Keyboard.Type(key);
         Wait.UntilInputIsProcessed();
         Thread.Sleep(120);
@@ -229,6 +230,11 @@ public sealed class RampartApp : IDisposable
     public void TypeRefusedHostname(string text)
     {
         SafeHostname.Require(text);
+        var here = SettledFocus();
+        if (here != "HostBox")
+            throw new InvalidOperationException(
+                $"Test safety stop: the test was about to type '{text}' but focus is on '{here}', not the hostname box. Nothing was typed. " +
+                "Check the Tab steps before TypeRefusedHostname.");
         Keyboard.Type(text);
         Wait.UntilInputIsProcessed();
         Thread.Sleep(120);
@@ -256,36 +262,31 @@ public sealed class RampartApp : IDisposable
     }
 
     /// <summary>
-    /// A control's screen rectangle once it reads the same twice in a row, 150 ms apart (up to 2 seconds), so a
-    /// window still scrolling after a Tab is not photographed in the wrong place.
+    /// A control's screen rectangle once it reads the same twice in a row, 150 ms apart, so a window still scrolling
+    /// after a Tab is not photographed in the wrong place. Fails plainly if it is still moving after 3 seconds.
     /// </summary>
-    public static System.Drawing.Rectangle SettledBounds(AutomationElement e)
-    {
-        var sw = Stopwatch.StartNew();
-        var last = e.BoundingRectangle;
-        while (sw.ElapsedMilliseconds < 2000)
-        {
-            Thread.Sleep(150);
-            var now = e.BoundingRectangle;
-            if (now == last) return now;
-            last = now;
-        }
-        return last;
-    }
+    public static System.Drawing.Rectangle SettledBounds(AutomationElement e) =>
+        Settle(() => e.BoundingRectangle, $"the position of '{Describe(e)}'");
 
-    /// <summary>The focused control once it reads the same twice in a row, 150 ms apart (up to 2 seconds).</summary>
-    public string SettledFocus()
+    /// <summary>The focused control once it reads the same twice in a row, 150 ms apart. Fails plainly if focus is still moving after 3 seconds.</summary>
+    public string SettledFocus() => Settle(FocusedId, "keyboard focus");
+
+    private static T Settle<T>(Func<T> read, string what, int ms = 3000)
     {
         var sw = Stopwatch.StartNew();
-        var last = FocusedId();
-        while (sw.ElapsedMilliseconds < 2000)
+        var last = read();
+        var seen = new List<string> { $"{last}" };
+        while (sw.ElapsedMilliseconds < ms)
         {
             Thread.Sleep(150);
-            var now = FocusedId();
-            if (now == last) return now;
+            var now = read();
+            if (EqualityComparer<T>.Default.Equals(now, last)) return now;
             last = now;
+            seen.Add($"{now}");
         }
-        return last;
+        throw new TimeoutException(
+            $"Waited {ms / 1000} seconds for {what} to stop changing, and it kept moving ({string.Join(" then ", seen.TakeLast(4))}). " +
+            "The window may still be scrolling or focus may be jumping. Check the failure screenshot in the ui-artifacts folder.");
     }
 
     public static void WaitUntil(Func<bool> condition, string what, int ms = 10000) => WaitUntil(condition, () => what, ms);
@@ -304,7 +305,11 @@ public sealed class RampartApp : IDisposable
         }
         bool ok;
         try { ok = condition(); } catch { ok = false; }
-        if (!ok) throw new TimeoutException($"Waited {ms / 1000.0:0.#} seconds for {what()}, and it did not happen.");
+        if (ok) return;
+        string text;
+        try { text = what(); }
+        catch (Exception ex) { text = $"a condition whose description could not be read ({ex.GetType().Name})"; }
+        throw new TimeoutException($"Waited {ms / 1000.0:0.#} seconds for {text}, and it did not happen.");
     }
 
     public void WaitForFocus(string id, string why) =>
@@ -326,6 +331,10 @@ public static class SafeHostname
 
     public static void Require(string text)
     {
+        if (string.IsNullOrEmpty(text) || text.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
+            throw new InvalidOperationException(
+                $"Test safety stop: the hostname text is empty or holds a space, tab, line break or other control character " +
+                $"({string.Join(" ", text.Select(c => ((int)c).ToString("X2")))}). Offline UI tests type one plain word only.");
         if (Hostname.Parse(text) is not null)
             throw new InvalidOperationException(
                 $"Test safety stop: '{text}' is a hostname Rampart would look up in DNS. Offline UI tests may only type names " +

@@ -79,3 +79,12 @@ jobs:
           path: ui-artifacts
           retention-days: 14
           if-no-files-found: warn
+      # Every contrast value the tests measured, pass or fail, so a reviewer can see exactly what was checked.
+      - name: Upload the contrast measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contrast-measurements
+          path: ui-artifacts/contrast-*.txt
+          retention-days: 14
+          if-no-files-found: warn
