@@ -1,0 +1,5 @@
+# Axe.Windows problems in Rampart.exe that are known and not yet fixed.
+# One line per problem, exactly as the test prints it: theme | rule | control type | automation id | name
+# A problem the scan finds that is not listed fails the test. A listed line the scan no longer finds also fails,
+# so this file always matches the app. We prefer fixing over listing: each line here has a proposed fix in the
+# pull request that added it, and fixing one needs a numbered Rampart release.
