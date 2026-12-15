@@ -17,11 +17,17 @@ using SiteCheck.Desktop;
 
 namespace SiteCheck.Tests;
 
-/// <summary>The real App on the headless platform (no window appears).</summary>
+/// <summary>
+/// The real App on the headless platform (no window appears), drawn with the Skia renderer the app itself uses
+/// and the Inter font Program.cs registers, so tests can read rendered frames (AvaloniaPixelContrastTests).
+/// </summary>
 public static class AvaloniaHeadlessEntry
 {
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions());
+        AppBuilder.Configure<App>()
+            .UseSkia()
+            .WithInterFont()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 }
 
 /// <summary>One headless Avalonia session (one UI thread) for every test that builds Avalonia objects.</summary>

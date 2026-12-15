@@ -29,6 +29,20 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Random test order on every run (RandomTestOrder.cs); the seed is printed, RAMPART_TEST_SEED repeats it. -->
+  <ItemGroup>
+    <Compile Include="..\SiteCheck.Tests\RandomTestOrder.cs" Link="RandomTestOrder.cs" />
+    <None Include="..\SiteCheck.Tests\xunit.runner.json" Link="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <AssemblyAttribute Include="Xunit.TestCaseOrdererAttribute">
+      <_Parameter1>SiteCheck.Tests.RandomTestOrder</_Parameter1>
+      <_Parameter2>$(AssemblyName)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="Xunit.TestCollectionOrdererAttribute">
+      <_Parameter1>SiteCheck.Tests.RandomTestOrder</_Parameter1>
+      <_Parameter2>$(AssemblyName)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\SiteCheck.App\SiteCheck.App.csproj" />
     <ProjectReference Include="..\..\src\SiteCheck.Core\SiteCheck.Core.csproj" />
