@@ -25,7 +25,11 @@ public class MutationGuardTests
         var max = NameOfLength253();
         Assert.Equal(253, max.Length);
         Assert.Equal(max, Hostname.Parse(max));
-        Assert.Null(Hostname.Parse("e" + max));
+
+        // 63 + 1 + 63 + 1 + 63 + 1 + 58 + 4: every label is valid, so only the length rule refuses it.
+        var over = new string('a', 63) + "." + new string('b', 63) + "." + new string('c', 63) + "." + new string('d', 58) + ".com";
+        Assert.Equal(254, over.Length);
+        Assert.Null(Hostname.Parse(over));
     }
 
     [Fact]
@@ -54,6 +58,15 @@ public class MutationGuardTests
         var eleven = "x." + ten;
         Assert.Equal(ten, Hostname.Parse(ten));
         Assert.Null(Hostname.Parse(eleven));
+    }
+
+    [Fact]
+    public void Ascii_names_are_not_sent_through_punycode_conversion()
+    {
+        // Today a plain ASCII name skips the punycode step, so an xn-- label that is not valid
+        // punycode is kept as typed (it is still a public DNS name). Sending ASCII names through
+        // the conversion would refuse it. This pins today's behaviour; change it on purpose only.
+        Assert.Equal("xn--a.com", Hostname.Parse("xn--a.com"));
     }
 
     [Theory]
@@ -213,23 +226,24 @@ public class MutationGuardTests
         Assert.Equal("", Checker.DecodeBody(Array.Empty<byte>(), 0));
     }
 
-    private static MethodInfo PrivateChecker(string name)
+    private static MethodInfo PrivateChecker(string name, params Type[] parameterTypes)
     {
-        var m = typeof(Checker).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static);
-        Assert.True(m is not null, $"Checker.{name} was not found. It was renamed or removed; update this test to the new name.");
+        var m = typeof(Checker).GetMethod(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, parameterTypes);
+        Assert.True(m is not null, $"Checker.{name}({string.Join(", ", parameterTypes.Select(t => t.Name))}) was not found. It was renamed, removed or its parameters changed; update this test.");
         return m!;
     }
 
     private static async Task<string> ReadCappedAsync(Stream body, int cap)
     {
         using var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(body) };
-        var task = (Task<string>)PrivateChecker("ReadCappedBodyAsync").Invoke(null, new object[] { response, cap, CancellationToken.None })!;
+        var task = (Task<string>)PrivateChecker("ReadCappedBodyAsync", typeof(HttpResponseMessage), typeof(int), typeof(CancellationToken)).Invoke(null, new object[] { response, cap, CancellationToken.None })!;
         return await task;
     }
 
     [Fact]
     public async Task Body_larger_than_the_cap_is_cut_at_the_cap()
     {
+        Assert.Equal(256 * 1024, Checker.MaxBodyBytes);
         var bytes = Encoding.ASCII.GetBytes(new string('x', Checker.MaxBodyBytes + 50_000));
         var text = await ReadCappedAsync(new MemoryStream(bytes), Checker.MaxBodyBytes);
         Assert.Equal(Checker.MaxBodyBytes, text.Length);
@@ -254,7 +268,7 @@ public class MutationGuardTests
     public async Task A_path_off_the_allowlist_is_refused_before_any_connection()
     {
         // Loopback: even if the allowlist were skipped, the private-address rule stops the socket.
-        var task = (Task<Checker.HttpResult>)PrivateChecker("ReadPublicPathAsync").Invoke(
+        var task = (Task<Checker.HttpResult>)PrivateChecker("ReadPublicPathAsync", typeof(string), typeof(IPAddress), typeof(string), typeof(int), typeof(CancellationToken)).Invoke(
             null, new object[] { "www.example.com", IPAddress.Loopback, "/admin", 1024, CancellationToken.None })!;
         var result = await task;
         Assert.Null(result.Status);

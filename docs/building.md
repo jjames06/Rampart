@@ -79,10 +79,10 @@ To run it on your own PC (unit tests only, no network, about 6 minutes on 8 core
 dotnet tool restore
 cd tests\SiteCheck.Tests
 dotnet tool run dotnet-stryker --output ..\..\stryker-output
-python ..\..\tools\mutation-score.py ..\..\stryker-output\reports\mutation-report.json stryker-config.json
+python ..\..\tools\mutation-score.py ..\..\stryker-output\reports\mutation-report.json stryker-config.json --local
 ```
 
-`dotnet-tools.json` pins the Stryker.NET version. The drawn-contrast Avalonia tests are left out of the mutation run (`test-case-filter`), because they test the Desktop app's look, not Core, and take most of the test time.
+`--local` tells the score check that you are reading Stryker's own output; in CI the check also needs Stryker's exit code and fails without it. `dotnet-tools.json` pins the Stryker.NET version. CI sets `RAMPART_TEST_SEED`, so the tests run in the same order on every run. The drawn-contrast Avalonia tests are left out of the mutation run (`test-case-filter`), because they test the Desktop app's look, not Core, and take most of the test time.
 
 Current score (15 December 2026, Stryker.NET 5.2.0, Standard level): **28.48%** on the Linux runner (28.61% on Windows), up from 27.47% before the tests in `MutationGuardTests.cs`. The floor is **28%**. For the safety rules: `Hostname.cs` 87.18% (was 70.94%), `PrivateIp.cs` 92.31% (was 79.49%). `Checker.cs` is 15.27%: most of it only runs while connected to a real website. Much of the rest of the gap is wording in `FixGuides.cs`, `Advice.cs` and `EnterpriseSurface.cs`, where a changed sentence is not caught by any test.
 

@@ -42,6 +42,8 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
       STRYKER_OUT: ${{ github.workspace }}/stryker-output
+      # A fixed test order (RandomTestOrder.cs), so two runs of the same commit test in the same order.
+      RAMPART_TEST_SEED: '20261215'
     steps:
       # v7.0.1, resolved through the GitHub API to this commit. SHA pin, not a floating tag.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,7 +62,9 @@ jobs:
           fi
           dotnet tool list --local
       # The exit code is saved, not acted on here, so the next step can say plainly what went wrong.
+      # Under the job limit, so a hang stops here and the next step can still say why.
       - name: Run Stryker.NET
+        timeout-minutes: 38
         working-directory: tests/SiteCheck.Tests
         run: |
           set +e
