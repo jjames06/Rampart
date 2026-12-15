@@ -12,8 +12,6 @@ on:
   schedule:
     - cron: '17 7 * * *'
   workflow_dispatch:
-  push: # TEMPORARY while building; removed before review
-    branches: [test/dec15-nvda, 'nvda-planted/**']
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
