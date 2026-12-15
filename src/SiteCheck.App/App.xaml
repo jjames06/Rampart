@@ -381,7 +381,10 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Expander">
                         <DockPanel>
+                            <!-- The header toggle is what takes keyboard focus, so it carries the Expander's own name
+                                 (for example "Details for HTTPS"); with no name set it falls back to the header text. -->
                             <ToggleButton x:Name="HeaderSite" DockPanel.Dock="Top" HorizontalAlignment="Left" MinHeight="24" Cursor="Hand"
+                                          AutomationProperties.Name="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}"
                                           FocusVisualStyle="{StaticResource KeyboardFocusRing}"
                                           IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
                                           Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"

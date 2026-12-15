@@ -104,7 +104,7 @@ public static class ContrastPalette
 
     /// <summary>
     /// Fluent theme keys for the parts the app does not style itself (hover and pressed buttons, the
-    /// tick boxes, the scope choices, the Details headers, the hostname box). In normal mode they are
+    /// tick boxes, the scope choices, the Details headers and open panels, the hostname box). In normal mode they are
     /// not set, so the Fluent dark theme draws them as before; in high contrast they get system roles.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, Role> FluentRoles = BuildFluentRoles();
@@ -141,6 +141,10 @@ public static class ContrastPalette
         Set(Role.HighlightText, "ExpanderHeaderForegroundPointerOver", "ExpanderHeaderForegroundPressed");
         Set(Role.WindowText, States("ExpanderHeaderBorderBrush"));
         Set(Role.GrayText, "ExpanderHeaderForegroundDisabled", "ExpanderHeaderBorderBrushDisabled");
+        // The open panel under a Details, When to do this or How to fix this header. Left to Fluent, it kept the dark
+        // theme's #2B2B2B fill, so Desert's dark text on it was 1.30:1 (fixed in 1.9.5).
+        Set(Role.Window, "ExpanderContentBackground");
+        Set(Role.WindowText, "ExpanderContentBorderBrush");
         Set(Role.Window, "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled");
         Set(Role.WindowText, "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused", "TextControlBorderBrush", "TextControlBorderBrushPointerOver");
         Set(Role.Highlight, "TextControlBorderBrushFocused");

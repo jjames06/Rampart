@@ -178,6 +178,7 @@ public partial class MainWindow : Window
         MoveFocus(ConsentFlow.FocusWhenCheckStarts);
         StatusText.Text = "Resolving public Internet addresses.";
         SectionList.ItemsSource = null;
+        SectionList.Visibility = Visibility.Collapsed;
         NextList.ItemsSource = null;
         StackList.ItemsSource = null;
         LimitsBox.Visibility = Visibility.Collapsed;
@@ -241,6 +242,7 @@ public partial class MainWindow : Window
     {
         _report = report;
         SectionList.ItemsSource = ToSections(report.Findings, report.NextSteps);
+        SectionList.Visibility = Visibility.Visible;
         if (report.NextSteps.Count > 0)
         {
             NextList.ItemsSource = report.NextSteps;

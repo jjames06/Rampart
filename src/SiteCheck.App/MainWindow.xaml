@@ -29,7 +29,7 @@
                 <Image Source="Assets/sitecheck.png" Width="72" Height="72" HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"
                        Effect="{DynamicResource LogoGlow}"/>
                 <TextBlock Style="{StaticResource Kicker}" Text="OPERATION LOCKED IN" TextAlignment="Center" HorizontalAlignment="Stretch" Margin="0,10,0,0"/>
-                <TextBlock Style="{StaticResource Title}" Text="Rampart" Margin="0,6,0,0" TextAlignment="Center" HorizontalAlignment="Stretch"/>
+                <TextBlock Style="{StaticResource Title}" Text="Rampart" AutomationProperties.HeadingLevel="Level1" Margin="0,6,0,0" TextAlignment="Center" HorizontalAlignment="Stretch"/>
                 <Border Height="3" Background="{DynamicResource TealBrush}" Width="88" HorizontalAlignment="Center" Margin="0,14,0,0"
                         Effect="{DynamicResource AccentGlow}"/>
             </StackPanel>
@@ -66,13 +66,33 @@
                             <TextBox x:Name="HostBox" Style="{StaticResource HostBox}" AutomationProperties.Name="Hostname" TextChanged="HostBox_TextChanged"/>
                             <TextBlock Foreground="{DynamicResource MutedBrush}" FontSize="13" Margin="0,8,0,0"
                                        Text="Type a public hostname. You may paste a full https address; only the hostname is kept. Example: www.example.com"/>
-                            <TextBlock Text="Scope" FontWeight="SemiBold" FontSize="13" Margin="0,18,0,10"/>
-                            <RadioButton x:Name="StandardScope" GroupName="Scope" IsChecked="True" Checked="Scope_Changed">
-                                <TextBlock TextWrapping="Wrap" LineHeight="22">Standard public-surface check. HTTPS, certificate, TLS, headers, cookies, homepage markup, public edge, mail records, sign-in and admin paths, private-file paths, the www and apex pair, the local CVE catalogue, and advertised enterprise portals.</TextBlock>
-                            </RadioButton>
-                            <RadioButton x:Name="AssessmentScope" GroupName="Scope" Checked="Scope_Changed">
-                                <TextBlock TextWrapping="Wrap" LineHeight="22">Authorized public-surface assessment. Adds RFC public files, the MTA-STS policy host, extra DNS (CAA, DKIM, DNSSEC, MTA-STS, BIMI, TLS-RPT), and Cloudflare dashboard settings visible on the homepage. Still read-only. Still no exploit traffic.</TextBlock>
-                            </RadioButton>
+                            <!-- One group named Scope (UI Automation Group), so a screen reader says "Scope" when it enters the choices.
+                                 Each choice is named with its short title, and its paragraph is the help text. The group is one Tab stop
+                                 (KeyboardNavigation.TabNavigation Once); the arrow keys move between the choices and stop at the ends
+                                 (DirectionalNavigation Contained, no wrap), as WPF does for any container with these settings. -->
+                            <GroupBox x:Name="ScopeGroup" Header="Scope" AutomationProperties.Name="Scope" Margin="0,18,0,0"
+                                      KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained">
+                                <GroupBox.Template>
+                                    <ControlTemplate TargetType="GroupBox">
+                                        <StackPanel>
+                                            <TextBlock Text="{TemplateBinding Header}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,10"/>
+                                            <ContentPresenter/>
+                                        </StackPanel>
+                                    </ControlTemplate>
+                                </GroupBox.Template>
+                                <StackPanel>
+                                    <RadioButton x:Name="StandardScope" GroupName="Scope" IsChecked="True" Checked="Scope_Changed"
+                                                 AutomationProperties.Name="Standard public-surface check"
+                                                 AutomationProperties.HelpText="HTTPS, certificate, TLS, headers, cookies, homepage markup, public edge, mail records, sign-in and admin paths, private-file paths, the www and apex pair, the local CVE catalogue, and advertised enterprise portals.">
+                                        <TextBlock TextWrapping="Wrap" LineHeight="22">Standard public-surface check. HTTPS, certificate, TLS, headers, cookies, homepage markup, public edge, mail records, sign-in and admin paths, private-file paths, the www and apex pair, the local CVE catalogue, and advertised enterprise portals.</TextBlock>
+                                    </RadioButton>
+                                    <RadioButton x:Name="AssessmentScope" GroupName="Scope" Checked="Scope_Changed"
+                                                 AutomationProperties.Name="Authorized public-surface assessment"
+                                                 AutomationProperties.HelpText="Adds RFC public files, the MTA-STS policy host, extra DNS (CAA, DKIM, DNSSEC, MTA-STS, BIMI, TLS-RPT), and Cloudflare dashboard settings visible on the homepage. Still read-only. Still no exploit traffic.">
+                                        <TextBlock TextWrapping="Wrap" LineHeight="22">Authorized public-surface assessment. Adds RFC public files, the MTA-STS policy host, extra DNS (CAA, DKIM, DNSSEC, MTA-STS, BIMI, TLS-RPT), and Cloudflare dashboard settings visible on the homepage. Still read-only. Still no exploit traffic.</TextBlock>
+                                    </RadioButton>
+                                </StackPanel>
+                            </GroupBox>
                             <CheckBox x:Name="PermissionBox" Margin="0,8,0,0" Checked="Consent_Changed" Unchecked="Consent_Changed">
                                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" LineHeight="22" FontSize="14">
                                     I operate this hostname, or I have written permission from the person who operates it, to run this program against it.
@@ -139,7 +159,7 @@
 
                 <Border x:Name="SummaryBox" Visibility="Collapsed" Background="{DynamicResource CardBrush}" CornerRadius="18" Padding="28" Margin="0,22,0,0" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource Kicker}" Text="THIS RUN"/>
+                        <TextBlock Style="{StaticResource Kicker}" Text="THIS RUN" AutomationProperties.HeadingLevel="Level2"/>
                         <TextBlock x:Name="SummaryTitle" FontFamily="Georgia" FontSize="22" FontWeight="SemiBold" Margin="0,8,0,0"/>
                         <TextBlock x:Name="SummaryScope" Foreground="{DynamicResource TealSoftBrush}" FontSize="13" Margin="0,6,0,0"/>
                         <TextBlock x:Name="SummaryBody" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" LineHeight="22"/>
@@ -162,7 +182,7 @@
 
                 <Border x:Name="NextBox" Visibility="Collapsed" Background="{DynamicResource CardBrush}" CornerRadius="18" Padding="28" Margin="0,22,0,0" BorderBrush="{DynamicResource TealBrush}" BorderThickness="1" Effect="{DynamicResource SoftGlow}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource Kicker}" Text="WHAT TO DO NEXT"/>
+                        <TextBlock Style="{StaticResource Kicker}" Text="WHAT TO DO NEXT" AutomationProperties.HeadingLevel="Level2"/>
                         <TextBlock Text="Only steps that apply to this hostname and this run." FontFamily="Georgia" FontSize="20" Margin="0,8,0,14"/>
                         <ItemsControl x:Name="NextList">
                             <ItemsControl.ItemTemplate>
@@ -181,11 +201,13 @@
                     </StackPanel>
                 </Border>
 
-                <ItemsControl x:Name="SectionList" Margin="0,22,0,0" HorizontalContentAlignment="Stretch">
+                <!-- Hidden until a report arrives (ShowReport): an empty list told screen readers it was on screen with no position. -->
+                <ItemsControl x:Name="SectionList" Margin="0,22,0,0" HorizontalContentAlignment="Stretch" Visibility="Collapsed"
+                              AutomationProperties.Name="Findings">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="0,0,0,8">
-                                <TextBlock Text="{Binding Title}" FontFamily="Georgia" FontSize="22" FontWeight="SemiBold" Margin="4,12,4,8"/>
+                                <TextBlock Text="{Binding Title}" AutomationProperties.HeadingLevel="Level2" FontFamily="Georgia" FontSize="22" FontWeight="SemiBold" Margin="4,12,4,8"/>
                                 <ItemsControl ItemsSource="{Binding Cards}" HorizontalContentAlignment="Stretch">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -235,10 +257,10 @@
                                                                     </Style>
                                                                 </TextBlock.Style>
                                                             </TextBlock>
-                                                            <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" FontFamily="Georgia"/>
+                                                            <TextBlock Text="{Binding Title}" AutomationProperties.HeadingLevel="Level3" FontSize="18" FontWeight="SemiBold" FontFamily="Georgia"/>
                                                         </DockPanel>
                                                         <TextBlock Text="{Binding Observation}" Margin="0,10,0,0" FontSize="14" LineHeight="22"/>
-                                                        <Expander Margin="0,12,0,0" IsExpanded="False">
+                                                        <Expander Margin="0,12,0,0" IsExpanded="False" AutomationProperties.Name="{Binding CardName, StringFormat=Details for {0}}">
                                                             <Expander.Header>
                                                                 <TextBlock Text="Details" Foreground="{DynamicResource TealSoftBrush}" FontSize="12" FontWeight="SemiBold"/>
                                                             </Expander.Header>
@@ -249,7 +271,7 @@
                                                                 <TextBlock Text="{Binding Caveat}" Foreground="{DynamicResource MutedBrush}" FontSize="13" LineHeight="20"/>
                                                             </StackPanel>
                                                         </Expander>
-                                                        <Expander Visibility="{Binding WhenVisibility}" Margin="0,10,0,0" IsExpanded="True">
+                                                        <Expander Visibility="{Binding WhenVisibility}" Margin="0,10,0,0" IsExpanded="True" AutomationProperties.Name="{Binding CardName, StringFormat=When to do this / when to skip for {0}}">
                                                             <Expander.Header>
                                                                 <TextBlock Text="When to do this / when to skip" Foreground="{DynamicResource TealSoftBrush}" FontSize="13" FontWeight="SemiBold"/>
                                                             </Expander.Header>
@@ -258,7 +280,7 @@
                                                                 <TextBlock Text="{Binding WhenNot}" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" FontSize="13" LineHeight="20"/>
                                                             </StackPanel>
                                                         </Expander>
-                                                        <Expander Visibility="{Binding FixVisibility}" Margin="0,12,0,0" IsExpanded="True">
+                                                        <Expander Visibility="{Binding FixVisibility}" Margin="0,12,0,0" IsExpanded="True" AutomationProperties.Name="{Binding CardName, StringFormat=How to fix this for {0}}">
                                                             <Expander.Header>
                                                                 <TextBlock Text="How to fix this" Foreground="{DynamicResource TealSoftBrush}" FontSize="13" FontWeight="SemiBold"/>
                                                             </Expander.Header>
@@ -295,7 +317,7 @@
 
                 <Border x:Name="LimitsBox" Visibility="Collapsed" Background="{DynamicResource CardBrush}" CornerRadius="18" Padding="28" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
                     <StackPanel>
-                        <TextBlock Text="Limits of this check" FontSize="18" FontWeight="SemiBold" FontFamily="Georgia"/>
+                        <TextBlock Text="Limits of this check" AutomationProperties.HeadingLevel="Level2" FontSize="18" FontWeight="SemiBold" FontFamily="Georgia"/>
                         <ItemsControl x:Name="LimitsList" Margin="0,10,0,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
