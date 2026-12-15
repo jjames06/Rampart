@@ -18,7 +18,7 @@ public class AxeScanTests
     {
         string Prop(string name) =>
             error.Element.Properties.TryGetValue(name, out var v) ? Clean(v) : "";
-        return string.Join(" | ", theme, error.Rule.ID.ToString(), Prop("ControlType"), Prop("AutomationId"), Prop("Name"));
+        return string.Join(" | ", theme, error.Rule.ID.ToString(), Prop("ControlType"), Prop("AutomationId"), Prop("Name")).TrimEnd();
     }
 
     private static string Clean(string? s)

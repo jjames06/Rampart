@@ -36,7 +36,7 @@ public class ContrastThemeUiTests
             else problems.Add($"{RampartApp.Describe(e)}: scrolled out of view as soon as focus left it");
         }
         app.TabTo("RunButton");
-        foreach (var id in new[] { "AssessmentScope", "CopyButton", "SaveButton" }) Check(app.ById(id));
+        foreach (var id in new[] { "CopyButton", "SaveButton" }) Check(app.ById(id));
         return problems;
     }
 
@@ -54,10 +54,11 @@ public class ContrastThemeUiTests
         using var theme = HighContrast.TurnOn();
         RampartApp.Run(app =>
         {
-            // Proof the theme reached the app: its cards are drawn in the Windows "Window" colour, not navy.
-            var (card, _) = Pixels.DrawnContrast(app.ById("StatusText").BoundingRectangle);
-            Assert.True(card.ToArgb() == HighContrast.WindowColour.ToArgb(),
-                $"Windows reports a contrast theme on, but Rampart still draws its card in {card.Name}, not the theme's Window colour " +
+            // Proof the theme reached the app: the hostname box (on screen at start, even on a 1024 x 768 runner) is
+            // filled with the Windows "Window" colour, not Rampart's own navy.
+            var (field, _) = Pixels.DrawnContrast(app.ById("HostBox").BoundingRectangle);
+            Assert.True(field.ToArgb() == HighContrast.WindowColour.ToArgb(),
+                $"Windows reports a contrast theme on, but Rampart still fills the hostname box with {field.Name}, not the theme's Window colour " +
                 $"{HighContrast.WindowColour.Name}. Check App.ApplyContrastTheme and ContrastTheme.Apply.");
             var problems = Measure(app);
             Assert.True(problems.Count == 0, "With a Windows contrast theme on, some controls do not stand out:\n" + string.Join("\n", problems) +

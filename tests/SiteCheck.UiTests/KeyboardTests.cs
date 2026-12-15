@@ -18,13 +18,14 @@ public class KeyboardTests
     /// <summary>
     /// The Tab stops at start, from the hostname box, in the order a person reads the window: the form top to
     /// bottom, then the footer links, then back to the hostname box. Copy report and Save report are off until a
-    /// check finishes and Stop this check is hidden, so they are not stops yet. Only the ticked scope choice is a
-    /// stop (the arrow keys move between the two, as Windows radio groups do).
+    /// check finishes and Stop this check is hidden, so they are not stops yet. WPF makes each scope choice its own
+    /// Tab stop (Win32 dialogs use one stop per radio group); both are in reading order, so both are listed.
     /// </summary>
     internal static readonly string[] TabOrder =
     {
         "HostBox",
         "StandardScope",
+        "AssessmentScope",
         "PermissionBox",
         "LawBox",
         "RunButton",
@@ -84,14 +85,16 @@ public class KeyboardTests
     public void Every_enabled_control_a_keyboard_can_use_is_a_Tab_stop() => RampartApp.Run(app =>
     {
         var stops = Walk(app, backwards: false).ToHashSet();
+        // Minimize, Maximize and Close belong to the window frame. Windows reaches them with Alt+Space, not Tab.
+        var titleBar = app.Window.FindFirstChild(cf => cf.ByControlType(ControlType.TitleBar));
+        var frame = titleBar is null ? new HashSet<string>() : titleBar.FindAllDescendants().Select(RampartApp.Describe).ToHashSet();
         var usable = new[] { ControlType.Edit, ControlType.Button, ControlType.CheckBox, ControlType.RadioButton, ControlType.Hyperlink, ControlType.ComboBox };
         var missing = app.Window.FindAllDescendants()
             .Where(e => usable.Contains(e.Properties.ControlType.ValueOrDefault)
                         && e.Properties.IsEnabled.ValueOrDefault
-                        && !e.Properties.IsOffscreen.ValueOrDefault
-                        && e.Properties.AutomationId.ValueOrDefault != "AssessmentScope")
+                        && !e.Properties.IsOffscreen.ValueOrDefault)
             .Select(RampartApp.Describe)
-            .Where(d => !stops.Contains(d))
+            .Where(d => !stops.Contains(d) && !frame.Contains(d))
             .ToList();
         Assert.True(missing.Count == 0,
             "These controls are on and can be used, but Tab never reaches them, so a keyboard user cannot: " +
@@ -103,6 +106,10 @@ public class KeyboardTests
     {
         var scale = Pixels.Scale(app.Window);
         var problems = new List<string>();
+        // At start the app gives the hostname box focus from code, and WPF draws focus rings only after keyboard
+        // input (the box still shows its own focus border). Press Tab first, so every stop, the hostname box
+        // last, is reached by keyboard the way a person would reach it.
+        app.Press(VirtualKeyShort.TAB);
         for (var i = 0; i < TabOrder.Length; i++)
         {
             var element = app.Focused()!;
