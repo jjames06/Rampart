@@ -11,6 +11,7 @@ Usage: python tools/mutation-score.py REPORT_JSON CONFIG_JSON [STRYKER_EXIT_CODE
 """
 
 import json
+import math
 import os
 import sys
 from collections import Counter
@@ -37,6 +38,8 @@ def main(argv):
             floor = float(json.load(f)["stryker-config"]["thresholds"]["break"])
     except (OSError, ValueError, KeyError, TypeError) as e:
         fail(f"Could not read the score floor (thresholds.break) from {config_path}: {e}")
+    if not math.isfinite(floor) or floor <= 0 or floor > 100:
+        fail(f"The score floor (thresholds.break) in {config_path} is {floor!r}. It must be a number above 0 and at most 100.")
 
     if not os.path.isfile(report_path):
         fail(

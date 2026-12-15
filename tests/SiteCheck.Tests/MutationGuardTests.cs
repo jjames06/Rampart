@@ -31,7 +31,7 @@ public class MutationGuardTests
     [Fact]
     public void Hostname_far_over_253_characters_is_refused_even_with_valid_labels()
     {
-        // Nine labels of 40 letters plus .com: every label is valid, the whole name is 373 characters.
+        // Nine labels of 40 letters plus .com: every label is valid, the whole name is 372 characters.
         var longName = string.Join(".", Enumerable.Repeat(new string('a', 40), 9)) + ".com";
         Assert.True(longName.Length > 253);
         Assert.Null(Hostname.Parse(longName));
@@ -126,7 +126,7 @@ public class MutationGuardTests
     }
 
     [Fact]
-    public void Certificate_wildcard_covers_one_label_only()
+    public void Certificate_wildcard_covers_a_host_one_label_below_it()
     {
         Assert.True(Hostname.CertificateCoversHost("www.example.org", new[] { "*.example.org" }));
     }
@@ -160,7 +160,7 @@ public class MutationGuardTests
     }
 
     [Fact]
-    public void An_address_beyond_the_local_link_counts_as_usable_even_with_254_second()
+    public void A_public_address_with_254_second_counts_as_usable_and_link_local_does_not()
     {
         Assert.True(Checker.HasUsableAddress(new[] { IPAddress.Parse("8.254.1.1") }));
         Assert.False(Checker.HasUsableAddress(new[] { IPAddress.Parse("169.254.1.1") }));

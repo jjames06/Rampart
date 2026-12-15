@@ -19,6 +19,7 @@ on:
     paths:
       - 'src/SiteCheck.Core/**'
       - 'tests/SiteCheck.Tests/**'
+      - 'src/SiteCheck.Desktop/**'
       - 'dotnet-tools.json'
       - 'global.json'
       - 'tools/mutation-score.py'
