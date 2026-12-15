@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.App/MainWindow.xaml.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Windows WPF shell for Rampart.exe. Consent → Checker.RunAsync → FindingGuide → ReportProtect on save.
 // Called by: User. Enter in the hostname box or a permission box runs a check (ConsentFlow.EnterStartsCheck); Escape stops a running check.
 // Calls: SiteCheck.Core only for the actual check.
@@ -192,29 +192,7 @@ public partial class MainWindow : Window
         {
             var report = await Checker.RunAsync(hostText, progress, ct, SelectedScope());
             outcome = RunOutcome.Finished;
-            _report = report;
-            SectionList.ItemsSource = ToSections(report.Findings, report.NextSteps);
-            if (report.NextSteps.Count > 0)
-            {
-                NextList.ItemsSource = report.NextSteps;
-                NextBox.Visibility = Visibility.Visible;
-            }
-            LimitsList.ItemsSource = report.Limits;
-            LimitsBox.Visibility = Visibility.Visible;
-            SummaryTitle.Text = report.Hostname;
-            SummaryScope.Text = report.Authorization.ScopeName;
-            var attn = report.Findings.Count(f => f.State == FindingState.Attention);
-            var missing = report.Findings.Count(f => f.State == FindingState.NotFound);
-            var incomplete = report.Findings.Count(f => f.State == FindingState.Incomplete);
-            var present = report.Findings.Count(f => f.State == FindingState.Present);
-            var extra = report.NextSteps.Count == 0
-                ? "No further steps were generated for this run."
-                : $"{report.NextSteps.Count} next step{(report.NextSteps.Count == 1 ? "" : "s")} apply to this run.";
-            SummaryBody.Text = $"Checked {report.CheckedAt:yyyy-MM-dd HH:mm} UTC using {string.Join(", ", report.PublicAddresses)}. {attn} need attention, {missing} not found, {incomplete} could not complete, {present} present. {extra}";
-            StackList.ItemsSource = report.Stack
-                .Select(s => s.Version is null ? s.Product : $"{s.Product} {s.Version}")
-                .ToList();
-            SummaryBox.Visibility = Visibility.Visible;
+            ShowReport(report);
             StatusText.Text = SummaryBody.Text;
             CopyButton.IsEnabled = true;
             SaveButton.IsEnabled = true;
@@ -253,6 +231,37 @@ public partial class MainWindow : Window
             Announce(StatusText);
             Announce(ConsentNote, AutomationLiveSetting.Polite);
         }
+    }
+
+    /// <summary>
+    /// Puts a finished report on screen: the summary, the next steps, the findings list (hidden until now, so an
+    /// empty list is never on screen) and the limits.
+    /// </summary>
+    internal void ShowReport(CheckReport report)
+    {
+        _report = report;
+        SectionList.ItemsSource = ToSections(report.Findings, report.NextSteps);
+        if (report.NextSteps.Count > 0)
+        {
+            NextList.ItemsSource = report.NextSteps;
+            NextBox.Visibility = Visibility.Visible;
+        }
+        LimitsList.ItemsSource = report.Limits;
+        LimitsBox.Visibility = Visibility.Visible;
+        SummaryTitle.Text = report.Hostname;
+        SummaryScope.Text = report.Authorization.ScopeName;
+        var attn = report.Findings.Count(f => f.State == FindingState.Attention);
+        var missing = report.Findings.Count(f => f.State == FindingState.NotFound);
+        var incomplete = report.Findings.Count(f => f.State == FindingState.Incomplete);
+        var present = report.Findings.Count(f => f.State == FindingState.Present);
+        var extra = report.NextSteps.Count == 0
+            ? "No further steps were generated for this run."
+            : $"{report.NextSteps.Count} next step{(report.NextSteps.Count == 1 ? "" : "s")} apply to this run.";
+        SummaryBody.Text = $"Checked {report.CheckedAt:yyyy-MM-dd HH:mm} UTC using {string.Join(", ", report.PublicAddresses)}. {attn} need attention, {missing} not found, {incomplete} could not complete, {present} present. {extra}";
+        StackList.ItemsSource = report.Stack
+            .Select(s => s.Version is null ? s.Product : $"{s.Product} {s.Version}")
+            .ToList();
+        SummaryBox.Visibility = Visibility.Visible;
     }
 
     private UIElement FocusElement(FocusTarget target) => target switch
@@ -611,6 +620,7 @@ public partial class MainWindow : Window
         return new FindingView
         {
             Title = f.Title,
+            CardName = f.Title + (card is null ? "" : ", card " + card),
             State = ReportText.StateLabel(f.State),
             StateKind = StateKindOf(f.State),
             Observation = f.Observation,
@@ -648,6 +658,8 @@ public sealed class FindingSectionView
 public sealed class FindingView
 {
     public string Title { get; set; } = "";
+    /// <summary>The title, plus ", card 2" when two cards share it. Names the card's expanders ("Details for HTTPS").</summary>
+    public string CardName { get; set; } = "";
     public string State { get; set; } = "";
     /// <summary>Present, Attention or Incomplete (<see cref="MainWindow.StateKindOf"/>).</summary>
     public string StateKind { get; set; } = "Incomplete";

@@ -141,6 +141,21 @@ export class Rampart {
     throw new Error(`Tab did not reach '${id}' within ${maxSteps} presses. Focus is on '${f.focusId || f.focusName}'.`);
   }
 
+  /**
+   * An arrow key, sent through NVDA, only while focus is on one of the scope choices (an arrow there only moves focus
+   * between them). Returns the mark and what NVDA said.
+   */
+  async arrow(key, what) {
+    const f = await this.focus();
+    if (!["StandardScope", "AssessmentScope"].includes(f.focusId)) {
+      throw new Error(`Test safety stop: ${key} was meant for a scope choice, but focus is on '${f.focusId || f.focusName}'. Nothing was pressed.`);
+    }
+    const m = this.speech.mark();
+    await nvda.press(key, { capture: false });
+    const said = await this.speech.waitFor(m, [], `anything after ${key} (${what})`);
+    return { mark: m, said };
+  }
+
   /** Space, sent through NVDA, only after UI Automation confirms focus is on the named control. */
   async space(id) {
     const f = await this.focus();

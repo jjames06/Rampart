@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/ConnectRefusalTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Locks that a connection refused at the last moment (PrivateIp.EnsureAllowed in the connect callback) is reported with PrivateIp.RefusedMessage, not as a timeout.
 // Called by: dotnet test.
 // Calls: Checker.ProbeHttpsAsync, Checker.ReadHomepageAsync, Checker.ProbeHttpPort80Async, Checker.HttpsFinding.

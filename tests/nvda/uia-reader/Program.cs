@@ -1,6 +1,6 @@
 // CODEMAP FILE: tests/nvda/uia-reader/Program.cs
 // Product: Rampart (oli-site-check), read-only public-surface hostname checker
-// Role: Read-only UI Automation facts for the NVDA tests. "read <pid>" prints one line of JSON: which control has keyboard focus (and whether it is in that process), what the hostname box holds, the live settings of the status line and the permission note, and the results list's type and name. "watch <pid>" prints READY, then one "EVENT <automation id>" line per LiveRegionChanged event in that window, so a test can count announcements even when NVDA merges two into one phrase.
+// Role: Read-only UI Automation facts for the NVDA tests. "read <pid>" prints one line of JSON: which control has keyboard focus (and whether it is in that process), what the hostname box holds, the live settings of the status line and the permission note, and the results list's type and name (null while it is collapsed). "watch <pid>" prints READY, then one "EVENT <automation id>" line per LiveRegionChanged event in that window, so a test can count announcements even when NVDA merges two into one phrase.
 // Called by: tests/nvda/lib/rampart.js (readUia, LiveRegionWatcher).
 // Calls: FlaUI UIA3.
 // Invariants: Read only. Any read that fails is reported in "error" (read) or as an "ERROR" line (watch), never swallowed, so a broken read is not mistaken for focus leaving Rampart. watch stops by itself after 180 seconds.
@@ -78,8 +78,9 @@ try
     result["hostText"] = Find("HostBox").Patterns.Value.Pattern.Value.Value;
     result["statusLive"] = Find("StatusText").Properties.LiveSetting.Value.ToString();
     result["noteLive"] = Find("ConsentNote").Properties.LiveSetting.Value.ToString();
-    var list = Find("SectionList");
-    result["sectionList"] = new Dictionary<string, string>
+    // Collapsed until a report arrives (since 1.9.5), so not finding it is a fact (null), not a failed read.
+    var list = window.FindFirstDescendant(cf => cf.ByAutomationId("SectionList"));
+    result["sectionList"] = list is null ? null : new Dictionary<string, string>
     {
         ["type"] = list.Properties.ControlType.Value.ToString(),
         ["name"] = list.Properties.Name.ValueOrDefault ?? "",

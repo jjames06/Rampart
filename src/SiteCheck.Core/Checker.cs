@@ -1,9 +1,9 @@
 // CODEMAP FILE: src/SiteCheck.Core/Checker.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Orchestrator for one permissioned run. Parse host, resolve public A/AAAA, pin sockets, TLS leaf, parallel HEAD/GET and DNS, fingerprint, catalogue match, allowlisted extra GETs, then Advice + FixGuides.
 // Called by: SiteCheck.App.MainWindow, SiteCheck.Desktop.MainWindow, SiteCheck.Maui.MainPage. Never call from a background service without the two consent boxes.
 // Calls: Hostname, PrivateIp, HeaderFacts, TlsFacts, HtmlSurface, LoginSurface, ExposedSurface, PeopleSoftSurface, EnterpriseSurface, HostPair, EdgeSurface, Fingerprint, AdvisoryDb, DnsTxt, Advice, FixGuides.
-// Invariants: GET/HEAD only. Redirects off. Sockets pinned to a remaining public IP. Body cap 256 KiB. Timeout 8s. UA must stay operation-locked-in-rampart/1.9.4 until a numbered release. No exploit payloads, no POST, no private RFC1918/CGNAT.
+// Invariants: GET/HEAD only. Redirects off. Sockets pinned to a remaining public IP. Body cap 256 KiB. Timeout 8s. UA must stay operation-locked-in-rampart/1.9.5 until a numbered release. No exploit payloads, no POST, no private RFC1918/CGNAT.
 // Sisters: Bastion (bastion-hardening) hardens the local Windows PC. bastion-web is the public storefront and hosts /rampart plus the GitHub asset redirect. oli-web-kits client brochures should already 404 the probe paths this checker GETs.
 // Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 
@@ -25,14 +25,14 @@ namespace SiteCheck.Core;
 /// Downstream: Hostname, PrivateIp, Fingerprint, AdvisoryDb, LoginSurface,
 /// ExposedSurface, PeopleSoftSurface, EnterpriseSurface, HostPair, EdgeSurface, HtmlSurface, Advice, FixGuides.
 /// Invariants: redirects off, sockets pinned to a public IP, GET/HEAD only, bodies capped,
-/// no exploit payloads. User-Agent must stay operation-locked-in-rampart/1.9.4 until a numbered release.
+/// no exploit payloads. User-Agent must stay operation-locked-in-rampart/1.9.5 until a numbered release.
 /// </summary>
 public static class Checker
 {
     public const int TimeoutMs = 8000;
     public const int MaxTlsAttempts = 3;
     public const int MaxBodyBytes = 256 * 1024;
-    public const string UserAgent = "operation-locked-in-rampart/1.9.4";
+    public const string UserAgent = "operation-locked-in-rampart/1.9.5";
 
     private static readonly string[] HeaderNames =
     {
@@ -485,7 +485,8 @@ public static class Checker
         IPAddress[] all;
         try
         {
-            all = await Dns.GetHostAddressesAsync(hostname, ct);
+            var fake = TestNetwork.Current.Value;
+            all = fake is null ? await Dns.GetHostAddressesAsync(hostname, ct) : await fake.ResolveOrRefuse(hostname, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -537,6 +538,9 @@ public static class Checker
 
     private static async Task<CertResult> ReadCertificateAsync(string hostname, IPAddress ip, CancellationToken ct)
     {
+        // Tests with fakes on never open TLS: there is no fake for it, and it must not reach a real address.
+        if (TestNetwork.Current.Value is not null)
+            return new CertResult(null, Array.Empty<string>(), null, false, null, "TLS is not opened while test fakes are on.", null, null, null, null, null);
         try
         {
             PrivateIp.EnsureAllowed(ip);
@@ -749,7 +753,8 @@ public static class Checker
     /// </summary>
     internal static Task<bool> ProxySetForAsync(string hostname, CancellationToken ct, Func<string, bool>? probe = null)
     {
-        var read = probe ?? SystemProxySetFor;
+        var fake = TestNetwork.Current.Value;
+        Func<string, bool> read = probe ?? (fake is null ? SystemProxySetFor : _ => fake.ProxySet);
         return Task.Run(() => read(hostname), CancellationToken.None).WaitAsync(ct);
     }
 
@@ -803,6 +808,21 @@ public static class Checker
         return otherwise;
     }
 
+    /// <summary>The handler for one hostname and address: <see cref="PinnedHandler"/>, or a test fake (TestNetwork).</summary>
+    internal static HttpMessageHandler Handler(string hostname, IPAddress ip, int port) =>
+        TestNetwork.Current.Value is { } fake ? fake.HandlerOrRefuse(hostname, ip, port) : PinnedHandler(hostname, ip, port);
+
+    /// <summary>
+    /// The only place Checker makes an HttpClient, so every request has the same <see cref="TimeoutMs"/> limit
+    /// (tests read it from each client; a test also fails if Checker.cs makes an HttpClient anywhere else).
+    /// </summary>
+    internal static HttpClient NewClient(HttpMessageHandler handler)
+    {
+        var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(TimeoutMs) };
+        TestNetwork.Current.Value?.ClientCreated?.Invoke(client);
+        return client;
+    }
+
     internal static SocketsHttpHandler PinnedHandler(string hostname, IPAddress ip, int port) =>
         new()
         {
@@ -838,8 +858,8 @@ public static class Checker
     {
         try
         {
-            using var handler = PinnedHandler(hostname, ip, 443);
-            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(TimeoutMs) };
+            using var handler = Handler(hostname, ip, 443);
+            using var client = NewClient(handler);
             using var request = new HttpRequestMessage(HttpMethod.Head, $"https://{hostname}/");
             request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
             request.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml");
@@ -867,8 +887,8 @@ public static class Checker
     {
         try
         {
-            using var handler = PinnedHandler(hostname, ip, 443);
-            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(TimeoutMs) };
+            using var handler = Handler(hostname, ip, 443);
+            using var client = NewClient(handler);
             using var request = new HttpRequestMessage(HttpMethod.Get, $"https://{hostname}/");
             request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
             request.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml");
@@ -892,8 +912,8 @@ public static class Checker
     {
         try
         {
-            using var handler = PinnedHandler(hostname, ip, 80);
-            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(TimeoutMs) };
+            using var handler = Handler(hostname, ip, 80);
+            using var client = NewClient(handler);
             using var request = new HttpRequestMessage(HttpMethod.Head, $"http://{hostname}/");
             request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
             request.Headers.Host = hostname;
@@ -1010,8 +1030,8 @@ public static class Checker
             return new HttpResult(null, new Dictionary<string, string>(), "That path is not in the allowlist.");
         try
         {
-            using var handler = PinnedHandler(hostname, ip, 443);
-            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(TimeoutMs) };
+            using var handler = Handler(hostname, ip, 443);
+            using var client = NewClient(handler);
             using var request = new HttpRequestMessage(HttpMethod.Get, $"https://{hostname}{path}");
             request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
             request.Headers.Host = hostname;
@@ -1033,8 +1053,8 @@ public static class Checker
     private static async Task<IReadOnlyList<LoginHit>> ProbeLoginPathsAsync(
         string hostname, IPAddress ip, CancellationToken ct)
     {
-        using var handler = PinnedHandler(hostname, ip, 443);
-        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(TimeoutMs) };
+        using var handler = Handler(hostname, ip, 443);
+        using var client = NewClient(handler);
         var tasks = LoginSurface.Paths.Select(async path =>
         {
             try
@@ -1060,15 +1080,11 @@ public static class Checker
         return await Task.WhenAll(tasks);
     }
 
-    private static Task<IReadOnlyList<FileHit>> ProbeExposedPathsAsync(
-        string hostname, IPAddress ip, CancellationToken ct) =>
-        ProbeNamedPathsAsync(hostname, ip, ExposedSurface.Paths, 8 * 1024, ct);
-
     private static async Task<IReadOnlyList<FileHit>> ProbeNamedPathsAsync(
         string hostname, IPAddress ip, IReadOnlyList<string> paths, int cap, CancellationToken ct)
     {
-        using var handler = PinnedHandler(hostname, ip, 443);
-        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(TimeoutMs) };
+        using var handler = Handler(hostname, ip, 443);
+        using var client = NewClient(handler);
         var tasks = paths.Select(async path =>
         {
             try
@@ -1102,8 +1118,8 @@ public static class Checker
         var ip = lookup.Public.OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).First();
         try
         {
-            using var handler = PinnedHandler(sibling, ip, 443);
-            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(TimeoutMs) };
+            using var handler = Handler(sibling, ip, 443);
+            using var client = NewClient(handler);
             using var request = new HttpRequestMessage(HttpMethod.Head, $"https://{sibling}/");
             request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
             request.Headers.Host = sibling;

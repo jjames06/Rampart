@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.UiTests/Conditions.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Test attributes for the two tests that need something only a throwaway CI runner may do: a hosts-file entry for a private test name, and switching Windows to a contrast theme.
 // Called by: ConsentTests (private-address check), ContrastThemeUiTests and AxeScanTests (contrast theme).
 // Calls: environment variables only.

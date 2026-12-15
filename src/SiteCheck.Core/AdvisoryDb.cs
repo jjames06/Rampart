@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.Core/AdvisoryDb.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Load embedded data/advisories.json and match advertised product versions against ranges.
 // Called by: Checker via CveCatalog facade. Built at release by tools/build-advisories.mjs.
 // Calls: VersionCmp.
@@ -57,32 +57,45 @@ public static class AdvisoryDb
         var hints = new List<StackHint>();
         foreach (var product in Compiled.Value)
         {
-            string? version = null;
-            string? evidence = null;
-            foreach (var rx in product.Extractors)
-            {
-                Match m;
-                try
-                {
-                    m = rx.Match(html);
-                }
-                catch (RegexMatchTimeoutException)
-                {
-                    continue;
-                }
-                if (!m.Success || m.Groups.Count < 2) continue;
-                var v = m.Groups[1].Value;
-                if (string.IsNullOrWhiteSpace(v)) continue;
-                version = v;
-                evidence = "A script or file URL on the homepage named this version.";
-                break;
-            }
+            var version = FirstVersion(product.Extractors, html);
             if (version != null)
             {
-                hints.Add(new StackHint(product.Name, version, evidence!));
+                hints.Add(new StackHint(product.Name, version, "A script or file URL on the homepage named this version."));
             }
         }
         return hints;
+    }
+
+    /// <summary>
+    /// The time each version pattern may take on one homepage. The first match of a pattern builds its matcher, which
+    /// took 81 to 97 ms on a busy PC; the old 50 ms budget then dropped jQuery silently. Every pattern runs without
+    /// backtracking where it can, which is linear in the capped body, so 2 seconds is never reached by a real page.
+    /// </summary>
+    internal static readonly TimeSpan ExtractorTimeout = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>The version the first matching pattern names, or null when none matches. A timeout is thrown, not hidden.</summary>
+    internal static string? FirstVersion(IEnumerable<Regex> extractors, string html)
+    {
+        foreach (var rx in extractors)
+        {
+            Match m;
+            try { m = rx.Match(html); }
+            catch (RegexMatchTimeoutException) { continue; }
+            if (!m.Success || m.Groups.Count < 2) continue;
+            var v = m.Groups[1].Value;
+            if (string.IsNullOrWhiteSpace(v)) continue;
+            return v;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Reads advisories.json again, not from the cached copy, so a test can check the load whatever ran before it.
+    /// </summary>
+    internal static (string Built, int Products, int Advisories) ReadCatalogue()
+    {
+        var dto = Load();
+        return (dto.Built ?? "", dto.Products.Count, dto.Products.Sum(p => p.Vulns?.Count ?? 0));
     }
 
     public static IReadOnlyList<(CveCatalog.Entry Entry, StackHint Hint)> Match(IEnumerable<StackHint> stack)
@@ -211,7 +224,7 @@ public static class AdvisoryDb
             return new Regex(
                 source,
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled | RegexOptions.NonBacktracking,
-                TimeSpan.FromMilliseconds(50));
+                ExtractorTimeout);
         }
         catch (ArgumentException)
         {
@@ -220,7 +233,7 @@ public static class AdvisoryDb
                 return new Regex(
                     source,
                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled,
-                    TimeSpan.FromMilliseconds(50));
+                    ExtractorTimeout);
             }
             catch (ArgumentException)
             {

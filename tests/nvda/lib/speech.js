@@ -3,7 +3,7 @@
 // Role: Hears everything NVDA says, in order and with a time, through a second controller connection that sends no keys, to the NVDA Remote Access server that the Guidepup NVDA bundle starts on 127.0.0.1:6837. Gives the tests waits that fail loudly with what NVDA really said.
 // Called by: tests/nvda/test/rampart.nvda.test.js.
 // Calls: node:tls, the Guidepup NVDA bundle's local relay certificate (public, shipped in the bundle).
-// Invariants: Connects to 127.0.0.1 only. It joins in NVDA Remote's controller role ("master" in the protocol), the only role that receives speech, but sends nothing after the join and protocol messages, so it never presses a key. If the connection drops or errors, every read throws instead of reporting silence. Every wait has a time limit and its failure quotes what was heard.
+// Invariants: Connects to 127.0.0.1 only. A line from NVDA that is not valid JSON is counted and kept (badLines), never dropped without a trace; the tests fail if any arrived. It joins in NVDA Remote's controller role ("master" in the protocol), the only role that receives speech, but sends nothing after the join and protocol messages, so it never presses a key. If the connection drops or errors, every read throws instead of reporting silence. Every wait has a time limit and its failure quotes what was heard.
 // Map: docs/CODEMAP.md
 import { connect } from "node:tls";
 import { readFileSync, existsSync } from "node:fs";
@@ -30,6 +30,8 @@ export class SpeechLog {
   #started = Date.now();
   /** Why the speech connection was lost, or null while it is up. */
   lost = null;
+  /** Lines from NVDA that were not valid JSON (the first 5 are kept, cut to 200 characters). A dropped line could hold speech. */
+  badLines = { count: 0, samples: [] };
 
   /** Opens the second controller connection (it sends no keys). Fails plainly after 20 seconds. */
   async connect(nvdaExePath) {
@@ -81,7 +83,13 @@ export class SpeechLog {
           this.#buffer = this.#buffer.slice(nl + 1);
           if (!line) continue;
           let msg;
-          try { msg = JSON.parse(line); } catch { continue; }
+          try {
+            msg = JSON.parse(line);
+          } catch (e) {
+            this.badLines.count++;
+            if (this.badLines.samples.length < 5) this.badLines.samples.push(`${line.slice(0, 200)} (${e.message})`);
+            continue;
+          }
           if (msg.type === "channel_joined" && !joined) {
             joined = true;
             clearTimeout(timer);
@@ -125,13 +133,15 @@ export class SpeechLog {
   }
 
   /**
-   * Waits until one phrase said since the mark contains every key word (any case), then until NVDA has been quiet
-   * for QUIET_MS so the rest of that announcement is in. Returns the phrases said since the mark.
+   * Waits until one phrase said since the mark contains every key word (any case) and none of the refused words,
+   * then until NVDA has been quiet for QUIET_MS so the rest of that announcement is in. Returns the phrases said
+   * since the mark. refuse lets a wait for "checked" ignore "not checked".
    * Fails with: NVDA did not say <what>. It said: <every phrase since the mark>.
    */
-  async waitFor(mark, words, what, timeoutMs = SPEECH_TIMEOUT_MS) {
+  async waitFor(mark, words, what, timeoutMs = SPEECH_TIMEOUT_MS, { refuse = [] } = {}) {
     const want = words.map(norm);
-    const hit = () => this.since(mark).some((p) => want.every((w) => norm(p).includes(w)));
+    const no = refuse.map(norm);
+    const hit = () => this.since(mark).some((p) => want.every((w) => norm(p).includes(w)) && !no.some((w) => norm(p).includes(w)));
     this.#alive();
     const t0 = Date.now();
     while (!hit()) {

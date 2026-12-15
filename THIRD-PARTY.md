@@ -13,4 +13,21 @@ Apache-2.0 code and data may be combined with this GPLv3 program. The combinatio
 
 Cloudflare Radar URL Scanner, Cloudflare Observatory, and Flan Scan are **not** included. Radar is a hosted service whose API data is CC BY-NC 4.0. Flan Scan is an Nmap wrapper and would change this program into a port scanner. Details are in `docs/cve-catalogue.md`.
 
+## The Linux and macOS testing copies
+
+The Linux and macOS zips (`Rampart-linux-x64.zip`, `Rampart-osx-x64.zip`, `Rampart-osx-arm64.zip`) are built from `src/SiteCheck.Desktop` and ship these packages as well. The Windows `Rampart.exe` does not include them. The licences below are read from each package's own metadata (`.nuspec`) and licence files, at the versions in `src/SiteCheck.Desktop/SiteCheck.Desktop.csproj` and its restore graph (December 2026):
+
+| Shipped in the zips | Version | Licence | Copyright | Licence text |
+| --- | --- | --- | --- | --- |
+| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Skia, Avalonia.HarfBuzz, Avalonia.X11, Avalonia.FreeDesktop, Avalonia.FreeDesktop.AtSpi, Avalonia.Native (macOS, including its native `libAvaloniaNative.dylib`), Avalonia.Remote.Protocol, Avalonia.Fonts.Inter (the code) | 12.2.1 | MIT | The AvaloniaUI Project (AvaloniaUI OÜ) | `licenses/AVALONIA-MIT.txt` |
+| Inter font files inside Avalonia.Fonts.Inter (Inter 3.019: Thin, Light, Regular, Medium, SemiBold, Bold) | 3.019 | SIL Open Font License 1.1 (the fonts themselves, as their own name tables say) | The Inter Project Authors | `licenses/INTER-OFL-1.1.txt` |
+| SkiaSharp and its native library (`libSkiaSharp.so`, `libSkiaSharp.dylib`) | 3.119.4 | MIT | Xamarin, Inc. and Microsoft Corporation | `licenses/SKIASHARP-HARFBUZZSHARP-MIT.txt` |
+| HarfBuzzSharp and its native library (`libHarfBuzzSharp.so`, `libHarfBuzzSharp.dylib`) | 8.3.1.3 | MIT | Xamarin, Inc. and Microsoft Corporation | `licenses/SKIASHARP-HARFBUZZSHARP-MIT.txt` |
+| MicroCom.Runtime | 0.11.7 | MIT | Nikita Tsukanov | `licenses/MICROCOM-TMDS-DBUS-MIT.txt` |
+| Tmds.DBus.Protocol (Linux accessibility and desktop integration) | 0.95.2 | MIT | Alp Toker, Tom Deseyn and contributors | `licenses/MICROCOM-TMDS-DBUS-MIT.txt` |
+
+The SkiaSharp and HarfBuzzSharp native libraries are built from other open-source projects. Microsoft lists them, with each project's own notice and licence, in the `THIRD-PARTY-NOTICES.txt` that ships in the native packages. We include that file unchanged as `licenses/SKIASHARP-THIRD-PARTY-NOTICES.txt` (the Linux and macOS packages carry the same file). The main ones are Skia (BSD 3-Clause), HarfBuzz ("Old MIT"), FreeType (FreeType License, or GPLv2 at the user's choice), libpng (libpng License), zlib (zlib License), expat (MIT), libjpeg-turbo (IJG, BSD 3-Clause and zlib licences), libwebp (BSD 3-Clause), ICU (ICU License) and parts under the Apache License 2.0 (etc1, piex, sfntly). The file covers every SkiaSharp build, so it also lists projects that only some builds use, such as ANGLE (Windows only), the DNG SDK, SDL and libmicrohttpd. We have not checked, library by library, which of them are compiled into the Linux and macOS binaries.
+
+The MIT, BSD, zlib, libpng, ICU, OFL and Apache 2.0 terms above allow these parts to be distributed with this GPLv3 program. Each part keeps its own licence. The testing zips carry the licence texts named in this table next to the app (`tools/publish.ps1` copies the `licenses` folder into each zip).
+
 Test projects may use xUnit, the Visual Studio test SDK, Avalonia.Headless and Avalonia.Skia (MIT) under their own licences. Those packages are not shipped inside `Rampart.exe`.

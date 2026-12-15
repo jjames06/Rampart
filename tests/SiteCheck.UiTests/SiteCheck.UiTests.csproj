@@ -1,6 +1,6 @@
 <!--
   CODEMAP FILE: tests/SiteCheck.UiTests/SiteCheck.UiTests.csproj
-  Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+  Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
   Role: Real-app UI tests. Launches the published Rampart.exe (the single-file WPF build customers download) and drives it through Windows UI Automation (FlaUI UIA3) with real keyboard input, then scans it with Microsoft's Axe.Windows engine.
   Called by: dotnet test on Windows, from the ui-tests.yml workflow. Set RAMPART_EXE to the published Rampart.exe first.
   Calls: SiteCheck.Core for the app's own message text and the hostname guard. The app under test is the published exe, started as a separate process.

@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/AvaloniaContrastTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: High contrast for the Avalonia copy. Loads the real App.axaml resources (the compiled Avalonia App), simulates a high contrast preference with ContrastPalette.Apply and inspects the brushes; checks normal mode keeps the exact App.axaml colours, no colour is written into a style or layout, and the off-Windows fallback palette meets 7:1.
 // Called by: dotnet test (Windows and Linux).
 // Calls: SiteCheck.Desktop.App, ContrastPalette, SystemPalette.

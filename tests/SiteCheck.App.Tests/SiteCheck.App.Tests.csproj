@@ -1,6 +1,6 @@
 <!--
   CODEMAP FILE: tests/SiteCheck.App.Tests/SiteCheck.App.Tests.csproj
-  Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+  Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
   Role: Windows-only xUnit tests that load the real WPF app (App.xaml resources and MainWindow) on an STA thread, with a Windows contrast theme simulated through ContrastTheme.Apply.
   Called by: dotnet test on Windows (CI windows job, tools/publish.ps1). Not run on Linux: WPF needs Windows.
   Calls: SiteCheck.App (InternalsVisibleTo), SiteCheck.Core.

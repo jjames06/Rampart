@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.UiTests/ConsentTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: The two "I operate this hostname" boxes and Check this hostname in the real Rampart.exe: a press names the missing box and moves to it, a refused hostname keeps the boxes, Enter in the hostname box does what its help line says, and after a check that started the boxes clear so a second check needs a fresh tick.
 // Called by: dotnet test (ui-tests.yml).
 // Calls: RampartApp (real exe, real key presses); ConsentFlow and Checker for the exact words the app shows.

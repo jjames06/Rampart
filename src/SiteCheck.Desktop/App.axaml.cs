@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.Desktop/App.axaml.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Avalonia application host. Creates MainWindow. Applies high contrast (ContrastPalette) at startup and when the platform's contrast preference changes.
 // Called by: Program.cs BuildAvaloniaApp.
 // Calls: MainWindow.

@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.App.Tests/ContrastThemeTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Loads the real App.xaml resources and the real MainWindow, simulates a Windows contrast theme with ContrastTheme.Apply, and inspects the brushes every element actually ends up with. Also checks normal mode keeps the exact App.xaml colours and that a switch reaches elements already built (live).
 // Called by: dotnet test (Windows only).
 // Calls: SiteCheck.App.App, MainWindow, ContrastTheme; SiteCheck.Core models for sample findings.

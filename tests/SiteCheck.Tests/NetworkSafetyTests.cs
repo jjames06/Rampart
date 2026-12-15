@@ -1,0 +1,333 @@
+// CODEMAP FILE: tests/SiteCheck.Tests/NetworkSafetyTests.cs
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Role: Proves the network safety limits without a real connection (P24): a whole check runs against a fake site through TestNetwork, and the tests read what Rampart really sent and read: the 8 second limit on every HTTP client, the exact User-Agent and GET or HEAD only on every request, how many bytes of each body were read (256, 64, 16, 8 and 4 KiB caps), the DNS client's settings, and that no DNS query is sent for a name that fails Hostname.IsSafeDnsName.
+// Called by: dotnet test.
+// Calls: Checker.RunAsync, Checker.NewClient, Checker.PinnedHandler, DnsTxt, TestNetwork, DnsClient record types.
+// Invariants: No network. TestNetwork refuses any part without a fake, and TLS is never opened while it is set. Every limit is written here as an explicit number, never read back from the product constant.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
+using System.Collections.Concurrent;
+using System.Net;
+using System.Reflection;
+using DnsClient;
+using DnsClient.Protocol;
+using SiteCheck.Core;
+
+namespace SiteCheck.Tests;
+
+/// <summary>A DnsClient query object that records each query and answers from a function. Anything else throws.</summary>
+public class FakeDns : DispatchProxy
+{
+    public ConcurrentQueue<(string Name, QueryType Type)> Calls { get; } = new();
+    public Func<string, QueryType, IReadOnlyList<DnsResourceRecord>> Answer { get; set; } = (_, _) => Array.Empty<DnsResourceRecord>();
+
+    public static FakeDns Create(out IDnsQuery query)
+    {
+        query = Create<IDnsQuery, FakeDns>();
+        return (FakeDns)(object)query;
+    }
+
+    protected override object? Invoke(MethodInfo? method, object?[]? args)
+    {
+        if (method?.Name == "QueryAsync" && args is [string name, QueryType type, ..])
+        {
+            Calls.Enqueue((name, type));
+            return Task.FromResult(FakeResponse.Of(Answer(name, type)));
+        }
+        throw new InvalidOperationException("FakeDns does not answer " + method?.Name + ". Add it if Rampart now uses it.");
+    }
+}
+
+/// <summary>A DNS answer with only the answer records set.</summary>
+public class FakeResponse : DispatchProxy
+{
+    private IReadOnlyList<DnsResourceRecord> _answers = Array.Empty<DnsResourceRecord>();
+
+    public static IDnsQueryResponse Of(IReadOnlyList<DnsResourceRecord> answers)
+    {
+        var r = Create<IDnsQueryResponse, FakeResponse>();
+        ((FakeResponse)(object)r)._answers = answers;
+        return r;
+    }
+
+    protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch
+    {
+        "get_Answers" => _answers,
+        "get_AllRecords" => _answers,
+        "get_HasError" => false,
+        "get_ErrorMessage" => "",
+        _ => throw new InvalidOperationException("FakeResponse has no " + method?.Name + ". Add it if Rampart now reads it."),
+    };
+}
+
+public class NetworkSafetyTests
+{
+    private const string Host = "example.com";
+    private const string UserAgent = "operation-locked-in-rampart/1.9.5";
+    private static readonly IPAddress PublicAddress = IPAddress.Parse("93.184.215.14");
+
+    /// <summary>A body larger than every cap, that counts how many bytes Rampart took from it.</summary>
+    private sealed class CountingBody : Stream
+    {
+        private readonly int _size;
+        private int _given;
+        public CountingBody(int size) => _size = size;
+        public int Taken => Volatile.Read(ref _given);
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var n = Math.Min(count, _size - _given);
+            if (n <= 0) return 0;
+            Array.Fill(buffer, (byte)'a', offset, n);
+            Interlocked.Add(ref _given, n);
+            return n;
+        }
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    private sealed record Sent(string Host, int Port, string Method, string Url, string Path, string[] UserAgents, CountingBody Body);
+
+    private sealed class FakeSite : HttpMessageHandler
+    {
+        private readonly string _host;
+        private readonly int _port;
+        private readonly ConcurrentQueue<Sent> _log;
+        public FakeSite(string host, int port, ConcurrentQueue<Sent> log) { _host = host; _port = port; _log = log; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = new CountingBody(300 * 1024);
+            var ua = request.Headers.TryGetValues("User-Agent", out var v) ? v.ToArray() : Array.Empty<string>();
+            _log.Enqueue(new Sent(_host, _port, request.Method.Method, request.RequestUri!.ToString(), request.RequestUri.PathAndQuery, ua, body));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(body), RequestMessage = request });
+        }
+    }
+
+    private sealed record Run(CheckReport Report, Sent[] Requests, HttpClient[] Clients, (string Name, QueryType Type)[] Queries);
+
+    private static async Task<Run> CheckFakeSite(CheckScope scope)
+    {
+        var log = new ConcurrentQueue<Sent>();
+        var clients = new ConcurrentQueue<HttpClient>();
+        var dns = FakeDns.Create(out var query);
+        TestNetwork.Current.Value = new TestNetwork
+        {
+            Handler = (host, _, port) => new FakeSite(host, port, log),
+            Resolve = (_, _) => Task.FromResult(new[] { PublicAddress }),
+            Dns = query,
+            ClientCreated = clients.Enqueue,
+        };
+        try
+        {
+            var report = await Checker.RunAsync(Host, null, CancellationToken.None, scope);
+            return new Run(report, log.ToArray(), clients.ToArray(), dns.Calls.ToArray());
+        }
+        finally
+        {
+            TestNetwork.Current.Value = null;
+        }
+    }
+
+    [Fact]
+    public async Task Every_http_client_has_the_8_second_limit()
+    {
+        var run = await CheckFakeSite(CheckScope.AuthorizedAssessment);
+        Assert.True(run.Clients.Length >= 10, $"Only {run.Clients.Length} HTTP clients were made for a whole check.");
+        var wrong = run.Clients.Where(c => c.Timeout != TimeSpan.FromSeconds(8)).Select(c => c.Timeout).ToList();
+        Assert.True(wrong.Count == 0, "These HTTP clients do not stop after 8 seconds: " + string.Join(", ", wrong));
+    }
+
+    [Fact]
+    public async Task Every_request_names_Rampart_exactly_and_only_reads()
+    {
+        var run = await CheckFakeSite(CheckScope.AuthorizedAssessment);
+        Assert.True(run.Requests.Length > 30, $"Only {run.Requests.Length} requests were sent for a whole check.");
+        var badAgent = run.Requests.Where(r => r.UserAgents.Length != 1 || r.UserAgents[0] != UserAgent).Select(r => $"{r.Method} {r.Url}: [{string.Join("|", r.UserAgents)}]").ToList();
+        Assert.True(badAgent.Count == 0, $"These requests do not send exactly \"User-Agent: {UserAgent}\":\n" + string.Join("\n", badAgent.Take(10)));
+        var notRead = run.Requests.Where(r => r.Method is not ("GET" or "HEAD")).Select(r => $"{r.Method} {r.Url}").ToList();
+        Assert.True(notRead.Count == 0, "Rampart only reads (GET and HEAD), but sent: " + string.Join(", ", notRead));
+        // Each part of the check was asked: the HTTPS HEAD, the homepage, port 80, the www sibling and the mta-sts host.
+        Assert.Contains(run.Requests, r => r is { Method: "HEAD", Url: "https://example.com/" });
+        Assert.Contains(run.Requests, r => r is { Method: "GET", Url: "https://example.com/" });
+        Assert.Contains(run.Requests, r => r is { Method: "HEAD", Url: "http://example.com/", Port: 80 });
+        Assert.Contains(run.Requests, r => r is { Method: "HEAD", Url: "https://www.example.com/" });
+        Assert.Contains(run.Requests, r => r is { Method: "GET", Url: "https://mta-sts.example.com/.well-known/mta-sts.txt" });
+    }
+
+    [Theory]
+    [InlineData(CheckScope.Standard)]
+    [InlineData(CheckScope.AuthorizedAssessment)]
+    public async Task Every_body_is_read_only_up_to_its_cap(CheckScope scope)
+    {
+        var run = await CheckFakeSite(scope);
+        // What each GET may read, written out here (not read from Checker), so changing a cap fails this test.
+        var expected = new List<(string Host, string Path, int Bytes)> { (Host, "/", 256 * 1024) };
+        expected.AddRange(LoginSurface.Paths.Select(p => (Host, p, 64 * 1024)));
+        var extra = ExposedSurface.Paths.Concat(PeopleSoftSurface.Paths).Concat(EnterpriseSurface.AllPaths)
+            .Concat(WellKnownIdpSurface.Paths).Distinct(StringComparer.Ordinal);
+        expected.AddRange(extra.Select(p => (Host, p, 8 * 1024)));
+        if (scope == CheckScope.AuthorizedAssessment)
+        {
+            expected.Add((Host, "/.well-known/security.txt", 16 * 1024));
+            expected.Add((Host, "/robots.txt", 16 * 1024));
+            expected.Add((Host, "/.well-known/change-password", 4 * 1024));
+            expected.Add(("mta-sts.example.com", "/.well-known/mta-sts.txt", 16 * 1024));
+        }
+        string Key((string Host, string Path, int Bytes) e) => $"{e.Host}{e.Path} read {e.Bytes} bytes";
+        var want = expected.Select(Key).OrderBy(s => s, StringComparer.Ordinal).ToList();
+        var got = run.Requests.Where(r => r.Method == "GET")
+            .Select(r => Key((r.Host, Uri.UnescapeDataString(r.Path), r.Body.Taken))).OrderBy(s => s, StringComparer.Ordinal).ToList();
+        var missing = want.Except(got).ToList();
+        var unexpected = got.Except(want).ToList();
+        Assert.True(missing.Count == 0 && unexpected.Count == 0 && want.Count == got.Count,
+            $"The bytes read from each 300 KiB body do not match the caps ({got.Count} reads, {want.Count} expected).\n" +
+            "Expected but not seen:\n  " + string.Join("\n  ", missing.Take(10)) + "\nSeen but not expected:\n  " + string.Join("\n  ", unexpected.Take(10)));
+        // A HEAD never reads a body.
+        Assert.All(run.Requests.Where(r => r.Method == "HEAD"), r => Assert.Equal(0, r.Body.Taken));
+    }
+
+    [Fact]
+    public void The_direct_connection_handler_keeps_its_limits()
+    {
+        using var h = Checker.PinnedHandler(Host, PublicAddress, 443);
+        Assert.Equal(TimeSpan.FromSeconds(8), h.ConnectTimeout);
+        Assert.False(h.AllowAutoRedirect);
+        Assert.False(h.UseProxy);
+        Assert.Equal(Host, h.SslOptions.TargetHost);
+    }
+
+    [Fact]
+    public void Checker_makes_its_http_clients_in_one_place_only()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        string? path = null;
+        for (; dir is not null && path is null; dir = dir.Parent)
+        {
+            var c = Path.Combine(dir.FullName, "src", "SiteCheck.Core", "Checker.cs");
+            if (File.Exists(c)) path = c;
+        }
+        Assert.True(path is not null, "src/SiteCheck.Core/Checker.cs was not found above the test folder.");
+        var source = File.ReadAllText(path!);
+        var count = System.Text.RegularExpressions.Regex.Matches(source, @"new\s+HttpClient\s*\(").Count;
+        Assert.True(count == 1, $"Checker.cs makes an HttpClient in {count} places. Use NewClient, so every request has the 8 second limit the tests check.");
+    }
+
+    [Fact]
+    public void The_dns_client_keeps_its_settings()
+    {
+        var s = DnsTxt.DefaultClient.Settings;
+        Assert.Equal(TimeSpan.FromSeconds(4), s.Timeout);
+        Assert.Equal(1, s.Retries);
+        Assert.True(s.UseCache);
+        Assert.False(s.ThrowDnsErrors);
+    }
+
+    private static ResourceRecordInfo Info(string name, ResourceRecordType type) => new(name, type, QueryClass.IN, 300, 0);
+
+    private static async Task<(IReadOnlyList<string> Result, (string Name, QueryType Type)[] Calls)> Ask(
+        Func<string, CancellationToken, Task<IReadOnlyList<string>>> query, string name, Func<string, QueryType, IReadOnlyList<DnsResourceRecord>> answer)
+    {
+        var dns = FakeDns.Create(out var q);
+        dns.Answer = answer;
+        TestNetwork.Current.Value = new TestNetwork { Dns = q };
+        try
+        {
+            var result = await query(name, CancellationToken.None);
+            return (result, dns.Calls.ToArray());
+        }
+        finally
+        {
+            TestNetwork.Current.Value = null;
+        }
+    }
+
+    public static IEnumerable<object[]> Queries() => new[]
+    {
+        new object[] { "TXT", QueryType.TXT },
+        new object[] { "MX", QueryType.MX },
+        new object[] { "NS", QueryType.NS },
+        new object[] { "DS", QueryType.DS },
+        new object[] { "DNSKEY", QueryType.DNSKEY },
+        new object[] { "CAA", QueryType.CAA },
+    };
+
+    private static Func<string, CancellationToken, Task<IReadOnlyList<string>>> For(string kind) => kind switch
+    {
+        "TXT" => DnsTxt.QueryAsync,
+        "MX" => DnsTxt.QueryMxAsync,
+        "NS" => DnsTxt.QueryNsAsync,
+        "DS" => DnsTxt.QueryDsAsync,
+        "DNSKEY" => DnsTxt.QueryDnsKeyAsync,
+        _ => DnsTxt.QueryCaaAsync,
+    };
+
+    private static IReadOnlyList<DnsResourceRecord> AnswerFor(string name, QueryType type) => type switch
+    {
+        QueryType.TXT => new DnsResourceRecord[] { new TxtRecord(Info(name, ResourceRecordType.TXT), new[] { "v=spf1 ", "-all" }, new[] { "v=spf1 ", "-all" }), new TxtRecord(Info(name, ResourceRecordType.TXT), new[] { " " }, new[] { " " }) },
+        QueryType.MX => new DnsResourceRecord[] { new MxRecord(Info(name, ResourceRecordType.MX), 20, DnsString.Parse("b.example.net.")), new MxRecord(Info(name, ResourceRecordType.MX), 10, DnsString.Parse("a.example.net.")) },
+        QueryType.NS => new DnsResourceRecord[] { new NsRecord(Info(name, ResourceRecordType.NS), DnsString.Parse("NS2.example.net.")), new NsRecord(Info(name, ResourceRecordType.NS), DnsString.Parse("ns1.example.net.")), new NsRecord(Info(name, ResourceRecordType.NS), DnsString.Parse("ns2.example.net.")) },
+        QueryType.CAA => new DnsResourceRecord[] { new CaaRecord(Info(name, ResourceRecordType.CAA), 0, "issue", "letsencrypt.org"), new TxtRecord(Info(name, ResourceRecordType.TXT), new[] { "other record" }, new[] { "other record" }) },
+        _ => new DnsResourceRecord[] { new TxtRecord(Info(name, ResourceRecordType.TXT), new[] { "record" }, new[] { "record" }) },
+    };
+
+    [Theory]
+    [MemberData(nameof(Queries))]
+    public async Task No_dns_query_is_sent_for_a_name_that_is_not_safe(string kind, QueryType type)
+    {
+        // Each name fails Hostname.IsSafeDnsName for its own reason; every other part is a normal public name.
+        foreach (var bad in new[] { "exa mple.com", "localhost", "10.0.0.1", new string('a', 250) + ".com", "" })
+        {
+            var (result, calls) = await Ask(For(kind), bad, AnswerFor);
+            Assert.True(calls.Length == 0, $"A {kind} query was sent for \"{bad}\", which is not a safe DNS name.");
+            Assert.Empty(result);
+        }
+        var (ok, okCalls) = await Ask(For(kind), "example.com", AnswerFor);
+        Assert.Equal(new[] { ("example.com", type) }, okCalls);
+        Assert.NotEmpty(ok);
+    }
+
+    [Fact]
+    public async Task Dns_answers_are_read_the_way_the_report_shows_them()
+    {
+        Assert.Equal(new[] { "v=spf1 -all" }, (await Ask(DnsTxt.QueryAsync, Host, AnswerFor)).Result);
+        Assert.Equal(new[] { "10 a.example.net.", "20 b.example.net." }, (await Ask(DnsTxt.QueryMxAsync, Host, AnswerFor)).Result);
+        Assert.Equal(new[] { "ns1.example.net", "NS2.example.net" }, (await Ask(DnsTxt.QueryNsAsync, Host, AnswerFor)).Result);
+        var caa = (await Ask(DnsTxt.QueryCaaAsync, Host, AnswerFor)).Result;
+        Assert.Single(caa);
+        Assert.Contains("letsencrypt.org", caa[0]);
+    }
+
+    [Fact]
+    public async Task A_dns_failure_gives_no_records_and_a_cancel_still_stops()
+    {
+        var (result, _) = await Ask(DnsTxt.QueryAsync, Host, (_, _) => throw new DnsResponseException("refused"));
+        Assert.Empty(result);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Ask((n, _) => DnsTxt.QueryAsync(n, cts.Token), Host,
+            (_, _) => throw new OperationCanceledException(cts.Token)));
+    }
+
+    [Fact]
+    public async Task With_fakes_on_a_part_without_a_fake_refuses_instead_of_using_the_network()
+    {
+        TestNetwork.Current.Value = new TestNetwork();
+        try
+        {
+            var dns = await DnsTxt.QueryAsync(Host, CancellationToken.None);
+            Assert.Empty(dns);
+            var ex = Assert.Throws<InvalidOperationException>(() => Checker.Handler(Host, PublicAddress, 443));
+            Assert.Contains("without a Handler", ex.Message);
+        }
+        finally
+        {
+            TestNetwork.Current.Value = null;
+        }
+    }
+}

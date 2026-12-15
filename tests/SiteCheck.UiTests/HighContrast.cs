@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.UiTests/HighContrast.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Turns the Windows contrast theme on for the tests that need it and always turns it off again, through SystemParametersInfo (SPI_SETHIGHCONTRAST). The change is not saved to the user profile.
 // Called by: ContrastThemeUiTests and AxeScanTests, only under ThemeChangeFact (CI runner or a test VM).
 // Calls: user32 SystemParametersInfo.

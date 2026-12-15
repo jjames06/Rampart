@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.Core/PrivateIp.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Decide which resolved addresses Rampart may contact. IPv4: public unicast only (no RFC1918, loopback, link-local, CGNAT, benchmarking, documentation, IETF protocol, multicast, reserved, broadcast). IPv6: global unicast 2000::/3 only, minus the special-purpose blocks inside it (2001::/23 including Teredo, 2001:db8::/32, 2002::/16 6to4, 3fff::/20).
 // Called by: Checker.ResolveAsync after DNS (primary host, mta-sts and the www/apex sibling), and Checker connect paths through EnsureAllowed just before every socket opens.
 // Calls: System.Net.IPAddress only.

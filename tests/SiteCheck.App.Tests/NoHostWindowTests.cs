@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.App.Tests/NoHostWindowTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Proves the WPF tests never put a window on the screen of the PC that runs them: after the shared WPF thread starts and a full MainWindow is built and laid out, no top-level window of this test process is visible and no WPF window reports IsVisible.
 // Called by: dotnet test (Windows only).
 // Calls: user32 EnumWindows, IsWindowVisible, GetWindowThreadProcessId (read-only); ContrastThemeTests.BuildWindowWithEveryPart.

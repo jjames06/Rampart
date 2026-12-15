@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.Desktop/ContrastPalette.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: High contrast for the Avalonia copy (Linux, macOS testing copies, and the same app on Windows). When the platform reports a high contrast preference (PlatformColorValues.ContrastPreference), every palette brush in App.axaml is swapped for a system colour role, the same roles as the Windows app (ContrastTheme.cs); the App.axaml values come back when it is off.
 // Called by: App.axaml.cs (startup and IPlatformSettings.ColorValuesChanged). Tests: tests/SiteCheck.Tests/AvaloniaContrastTests.cs.
 // Calls: user32 GetSysColor on Windows only.

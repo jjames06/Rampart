@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.App.Tests/DrawnButtonTextTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Checks what the buttons and the progress bar actually DRAW, not only which brushes the resources hold: the effective Foreground of the TextBlock inside each button after layout (normal, pressed, disabled, and whatever a hover trigger sets), rendered pixels of the buttons with their WCAG contrast, the contrast-theme border of Check this hostname, and the progress bar colours.
 // Called by: dotnet test (Windows only).
 // Calls: SiteCheck.App.App, MainWindow, ContrastTheme (through ContrastThemeTests.BuildWindowWithEveryPart).

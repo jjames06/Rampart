@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.UiTests/KeyboardTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Keyboard-only use of the real Rampart.exe: the window's accessible name, Tab and Shift+Tab order over every control, a visible focus ring on each stop, and Enter and Space on boxes, buttons and the footer links.
 // Called by: dotnet test (ui-tests.yml).
 // Calls: RampartApp (real exe, real key presses), Pixels (focus ring on screen).
@@ -18,14 +18,14 @@ public class KeyboardTests
     /// <summary>
     /// The Tab stops at start, from the hostname box, in the order a person reads the window: the form top to
     /// bottom, then the footer links, then back to the hostname box. Copy report and Save report are off until a
-    /// check finishes and Stop this check is hidden, so they are not stops yet. WPF makes each scope choice its own
-    /// Tab stop (Win32 dialogs use one stop per radio group); both are in reading order, so both are listed.
+    /// check finishes and Stop this check is hidden, so they are not stops yet. The two scope choices are one Tab
+    /// stop, as in a Windows dialog: Tab lands on the chosen one, and the arrow keys move between them (since 1.9.5;
+    /// before, each choice was its own Tab stop).
     /// </summary>
     internal static readonly string[] TabOrder =
     {
         "HostBox",
         "StandardScope",
-        "AssessmentScope",
         "PermissionBox",
         "LawBox",
         "RunButton",
@@ -84,10 +84,18 @@ public class KeyboardTests
             "\nActual:   " + string.Join(" < ", back) + "\nCheck KeyboardNavigation settings in src/SiteCheck.App/MainWindow.xaml.");
     });
 
+    /// <summary>Controls a keyboard reaches with the arrow keys from a Tab stop, not with Tab: the second scope choice.</summary>
+    internal static readonly IReadOnlyDictionary<string, string> ArrowStops = new Dictionary<string, string>
+    {
+        ["AssessmentScope"] = "StandardScope",
+    };
+
     [Fact]
     public void Every_enabled_control_a_keyboard_can_use_is_a_Tab_stop() => RampartApp.Run(app =>
     {
         var stops = Walk(app, backwards: false).ToHashSet();
+        foreach (var (arrow, from) in ArrowStops)
+            if (stops.Contains(from)) stops.Add(arrow);
         // Minimize, Maximize and Close belong to the window frame. Windows reaches them with Alt+Space, not Tab.
         var titleBar = app.Window.FindFirstChild(cf => cf.ByControlType(ControlType.TitleBar));
         var frame = titleBar is null ? new HashSet<string>() : titleBar.FindAllDescendants().Select(RampartApp.Describe).ToHashSet();
@@ -127,6 +135,37 @@ public class KeyboardTests
             "Keyboard focus is not clearly visible (WCAG 2.4.7):\n" + string.Join("\n", problems) +
             "\nCheck FocusVisualStyle and FocusRingBrush in src/SiteCheck.App/App.xaml. A failure screenshot is in the ui-artifacts folder.");
     });
+
+    [Fact]
+    public void The_scope_choices_are_one_Tab_stop_and_the_arrow_keys_move_between_them() => RampartApp.Run(app =>
+    {
+        var standard = ById(app, "StandardScope");
+        var assessment = ById(app, "AssessmentScope");
+        Assert.True(standard.IsChecked == true, "Standard public-surface check should be chosen at start.");
+        app.TabTo("StandardScope");
+        app.Press(VirtualKeyShort.DOWN);
+        RampartApp.WaitUntil(() => app.FocusedId() == "AssessmentScope",
+            () => $"Down arrow should move focus from the standard scope to the authorized assessment, but focus is on {app.FocusedId()}. Check KeyboardNavigation.DirectionalNavigation on ScopeGroup in src/SiteCheck.App/MainWindow.xaml.");
+        // Contained, not Cycle: Down on the last choice stays there.
+        app.Press(VirtualKeyShort.DOWN);
+        Assert.Equal("AssessmentScope", app.FocusedId());
+        // WPF moves focus with the arrows and does not change the choice; Space chooses (a scope choice is safe to press).
+        Assert.True(standard.IsChecked == true, "The arrow keys changed the scope choice. In WPF they only move focus; Space chooses.");
+        app.Press(VirtualKeyShort.SPACE);
+        RampartApp.WaitUntil(() => assessment.IsChecked == true, "Space to choose the authorized assessment");
+        app.Press(VirtualKeyShort.UP);
+        RampartApp.WaitUntil(() => app.FocusedId() == "StandardScope", "Up arrow to move focus back to the standard scope");
+        // One Tab from the group goes to the first permission box, not to the other choice.
+        app.Press(VirtualKeyShort.TAB);
+        RampartApp.WaitUntil(() => app.FocusedId() == "PermissionBox",
+            () => $"Tab from the scope choices should go to the first permission box, but focus is on {app.FocusedId()}. Check KeyboardNavigation.TabNavigation=\"Once\" on ScopeGroup.");
+        // Coming back with Shift+Tab lands on the group's last focused choice, as WPF's Once mode does.
+        app.ShiftTab();
+        RampartApp.WaitUntil(() => app.FocusedId() is "StandardScope" or "AssessmentScope",
+            () => $"Shift+Tab from the first permission box should land on a scope choice, but focus is on {app.FocusedId()}.");
+    });
+
+    private static FlaUI.Core.AutomationElements.RadioButton ById(RampartApp app, string id) => app.ById(id).AsRadioButton();
 
     [Fact]
     public void Space_ticks_and_unticks_a_permission_box() => RampartApp.Run(app =>

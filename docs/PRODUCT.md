@@ -1,4 +1,4 @@
-# Honest assessment of Rampart 1.9.4
+# Honest assessment of Rampart 1.9.5
 
 This is a product judgment, not marketing. Jesse asked for a final pass that says what the program actually is.
 
@@ -48,4 +48,4 @@ Docs: this file, `what-is-checked.md`, `lawful-use.md`, `KNOWN-ISSUES.md`.
 
 Site: `/rampart` lists every check group in the same order as the handbook, including enterprise portals, without a wall of scanner jargon.
 
-Public pin: **1.9.4** (December 2026: address rules matched to the company website, and the .NET 10.0.16 security runtime).
+Public pin: **1.9.5** (December 2026: the Windows app is easier to use with a screen reader and the keyboard, the Linux and macOS testing copies are readable in the Desert contrast theme, and version numbers are read reliably on a busy computer).

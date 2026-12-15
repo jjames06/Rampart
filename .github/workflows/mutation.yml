@@ -1,5 +1,5 @@
 # CODEMAP FILE: .github/workflows/mutation.yml
-# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.4
+# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.5
 # Role: Mutation tests. Stryker.NET plants small bugs (mutants) in SiteCheck.Core, runs tests/SiteCheck.Tests against each one and reports which ones no test catches. The job fails when the score falls under the floor in tests/SiteCheck.Tests/stryker-config.json, when Stryker errors, or when the report is missing.
 # Called by: GitHub Actions: by hand, weekly, and on ready (not draft) pull requests to main that change Core, the unit tests or the mutation setup.
 # Calls: actions/checkout, actions/setup-dotnet, dotnet tool restore (dotnet-tools.json pins dotnet-stryker), dotnet tool run dotnet-stryker, tools/mutation-score.py, actions/upload-artifact (the HTML, JSON and Markdown reports).
@@ -42,8 +42,6 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
       STRYKER_OUT: ${{ github.workspace }}/stryker-output
-      # A fixed test order (RandomTestOrder.cs), so two runs of the same commit test in the same order.
-      RAMPART_TEST_SEED: '20261215'
     steps:
       # v7.0.1, resolved through the GitHub API to this commit. SHA pin, not a floating tag.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,6 +51,14 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+      # A new random test order on every run (RandomTestOrder.cs). Until 1.9.5 this job pinned one seed, which hid an
+      # order dependency in the advisory tests (mutants 695 and 701 survived only because of which test ran first).
+      # The seed is written to the job summary, so any run can be repeated with RAMPART_TEST_SEED set to it.
+      - name: Pick and record the test order seed
+        run: |
+          seed=$(( (RANDOM << 15) | RANDOM ))
+          echo "RAMPART_TEST_SEED=$seed" >> "$GITHUB_ENV"
+          echo "Test order seed: $seed (set RAMPART_TEST_SEED=$seed to repeat this order)" | tee -a "$GITHUB_STEP_SUMMARY"
       # dotnet-tools.json pins dotnet-stryker to one exact version from the stryker-mutator owner on nuget.org.
       - name: Restore the pinned Stryker.NET tool
         run: |
