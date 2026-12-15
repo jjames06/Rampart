@@ -3,7 +3,7 @@
 // Role: The drawn-contrast gate (WCAG 2.2 AA, SC 1.4.3 and 1.4.11). Renders the real Avalonia main window (first open, a check running, results with every panel open) and the About Rampart, Lawful use and Licence and warranty windows with the Skia renderer on Avalonia's headless platform, in the shipped dark look, the Fluent light variant (reported only while App.axaml pins Dark), the four Windows 11 contrast themes and the off-Windows high contrast palette. Text: the resolved foreground brush of every visible text element (with opacity) against the background read from the drawn frame, at 4.5:1, or 3:1 for large text; text of a control that is turned off is reported, not gated. Non-text parts, read from the drawn pixels at 3:1: the keyboard focus ring on every focusable control (or, for a control that fills its window, its own focused edge), the progress bar fill against its track and the card, the hostname box border, and the tick box and scope choice outlines and marks. Set RAMPART_CONTRAST_FRAMES to a folder to save each measured view as a PNG.
 // Called by: dotnet test (Windows and Linux).
 // Calls: Avalonia.Headless with Avalonia.Skia, SiteCheck.Desktop.MainWindow, ContrastPalette, SystemPalette.
-// Invariants: No network. Never changes the PC theme: high contrast is simulated in the app's own resources with ContrastPalette.Apply, and every test puts the dark look back. A known failure stays listed here with its reason until the product colour is fixed in its own release; a listed case that starts passing fails the test so the list stays true.
+// Invariants: No network. Never changes the PC theme: high contrast is simulated in the app's own resources with ContrastPalette.Apply, and every test puts the dark look back. A known failure stays listed here with its reason and the number of parts it covers until the product colour is fixed in its own release; if that number changes either way, the test fails, so the list stays true and cannot hide a new fault.
 // Map: docs/CODEMAP.md. Read that file first for the run/load graph.
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -73,15 +73,16 @@ public class AvaloniaPixelContrastTests
     /// <summary>
     /// Real failures found when this gate was added (December 15, 2026). The product colours are not changed in a
     /// test pull request: each fix needs its own release with a changelog. Key: check | theme | view | a piece of
-    /// the failure message. Every failure that contains the piece is expected; if none fails any more, the test
-    /// says so, so the entry is removed in the release that fixes it.
+    /// the failure message. Count: how many failures contain the piece today. A different number fails the test
+    /// either way: more means a new part has the same fault and must not hide behind this entry; fewer (or none)
+    /// means something changed, so the entry is updated or removed in the release that fixes it.
     /// </summary>
-    private static readonly Dictionary<string, string> KnownFailures = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (int Count, string Reason)> KnownFailures = new(StringComparer.Ordinal)
     {
-        ["text | Desert contrast theme | Main window, results | panel: text #3D3D3D on #2B2B2B"] =
+        ["text | Desert contrast theme | Main window, results | panel: text #3D3D3D on #2B2B2B"] = (20,
             "The open Details, When to do this / when to skip and How to fix this panels keep the Fluent dark theme's panel fill #2B2B2B in high contrast " +
             "(ExpanderContentBackground is not in ContrastPalette.FluentRoles), so Desert's dark WindowText #3D3D3D on it is 1.30:1. " +
-            "Fix in a product release: give the panel fill the Window role.",
+            "Fix in a product release: give the panel fill the Window role."),
     };
 
     // ---------------------------------------------------------------- tests
@@ -316,6 +317,7 @@ public class AvaloniaPixelContrastTests
     {
         foreach (var key in KnownFailures.Keys)
         {
+            Assert.True(KnownFailures[key].Count > 0, "a known failure needs a count above 0: " + key);
             var parts = key.Split(" | ");
             Assert.True(parts.Length == 4, key);
             Assert.Contains(parts[0], new[] { "text", "focus", "progress", "outlines" });
@@ -330,7 +332,7 @@ public class AvaloniaPixelContrastTests
     {
         var prefix = $"{check} | {theme} | {view} | ";
         var mine = KnownFailures.Where(k => k.Key.StartsWith(prefix, StringComparison.Ordinal))
-            .Select(k => (Piece: k.Key[prefix.Length..], Reason: k.Value)).ToList();
+            .Select(k => (Piece: k.Key[prefix.Length..], k.Value.Count, k.Value.Reason)).ToList();
         foreach (var i in info) _out.WriteLine(i);
         var known = new List<string>();
         var fresh = new List<string>();
@@ -340,7 +342,14 @@ public class AvaloniaPixelContrastTests
             if (hit.Piece is null) fresh.Add(f);
             else known.Add($"{f}\n    known failure: {hit.Reason}");
         }
-        var stale = mine.Where(k => !failures.Any(f => f.Contains(k.Piece, StringComparison.Ordinal))).Select(k => prefix + k.Piece).ToList();
+        var changed = mine
+            .Select(k => (k.Piece, k.Count, Seen: failures.Count(f => f.Contains(k.Piece, StringComparison.Ordinal))))
+            .Where(k => k.Seen != k.Count)
+            .Select(k => k.Seen == 0
+                ? $"{prefix}{k.Piece}: listed for {k.Count} part(s), none fails any more. Remove it from KnownFailures."
+                : $"{prefix}{k.Piece}: listed for {k.Count} part(s), {k.Seen} fail now. " +
+                  (k.Seen > k.Count ? "A new part has the same fault; fix it or decide on it, do not just raise the count." : "Update the count to what still fails."))
+            .ToList();
         _out.WriteLine($"{theme}, {view}: {checkedCount} checked, {fresh.Count} new failures, {known.Count} known failures.");
         foreach (var k in known) _out.WriteLine(k);
         if (theme == "Light" && AppPinsDark.Value)
@@ -352,7 +361,9 @@ public class AvaloniaPixelContrastTests
         }
         var message = new List<string>();
         if (fresh.Count > 0) message.Add($"In the {theme}, {view}, {fresh.Count} part(s) are below WCAG 2.2 AA:\n  " + string.Join("\n  ", fresh));
-        if (stale.Count > 0) message.Add("These known failures now pass. Remove them from KnownFailures:\n  " + string.Join("\n  ", stale));
+        if (changed.Count > 0)
+            message.Add("The known failures changed:\n  " + string.Join("\n  ", changed) + "\n  The parts that match now:\n  " +
+                string.Join("\n  ", failures.Where(f => mine.Any(k => f.Contains(k.Piece, StringComparison.Ordinal)))));
         Assert.True(message.Count == 0, string.Join("\n", message));
     }
 

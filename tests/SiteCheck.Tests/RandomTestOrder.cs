@@ -1,6 +1,6 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/RandomTestOrder.cs
 // Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
-// Role: Runs the test collections and the tests inside each one in a random order on every run, so a test that only passes after another test has run fails instead of hiding. The seed is printed (xunit.runner.json turns on diagnostic messages); set RAMPART_TEST_SEED to that number to repeat the same order.
+// Role: Runs the test collections in a random order, and the tests within each class in a random order, on every run, so a test that only passes after another test has run fails instead of hiding. Classes that share one collection (the four in the "avalonia" collection) keep xUnit's fixed class order; only the tests inside each class are shuffled. The seed is printed (xunit.runner.json turns on diagnostic messages); set RAMPART_TEST_SEED to that number to repeat the same order.
 // Called by: xUnit, through the TestCaseOrderer and TestCollectionOrderer assembly attributes that SiteCheck.Tests.csproj and SiteCheck.App.Tests.csproj add (the Windows app tests link this file).
 // Calls: nothing outside xUnit.
 // Invariants: No network. Changes only the order, never which tests run. Collections that turn off parallel runs (the "avalonia" collection) still run one test at a time.
@@ -10,7 +10,10 @@ using Xunit.Sdk;
 
 namespace SiteCheck.Tests;
 
-/// <summary>A seeded shuffle of test collections and of the tests in each collection.</summary>
+/// <summary>
+/// A seeded shuffle of the test collections and of the tests within each class. xUnit v2 calls the test case
+/// orderer once per class, so classes that share a collection keep their order; only their tests are shuffled.
+/// </summary>
 public sealed class RandomTestOrder : ITestCaseOrderer, ITestCollectionOrderer
 {
     private static readonly Lazy<int> SeedValue = new(() =>
