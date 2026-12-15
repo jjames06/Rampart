@@ -84,7 +84,7 @@ python ..\..\tools\mutation-score.py ..\..\stryker-output\reports\mutation-repor
 
 `dotnet-tools.json` pins the Stryker.NET version. The drawn-contrast Avalonia tests are left out of the mutation run (`test-case-filter`), because they test the Desktop app's look, not Core, and take most of the test time.
 
-Current score (MEASURED_DATE, Stryker.NET 5.2.0, Standard level): SCORE_LINE
+Current score (15 December 2026, Stryker.NET 5.2.0, Standard level): **28.48%** on the Linux runner (28.61% on Windows), up from 27.47% before the tests in `MutationGuardTests.cs`. The floor is **28%**. For the safety rules: `Hostname.cs` 87.18% (was 70.94%), `PrivateIp.cs` 92.31% (was 79.49%). `Checker.cs` is 15.27%: most of it only runs while connected to a real website. Much of the rest of the gap is wording in `FixGuides.cs`, `Advice.cs` and `EnterpriseSurface.cs`, where a changed sentence is not caught by any test.
 
 How to read the report: open `mutation-report.html` and pick a file. **Killed** (or **Timeout**) means a test caught the planted bug. **Survived** means tests ran over that line and none noticed the change. **No coverage** means no test reaches the line at all. The score is caught mutants divided by caught plus survived plus no coverage; compile errors and ignored mutants do not count. Not every survivor is a real gap: some changes make no difference to behaviour (for example removing `RegexOptions.Compiled`), and code that only runs while talking to a real website (sockets, the HTTP client timeout, DNS queries) cannot be reached by tests that never leave the computer. Before raising the floor, measure a new score; never set it above a measured run.
 
