@@ -67,6 +67,25 @@ Three tests skip outside CI: the one that needs a hosts-file entry mapping `RAMP
 
 The test collections, and the tests within each class, run in a random order on every run, so a test that depends on another one fails. Classes that share a collection keep their fixed order. The first line of the run prints the seed; set `RAMPART_TEST_SEED` to that number to repeat the same order.
 
+### Screen reader tests (NVDA)
+
+The NVDA tests (`tests/nvda`) start the real NVDA screen reader and the published `Rampart.exe`, press keys through NVDA the way a screen-reader user would, and check what NVDA actually says. They cover:
+
+- each permission box: its name, "check box" and "not checked" on Tab, then "checked" after Space;
+- Check this hostname: its name and "button";
+- the results list: its name and "list";
+- a press with a box missing: the assertive permission note is spoken;
+- after a finished check of a private test name: the polite status line is spoken exactly once;
+- the Tab order: box 1, box 2, Check this hostname, then Open report.
+
+They match key words, not whole sentences. A wait for speech gives NVDA 15 seconds and, if it runs out, fails with everything NVDA said, for example `NVDA did not say 'Check this hostname' and 'button' within 15 seconds. It said: ...`. Known problems are listed exactly in `tests/nvda/known-problems.txt`; a new problem fails the run, and so does a listed one that is fixed.
+
+**How to run them.** Only on CI, never on a PC someone uses: the NVDA bundle opens NVDA Remote Access on port 6837 with a publicly known key. `.github/workflows/nvda.yml` runs them every night, from the Actions tab ("Run workflow"), and on ready (not draft) pull requests that change `src/SiteCheck.App`, `tests/nvda` or the workflow. GitHub's Windows runners are thrown away after each job, so no firewall rule for port 6837 is needed there; any longer-lived test machine must block inbound TCP 6837 first. Before NVDA starts, the workflow checks the Authenticode signature of every program in the bundle and stops unless each is Valid and signed by NV Access Limited. When a run fails, everything NVDA said, with times, is uploaded as the `nvda-spoken-phrases` artifact.
+
+Packages are pinned exactly in `tests/nvda/package.json` and its lockfile (`@guidepup/guidepup` 0.41.0, `@guidepup/setup` 0.30.0, which installs NVDA 2026.3.2). Update them only in a pull request, together with `RAMPART_NVDA_BUNDLE` in the workflow.
+
+**Limits.** These tests prove only what NVDA 2026.3.2 said, with its default settings, on GitHub's Windows Server runner. They do not cover JAWS, Narrator, VoiceOver or braille, how the speech sounds, or how easy a person finds the app. A person still checks it with a screen reader before a release. The "Details" expanders on the result cards (all named "Details") are not covered, because the offline tests never produce findings.
+
 ### Mutation tests
 
 Mutation testing checks the tests themselves. Stryker.NET makes many small changes to `SiteCheck.Core` (each one a planted bug, called a mutant: `>` becomes `>=`, `&&` becomes `||`, a line is removed), runs the unit tests against each one, and reports which ones no test notices. A mutant that survives is a bug the tests would miss.

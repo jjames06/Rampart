@@ -31,6 +31,10 @@ let app;
 const heardFor = [];
 /** Problems the checks found, compared with known-problems.txt at the end. */
 const found = new Set();
+/** Set when the results-list check finished, so the known-problems check never mistakes a check that did not run for a fix. */
+let listProbeRan = false;
+/** NVDA names the role last: "<name>, list" or just "list". */
+const isListPhrase = (p) => /(^|, )list$/i.test(p.trim());
 
 const BOX1 = ["I operate this hostname", "check box"];
 const BOX2 = ["I will not use this program", "check box"];
@@ -134,7 +138,7 @@ test("the results list says its name and list", async () => {
   let sawList = false;
   for (let i = 0; i < 30 && !sawList; i++) {
     const said = await step("moveToNextObject", "next object");
-    sawList = said.some((p) => /\blist\b/i.test(p));
+    sawList = said.some(isListPhrase);
     if (!sawList && said.length === 0) {
       const up = await step("moveToContainingObject", "containing object");
       if (up.length === 0) break;
@@ -143,12 +147,13 @@ test("the results list says its name and list", async () => {
   console.log(`Object navigation walk:\n  ${walk.join("\n  ")}`);
   const all = speech.since(m);
   record("Object navigation towards the results list", all);
-  const listPhrase = all.find((p) => /\blist\b/i.test(p));
+  const listPhrase = all.find(isListPhrase);
   if (!listPhrase) {
     found.add("results list | NVDA object navigation does not reach it");
   } else if (!/findings|results/i.test(listPhrase)) {
     found.add("results list | NVDA says 'list' with no name");
   }
+  listProbeRan = true;
 });
 
 test("after a finished private-name check the polite status line is spoken once", { skip: onCi ? false : "Needs the CI hosts-file entry for a private test name." }, async () => {
@@ -179,6 +184,7 @@ test("after a finished private-name check the polite status line is spoken once"
 });
 
 test("known-problems.txt matches what NVDA found, both ways", () => {
+  assert.ok(listProbeRan, "The results-list check did not finish, so known-problems.txt cannot be compared. See that check's failure above.");
   const listed = new Set(readFileSync(join(here, "..", "known-problems.txt"), "utf8").split(/\r?\n/)
     .map((l) => l.trim()).filter((l) => l && !l.startsWith("#")));
   const fresh = [...found].filter((p) => !listed.has(p));
