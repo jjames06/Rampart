@@ -57,6 +57,14 @@ dotnet test tests\SiteCheck.Tests\SiteCheck.Tests.csproj -c Release
 
 The drawn-contrast tests (`AvaloniaPixelContrastTests`) render the Avalonia windows with Skia on the headless platform in the dark look, the four Windows contrast themes and the off-Windows high contrast palette, and fail when text is under 4.5:1 (3:1 for large text) or a focus ring, the progress bar fill, the hostname box border or a tick box or scope choice outline is under 3:1. A failure names the control and both colours, for example `text "Type a public hostname. You may paste a full htt...": text #4A5568 on #162033 is 2.17:1, needs 4.5:1 (normal text, 13 px Normal)`. Set `RAMPART_CONTRAST_FRAMES` to a folder to save each measured view as a PNG. They do not replace a person checking the real Windows contrast themes, a screen reader, or the WPF `Rampart.exe` (its own contrast tests are in `tests/SiteCheck.App.Tests`).
 
+The real-app UI tests (`tests/SiteCheck.UiTests`) start the published `Rampart.exe` and use it by keyboard through Windows UI Automation, then scan it with Axe.Windows. They send real key presses, so run them on a test VM or let CI run them (`.github/workflows/ui-tests.yml`), not on a PC someone is using. Publish the exe with the same flags as `tools/publish.ps1`, set `RAMPART_EXE` to it, then:
+
+```
+dotnet test tests\SiteCheck.UiTests\SiteCheck.UiTests.csproj -c Release
+```
+
+Three tests skip outside CI: the one that needs a hosts-file entry mapping `RAMPART_UI_PRIVATE_HOST` to private addresses, and the two that turn a Windows contrast theme on (`RAMPART_UI_ALLOW_THEME_CHANGE=1`). On CI they always run. Failure screenshots and Axe.Windows scan files go to `RAMPART_UI_ARTIFACTS` (CI uploads them).
+
 The test collections, and the tests within each class, run in a random order on every run, so a test that depends on another one fails. Classes that share a collection keep their fixed order. The first line of the run prints the seed; set `RAMPART_TEST_SEED` to that number to repeat the same order.
 
 ## Release checklist

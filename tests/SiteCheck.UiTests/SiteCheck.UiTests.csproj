@@ -1,0 +1,52 @@
+<!--
+  CODEMAP FILE: tests/SiteCheck.UiTests/SiteCheck.UiTests.csproj
+  Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+  Role: Real-app UI tests. Launches the published Rampart.exe (the single-file WPF build customers download) and drives it through Windows UI Automation (FlaUI UIA3) with real keyboard input, then scans it with Microsoft's Axe.Windows engine.
+  Called by: dotnet test on Windows, from the ui-tests.yml workflow. Set RAMPART_EXE to the published Rampart.exe first.
+  Calls: SiteCheck.Core for the app's own message text and the hostname guard. The app under test is the published exe, started as a separate process.
+  Invariants: No test reaches the Internet. Offline tests use only inputs Rampart refuses before any lookup. The private-address test runs only where the hosts file maps its test name to private addresses (CI). Theme changes run only where RAMPART_UI_ALLOW_THEME_CHANGE=1 (CI), never on a person's own PC.
+  Map: docs/CODEMAP.md. Read that file first for the run/load graph.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Axe.Windows" Version="2.4.2" />
+    <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- Core supplies the exact messages the app shows (ConsentFlow) and the hostname guard (Hostname.Parse). -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SiteCheck.Core\SiteCheck.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Random test order on every run (RandomTestOrder.cs); the seed is printed, RAMPART_TEST_SEED repeats it. -->
+  <ItemGroup>
+    <Compile Include="..\SiteCheck.Tests\RandomTestOrder.cs" Link="RandomTestOrder.cs" />
+    <None Include="..\SiteCheck.Tests\xunit.runner.json" Link="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="axe-known-problems.txt" CopyToOutputDirectory="PreserveNewest" />
+    <AssemblyAttribute Include="Xunit.TestCaseOrdererAttribute">
+      <_Parameter1>SiteCheck.Tests.RandomTestOrder</_Parameter1>
+      <_Parameter2>$(AssemblyName)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="Xunit.TestCollectionOrdererAttribute">
+      <_Parameter1>SiteCheck.Tests.RandomTestOrder</_Parameter1>
+      <_Parameter2>$(AssemblyName)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+</Project>

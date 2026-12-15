@@ -1,0 +1,90 @@
+# CODEMAP FILE: .github/workflows/ui-tests.yml
+# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.4
+# Role: Real-app UI tests on every pull request. Publishes Rampart.exe exactly as tools/publish.ps1 does (single-file, self-contained, compressed; unsigned here), starts it, drives it by keyboard through Windows UI Automation (FlaUI) and scans it with Axe.Windows, in the normal theme and with a Windows contrast theme on.
+# Called by: GitHub Actions, pull requests to main that change more than docs.
+# Calls: actions/checkout, actions/setup-dotnet, dotnet publish, dotnet test tests/SiteCheck.UiTests, actions/upload-artifact (failure screenshots and scan files).
+# Invariants: Read-only token, not kept in the checkout. No test reaches the Internet: the one test that lets a check start uses a name this throwaway runner's hosts file maps to private addresses only, so Rampart's own private-address rule stops it before any connection. The contrast theme is changed only on this runner. Keep the publish flags in step with tools/publish.ps1.
+# Sisters: ci.yml (unit tests, headless contrast tests, builds), codeql.yml, release-build.yml, commit-policy.yml.
+# Map: docs/CODEMAP.md
+name: UI tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - 'LICENSE.MOBILE'
+      - 'NOTICE'
+      - '.github/ISSUE_TEMPLATE/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  real-app:
+    name: Real Rampart.exe (keyboard, screen reader events, contrast theme, Axe.Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      RAMPART_EXE: ${{ github.workspace }}\ui-exe\Rampart.exe
+      RAMPART_UI_ARTIFACTS: ${{ github.workspace }}\ui-artifacts
+      RAMPART_UI_PRIVATE_HOST: rampart-ui-private.example
+      RAMPART_UI_ALLOW_THEME_CHANGE: '1'
+    steps:
+      # v7.0.1, resolved through the GitHub API to this commit. SHA pin, not a floating tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # v6.1.0, resolved through the GitHub API to this commit. global.json installs the .NET 10.0 SDK.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Publish Rampart.exe as shipped (same flags as tools/publish.ps1, unsigned)
+        shell: pwsh
+        run: |
+          dotnet publish src/SiteCheck.App/SiteCheck.App.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false `
+            -p:EnableCompressionInSingleFile=true -o ui-exe --nologo
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Rampart.exe failed. See the build output above." }
+          Rename-Item ui-exe/SiteCheck.App.exe Rampart.exe
+          $v = (Get-Item $env:RAMPART_EXE).VersionInfo
+          "Testing $env:RAMPART_EXE, FileVersion $($v.FileVersion), $([math]::Round((Get-Item $env:RAMPART_EXE).Length/1MB,1)) MB"
+      - name: Map the private test name in this runner's hosts file (no lookup leaves the runner)
+        shell: pwsh
+        run: |
+          $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
+          Add-Content -Path $hosts -Value "`n10.255.255.1 $env:RAMPART_UI_PRIVATE_HOST`nfd00::1 $env:RAMPART_UI_PRIVATE_HOST" -Encoding ascii
+          ipconfig /flushdns | Out-Null
+          $found = [System.Net.Dns]::GetHostAddresses($env:RAMPART_UI_PRIVATE_HOST) | ForEach-Object { $_.ToString() }
+          "$env:RAMPART_UI_PRIVATE_HOST resolves to: $($found -join ', ')"
+          if (-not $found -or ($found | Where-Object { $_ -ne '10.255.255.1' -and $_ -ne 'fd00::1' })) {
+            throw "The test name does not resolve to the private test addresses only, so the UI tests were not started."
+          }
+      # A test stuck for 5 minutes is stopped, so the job still ends with screenshots instead of hitting the job limit.
+      - name: Real-app UI tests
+        run: dotnet test tests/SiteCheck.UiTests/SiteCheck.UiTests.csproj -c Release --nologo --blame-hang-timeout 5m --blame-hang-dump-type none --logger "console;verbosity=normal" --logger "trx;LogFileName=ui-tests.trx" --results-directory ui-artifacts
+      - name: Upload failure screenshots and scan files
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-test-failures
+          path: ui-artifacts
+          retention-days: 14
+          if-no-files-found: warn
+      # Every contrast value the tests measured, pass or fail, so a reviewer can see exactly what was checked.
+      - name: Upload the contrast measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contrast-measurements
+          path: ui-artifacts/contrast-*.txt
+          retention-days: 14
+          if-no-files-found: warn
