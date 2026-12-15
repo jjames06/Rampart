@@ -120,6 +120,8 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `tests/SiteCheck.Tests/PeopleSoftSurfaceTests.cs` | Locks PeopleSoft path list, brochure/Next-shell silence, and CVE-2026-35273 prompt-only wording (not RCE proof). |
 | `tests/SiteCheck.Tests/EnterpriseSurfaceTests.cs` | Locks brochure silence, SharePoint/NetScaler/Magento prompts, and omitted exploit paths. |
 | `tests/SiteCheck.Tests/PrivateIpTests.cs` | Locks RFC1918/CGNAT/ULA/etc. classification, the IPv6 ranges closed in 1.9.4, zone ids, fail-closed text, and agreement between the text and byte paths on 20,000 addresses. |
+| `tests/SiteCheck.Tests/MutationGuardTests.cs` | Tests added from the mutation testing run. Each kills a planted bug that no other test caught: hostname length (253) and label rules, ten labels at most, control characters at either end, the DNS name guard (empty, over 253, bad BIMI selector), Apex and SPF names for www only, certificate name matching, all of 100.64.0.0/10 blocked, public near misses next to blocked IPv4 ranges allowed, IPv6 literals with a dotted tail, redirects off, the refused-connection note, the 256 KiB body cap (by reflection on the private reader) and the path allowlist. No network. |
+| `tests/SiteCheck.Tests/stryker-config.json` | Stryker.NET settings: mutate `SiteCheck.Core`, run these unit tests without the slow Avalonia drawn tests, Standard mutation level, per-test coverage, HTML, JSON and Markdown reports, and the score floor (`thresholds.break`). Run `dotnet tool restore`, then `dotnet tool run dotnet-stryker` from this folder. |
 | `tests/SiteCheck.Tests/PrivateIpParityTests.cs` | Runs the shared address parity table `tests/SiteCheck.Tests/data/address-parity.tsv`. The company website (bastion-web) tests the same rows against its `private-ip.ts`. |
 | `tests/SiteCheck.Tests/ConsentFlowTests.cs` | Locks the per-check confirmation rule, its messages, the unchanged attestation wording, live-region markup, a Check button that is never disabled in markup, Enter only from the hostname or permission boxes, and inputs locked while a check runs in all three shells. |
 | `tests/SiteCheck.Tests/ConsentWordingLockTests.cs` | Locks the permission box text in the WPF and Avalonia layout files to the exact 1.9.3 wording. |
@@ -151,11 +153,14 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `tests/SiteCheck.Tests/TlsFactsTests.cs` | Locks protocol labels and expiry-window copy. |
 | `tools/build-advisories.mjs` | Release-time builder for data/advisories.json from Retire.js jsrepository.json and GitHub Advisory npm packages (next, react, vue, …). |
 | `.github/workflows/ci.yml` | GitHub Actions: Release build of `SiteCheck.sln` plus `dotnet test` on Windows; `dotnet test` plus a Release build of `SiteCheck.Desktop` on Linux. Uses the SDK in `global.json`. Read-only token. |
+| `.github/workflows/mutation.yml` | Mutation tests: Stryker.NET on `SiteCheck.Core` with `tests/SiteCheck.Tests` on Linux, by hand, weekly, and on ready pull requests that change Core, the unit tests or the mutation setup. Full run every time. Fails under the floor in `stryker-config.json`, on a Stryker error, or when the report is missing (`tools/mutation-score.py`). Uploads the HTML, JSON and Markdown reports. Read-only token. |
 | `.github/workflows/codeql.yml` | CodeQL code scanning, security-extended suite: C# built by hand from `SiteCheck.sln` on Windows, and the GitHub Actions workflows. Push, pull request, weekly. Only this job may write security events. |
 | `.github/workflows/release-build.yml` | Manual release build: `tools/publish.ps1`, a Windows launch smoke test of `Rampart.exe`, then an artifact upload. Never creates or edits a GitHub Release. |
 | `docs/index.html` | GitHub Pages home for the handbook (https://jjames06.github.io/Rampart/). |
 | `docs/index.md` | Markdown sibling of the Pages home. |
 | `docs/.nojekyll` | Tells GitHub Pages to serve `docs/` as static files. |
+| `tools/mutation-score.py` | Reads the Stryker.NET JSON report and the floor, prints the score overall and per file, and fails with a plain message on a crash, a missing or empty report, or a score under the floor. |
+| `dotnet-tools.json` | Local .NET tool manifest. Pins `dotnet-stryker` (owner `stryker-mutator` on nuget.org) to one exact version, with roll forward off. |
 | `tools/publish-wiki.ps1` | Push docs/wiki/* to the GitHub wiki remote once GitHub has created that remote. |
 | `tools/publish.ps1` | Publish Rampart.exe + linux/osx zips into dist/, SHA256SUMS, copy docs. Does not bump 1.9.4. |
 | `tools/sign-windows.ps1` | Optional Azure Artifact Signing of Rampart.exe. Needs az login + RAMPART_SIGNING_* env. See docs/signing.md. |

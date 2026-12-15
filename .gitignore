@@ -6,3 +6,5 @@ dist/
 *.suo
 src/SiteCheck.App/Assets/sitecheck.jpg
 
+StrykerOutput/
+stryker-output/
