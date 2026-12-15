@@ -75,6 +75,10 @@ public class ProxyTests
         var callerThread = Environment.CurrentManagedThreadId;
         var probeThread = -1;
         var probeOnPool = false;
+        // True only while ProxySetForAsync is still running on the caller's thread. The thread id alone is not
+        // proof: once the caller awaits, the pool can reuse its thread for the probe (seen with random test order).
+        var insideCall = false;
+        var probeRanInsideCall = false;
         var context = new CountingContext();
         var previous = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(context);
@@ -83,9 +87,11 @@ public class ProxyTests
         var clock = System.Diagnostics.Stopwatch.StartNew();
         try
         {
+            insideCall = true;
             task = Checker.ProxySetForAsync("www.example.com", cts.Token, _ =>
             {
                 probeThread = Environment.CurrentManagedThreadId;
+                probeRanInsideCall = Volatile.Read(ref insideCall) && probeThread == callerThread;
                 probeOnPool = Thread.CurrentThread.IsThreadPoolThread;
                 gate.Wait(TimeSpan.FromSeconds(30));
                 return true;
@@ -93,6 +99,7 @@ public class ProxyTests
         }
         finally
         {
+            Volatile.Write(ref insideCall, false);
             SynchronizationContext.SetSynchronizationContext(previous);
         }
         Assert.True(clock.ElapsedMilliseconds < 1000, "The call blocked its caller.");
@@ -101,7 +108,8 @@ public class ProxyTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task.WaitAsync(TimeSpan.FromSeconds(5)));
         gate.Set();
         for (var i = 0; i < 50 && probeThread == -1; i++) await Task.Delay(20);
-        Assert.NotEqual(callerThread, probeThread);
+        Assert.NotEqual(-1, probeThread);
+        Assert.False(probeRanInsideCall, "The proxy lookup ran on the calling thread inside the call.");
         Assert.True(probeOnPool, "The proxy lookup did not run on a thread-pool thread.");
         Assert.Equal(0, context.Posts);
     }

@@ -22,6 +22,8 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless" Version="12.2.1" />
+    <!-- Draws real frames with the same Skia renderer the app uses, so the drawn-contrast tests can read pixels. -->
+    <PackageReference Include="Avalonia.Skia" Version="12.2.1" />
     <PackageReference Include="coverlet.collector" Version="10.1.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
@@ -32,9 +34,23 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Random test order on every run (RandomTestOrder.cs); the seed is printed, RAMPART_TEST_SEED repeats it. -->
+  <ItemGroup>
+    <AssemblyAttribute Include="Xunit.TestCaseOrdererAttribute">
+      <_Parameter1>SiteCheck.Tests.RandomTestOrder</_Parameter1>
+      <_Parameter2>$(AssemblyName)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="Xunit.TestCollectionOrdererAttribute">
+      <_Parameter1>SiteCheck.Tests.RandomTestOrder</_Parameter1>
+      <_Parameter2>$(AssemblyName)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Shared address parity table; the website keeps the same rows (see the file header). -->
     <None Include="data\address-parity.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Turns on xUnit diagnostic messages so the random test order seed (RandomTestOrder) is printed. -->
+    <None Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

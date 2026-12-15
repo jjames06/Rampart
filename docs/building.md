@@ -55,6 +55,10 @@ Unit tests cover hostname parsing (including international names and userinfo st
 dotnet test tests\SiteCheck.Tests\SiteCheck.Tests.csproj -c Release
 ```
 
+The drawn-contrast tests (`AvaloniaPixelContrastTests`) render the Avalonia windows with Skia on the headless platform in the dark look, the four Windows contrast themes and the off-Windows high contrast palette, and fail when text is under 4.5:1 (3:1 for large text) or a focus ring, the progress bar fill, the hostname box border or a tick box or scope choice outline is under 3:1. A failure names the control and both colours, for example `text "Type a public hostname. You may paste a full htt...": text #4A5568 on #162033 is 2.17:1, needs 4.5:1 (normal text, 13 px Normal)`. Set `RAMPART_CONTRAST_FRAMES` to a folder to save each measured view as a PNG. They do not replace a person checking the real Windows contrast themes, a screen reader, or the WPF `Rampart.exe` (its own contrast tests are in `tests/SiteCheck.App.Tests`).
+
+Tests run in a random order on every run, so a test that depends on another one fails. The first line of the run prints the seed; set `RAMPART_TEST_SEED` to that number to repeat the same order.
+
 ## Release checklist
 
 The release build (`.github/workflows/release-build.yml`) runs only by hand and never creates or edits a GitHub release.

@@ -13,4 +13,4 @@ Apache-2.0 code and data may be combined with this GPLv3 program. The combinatio
 
 Cloudflare Radar URL Scanner, Cloudflare Observatory, and Flan Scan are **not** included. Radar is a hosted service whose API data is CC BY-NC 4.0. Flan Scan is an Nmap wrapper and would change this program into a port scanner. Details are in `docs/cve-catalogue.md`.
 
-Test projects may use xUnit, the Visual Studio test SDK and Avalonia.Headless (MIT) under their own licences. Those packages are not shipped inside `Rampart.exe`.
+Test projects may use xUnit, the Visual Studio test SDK, Avalonia.Headless and Avalonia.Skia (MIT) under their own licences. Those packages are not shipped inside `Rampart.exe`.
