@@ -36,7 +36,8 @@ public static class Pixels
     /// of any colour drawn on at least <paramref name="minPixels"/> pixels against that background.
     /// A control whose text, border and glyph all vanished into the background scores close to 1.
     /// </summary>
-    public static (Color Background, double Contrast) DrawnContrast(Rectangle bounds, int minPixels = 6)
+    /// <param name="ignore">Screen pixels to leave out, such as the area where another control's focus ring is drawn.</param>
+    public static (Color Background, double Contrast) DrawnContrast(Rectangle bounds, int minPixels = 6, Rectangle? ignore = null)
     {
         using var shot = Capture.Rectangle(bounds);
         var bmp = shot.Bitmap;
@@ -44,9 +45,11 @@ public static class Pixels
         for (var y = 0; y < bmp.Height; y++)
             for (var x = 0; x < bmp.Width; x++)
             {
+                if (ignore is { } skip && skip.Contains(bounds.Left + x, bounds.Top + y)) continue;
                 var argb = bmp.GetPixel(x, y).ToArgb();
                 counts[argb] = counts.GetValueOrDefault(argb) + 1;
             }
+        if (counts.Count == 0) return (Color.Empty, 1.0);
         var background = Color.FromArgb(counts.MaxBy(kv => kv.Value).Key);
         var best = counts.Where(kv => kv.Value >= minPixels)
             .Select(kv => Contrast(background, Color.FromArgb(kv.Key)))

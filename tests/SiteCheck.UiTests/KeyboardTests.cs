@@ -42,8 +42,11 @@ public class KeyboardTests
         var seen = new List<string>();
         for (var i = 0; i < 40; i++)
         {
-            seen.Add(app.FocusedId());
+            var here = app.FocusedId();
+            seen.Add(here);
             if (backwards) app.ShiftTab(); else app.Press(VirtualKeyShort.TAB);
+            // On a slow machine focus can move a little after the key press; wait for it rather than read a stale value.
+            try { RampartApp.WaitUntil(() => app.FocusedId() != here, "focus to move", 2000); } catch (TimeoutException) { }
             if (app.FocusedId() == "HostBox") return seen;
         }
         seen.Add("(Tab never came back to the hostname box)");
@@ -91,8 +94,7 @@ public class KeyboardTests
         var usable = new[] { ControlType.Edit, ControlType.Button, ControlType.CheckBox, ControlType.RadioButton, ControlType.Hyperlink, ControlType.ComboBox };
         var missing = app.Window.FindAllDescendants()
             .Where(e => usable.Contains(e.Properties.ControlType.ValueOrDefault)
-                        && e.Properties.IsEnabled.ValueOrDefault
-                        && !e.Properties.IsOffscreen.ValueOrDefault)
+                        && e.Properties.IsEnabled.ValueOrDefault)
             .Select(RampartApp.Describe)
             .Where(d => !stops.Contains(d) && !frame.Contains(d))
             .ToList();

@@ -45,13 +45,15 @@ public sealed class RampartApp : IDisposable
 
     private readonly Application _app;
     public UIA3Automation Automation { get; } = new();
-    public Window Window { get; }
+    public Window Window { get; private set; } = null!;
     public int ProcessId => _app.ProcessId;
 
-    private RampartApp(Application app)
+    private RampartApp(Application app) => _app = app;
+
+    /// <summary>Waits for the main window and the starting focus. Runs after the session is held, so a failure here still stops the process.</summary>
+    private void Start()
     {
-        _app = app;
-        Window = app.GetMainWindow(Automation, StartTimeout)
+        Window = _app.GetMainWindow(Automation, StartTimeout)
             ?? throw new InvalidOperationException(
                 $"Rampart.exe started but showed no main window within {StartTimeout.TotalSeconds} seconds. " +
                 "Check that the exe runs on this PC (start it by hand) and that no error dialog is waiting.");
@@ -86,6 +88,7 @@ public sealed class RampartApp : IDisposable
         try
         {
             session = new RampartApp(Application.Launch(ExePath));
+            session.Start();
             body(session);
         }
         catch
@@ -198,14 +201,21 @@ public sealed class RampartApp : IDisposable
         Thread.Sleep(120);
     }
 
-    /// <summary>Types a hostname into the focused box. Only names Rampart refuses before any lookup are allowed.</summary>
+    /// <summary>
+    /// Types a hostname into the hostname box (which must have focus), then reads the box back and checks what really
+    /// landed there. Only names Rampart refuses before any lookup are allowed, before and after typing.
+    /// </summary>
     public void TypeRefusedHostname(string text)
     {
         SafeHostname.Require(text);
         Keyboard.Type(text);
         Wait.UntilInputIsProcessed();
         Thread.Sleep(120);
+        SafeHostname.Require(HostBoxText());
     }
+
+    /// <summary>What the hostname box really holds, read through UI Automation.</summary>
+    public string HostBoxText() => ById("HostBox").Patterns.Value.Pattern.Value.Value ?? "";
 
     /// <summary>Moves keyboard focus with Tab until the control is focused, the way a keyboard user would.</summary>
     public void TabTo(string id, int maxSteps = 40)
@@ -237,18 +247,20 @@ public sealed class RampartApp : IDisposable
 }
 
 /// <summary>
-/// The network guard for every offline test. Hostname.Parse refusing a name means Checker.RunAsync throws
-/// before DNS, so even if a test or the app were broken, nothing can leave this computer.
+/// The network guard for every offline test. Hostname.Parse refusing a name means Checker.RunAsync throws before
+/// DNS. The name has no dot, and Hostname.Parse refuses any text without one, so a dropped or doubled key press
+/// cannot turn it into a real public name ("router.lan" missing its last letter would be the public "router.la").
+/// The box is also read back after typing (RampartApp.TypeRefusedHostname).
 /// </summary>
 public static class SafeHostname
 {
-    public const string Refused = "router.lan";
+    public const string Refused = "localhost";
 
     public static void Require(string text)
     {
         if (Hostname.Parse(text) is not null)
             throw new InvalidOperationException(
                 $"Test safety stop: '{text}' is a hostname Rampart would look up in DNS. Offline UI tests may only type names " +
-                "Rampart refuses before any lookup (for example router.lan or localhost).");
+                "Rampart refuses before any lookup (for example localhost).");
     }
 }

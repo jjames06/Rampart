@@ -135,7 +135,14 @@ public class ConsentTests
             "RAMPART_UI_PRIVATE_HOST is not set. ui-tests.yml must add the hosts-file entry and set it before the tests.");
         Assert.NotNull(Hostname.Parse(host!));
         // Safety stop before anything starts: the name must resolve, from this machine, to private addresses only.
-        var addresses = Dns.GetHostAddresses(host!);
+        IPAddress[] addresses;
+        try { addresses = Dns.GetHostAddresses(host!); }
+        catch (System.Net.Sockets.SocketException ex)
+        {
+            throw new InvalidOperationException(
+                $"Test safety stop: {host} does not resolve on this machine ({ex.Message}). The hosts-file entry that maps it to " +
+                "private addresses is missing. Nothing was started. Check the hosts-file step in ui-tests.yml.", ex);
+        }
         Assert.True(addresses.Length > 0 && addresses.All(a => PrivateIp.IsBlocked(a)),
             $"Test safety stop: {host} resolves to {string.Join(", ", addresses.Select(a => a.ToString()))}, which is not private-only. " +
             "Nothing was started. Check the hosts-file step in ui-tests.yml.");
@@ -143,6 +150,9 @@ public class ConsentTests
         RampartApp.Run(app =>
         {
             FlaUI.Core.Input.Keyboard.Type(host!);
+            FlaUI.Core.Input.Wait.UntilInputIsProcessed();
+            // A dropped key press could leave a different name in the box; never press Check unless it is exactly the mapped name.
+            RampartApp.WaitUntil(() => app.HostBoxText() == host, $"the hostname box to hold exactly {host}; it holds \"{app.HostBoxText()}\"", 3000);
             Tick(app, "PermissionBox");
             Tick(app, "LawBox");
             app.TabTo("RunButton");

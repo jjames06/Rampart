@@ -18,11 +18,15 @@ public class ContrastThemeUiTests
     private static List<string> Measure(RampartApp app)
     {
         var problems = new List<string>();
+        var reach = (int)Math.Ceiling(9 * Pixels.Scale(app.Window));
         void Check(AutomationElement e)
         {
             var id = RampartApp.Describe(e);
             if (e.Properties.IsOffscreen.ValueOrDefault) { problems.Add($"{id}: not on screen, so it could not be measured"); return; }
-            var (background, contrast) = Pixels.DrawnContrast(e.BoundingRectangle);
+            // Leave out the band where the focused control's ring is drawn: a neighbour's ring must not make this control pass.
+            var focused = app.Focused()?.BoundingRectangle;
+            System.Drawing.Rectangle? ring = focused is { } f ? System.Drawing.Rectangle.Inflate(f, reach, reach) : null;
+            var (background, contrast) = Pixels.DrawnContrast(e.BoundingRectangle, ignore: ring);
             if (contrast < 3.0)
                 problems.Add($"{id}: the strongest colour drawn on it is only {contrast:F2}:1 against its background {background.Name} (needs 3:1)");
         }

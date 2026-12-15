@@ -41,7 +41,16 @@ public sealed class HighContrast : IDisposable
     private HighContrast()
     {
         _wasOn = IsOn;
-        Set(true);
+        try
+        {
+            Set(true);
+        }
+        catch
+        {
+            // Never leave the machine in a contrast theme because turning it on half worked.
+            try { Set(_wasOn); } catch { }
+            throw;
+        }
     }
 
     /// <summary>Turns the contrast theme on; dispose to put back what was there.</summary>
@@ -74,5 +83,17 @@ public sealed class HighContrast : IDisposable
         }
     }
 
-    public void Dispose() => Set(_wasOn);
+    /// <summary>Puts back the state found at start. Never throws, so a test's own failure message is not replaced.</summary>
+    public void Dispose()
+    {
+        try
+        {
+            Set(_wasOn);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Could not put the Windows contrast theme back {(_wasOn ? "on" : "off")}: {ex.Message}. " +
+                                    "Later tests may run in the wrong theme. Turn it back in Settings, Accessibility, Contrast themes.");
+        }
+    }
 }

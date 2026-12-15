@@ -66,10 +66,11 @@ jobs:
           if (-not $found -or ($found | Where-Object { $_ -ne '10.255.255.1' -and $_ -ne 'fd00::1' })) {
             throw "The test name does not resolve to the private test addresses only, so the UI tests were not started."
           }
+      # A test stuck for 5 minutes is stopped, so the job still ends with screenshots instead of hitting the job limit.
       - name: Real-app UI tests
-        run: dotnet test tests/SiteCheck.UiTests/SiteCheck.UiTests.csproj -c Release --nologo --logger "console;verbosity=normal" --logger "trx;LogFileName=ui-tests.trx" --results-directory ui-artifacts
+        run: dotnet test tests/SiteCheck.UiTests/SiteCheck.UiTests.csproj -c Release --nologo --blame-hang-timeout 5m --blame-hang-dump-type none --logger "console;verbosity=normal" --logger "trx;LogFileName=ui-tests.trx" --results-directory ui-artifacts
       - name: Upload failure screenshots and scan files
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-test-failures
