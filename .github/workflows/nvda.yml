@@ -74,7 +74,9 @@ jobs:
         shell: pwsh
         timeout-minutes: 5
         run: |
-          dotnet build tests/nvda/uia-reader/UiaReader.csproj -c Release -o uia-reader-bin --nologo
+          dotnet restore tests/nvda/uia-reader/UiaReader.csproj --locked-mode
+          if ($LASTEXITCODE -ne 0) { throw "Restoring tests/nvda/uia-reader against its packages.lock.json failed. A package changed; update the lock file in a pull request." }
+          dotnet build tests/nvda/uia-reader/UiaReader.csproj -c Release -o uia-reader-bin --nologo --no-restore
           if ($LASTEXITCODE -ne 0) { throw "Building tests/nvda/uia-reader failed. See the build output above." }
           "RAMPART_UIA_READER=$PWD\uia-reader-bin\UiaReader.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Map the private test name in this runner's hosts file (no lookup leaves the runner)

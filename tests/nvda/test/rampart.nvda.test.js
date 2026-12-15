@@ -86,8 +86,11 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  writeLog();
-  try { await app.stop(); } catch (e) { brokenRun = e.message; throw e; }
+  try {
+    writeLog();
+  } finally {
+    try { await app.stop(); } catch (e) { brokenRun = e.message; throw e; }
+  }
 });
 
 function record(check, said) { heardFor.push({ check, said }); }
@@ -206,6 +209,9 @@ test("after a private-name check that Rampart's private-address rule stops, the 
   await app.tabTo("RunButton");
   const watcher = await app.watchLiveRegions();
   try {
+    // Only the status line and the permission note are live regions. Any other id, or one the reader could not
+    // read, fails here, so an announcement can never slip past the count below.
+    const unexpected = () => watcher.events.filter((e) => e !== "StatusText" && e !== "ConsentNote");
     const m = await app.space("RunButton");
     const words = ["only points at private or reserved addresses"];
     await speech.waitFor(m, words, "the status line ('That hostname only points at private or reserved addresses ...')", 30000);
@@ -214,6 +220,9 @@ test("after a private-name check that Rampart's private-address rule stops, the 
     await speech.quiet();
     const said = speech.since(m);
     record("Status after the private-name check", said);
+    assert.deepEqual(unexpected(), [],
+      `UI Automation reported LiveRegionChanged from something other than the status line or the permission note: ${unexpected().join(", ")}. ` +
+      "An event whose source cannot be read could hide a second announcement, so the count cannot be trusted.");
     const raised = watcher.count("StatusText");
     assert.equal(raised, 1,
       `Rampart raised LiveRegionChanged for the status line ${raised} times after one check, expected once (Run_Click announces it once when a press ends). ` +
@@ -225,6 +234,18 @@ test("after a private-name check that Rampart's private-address rule stops, the 
       `The status line's live setting is ${u.statusLive}, expected Polite, so it never cuts off the name of the box that just took focus. Check AutomationProperties.LiveSetting on StatusText.`);
     assert.equal(u.noteLive, "Polite",
       `After the check the permission note's live setting is ${u.noteLive}, expected Polite (Announce(ConsentNote, Polite) at the end of Run_Click).`);
+
+    // The check cleared both boxes. Press Check again: the note was Polite a moment ago, so reading Assertive now
+    // proves the NeedConsent case in Run_Click sets it (a fresh window starts Assertive from the XAML, which proves nothing).
+    await app.tabTo("RunButton");
+    const again = await app.space("RunButton");
+    const missing = await speech.waitFor(again, ["Nothing was checked", "tick the first box"], "the permission note after a second press with both boxes cleared");
+    record("Check pressed again after the boxes cleared", missing);
+    const n = await readUia(app.proc.pid);
+    assert.equal(n.noteLive, "Assertive",
+      `After a press with a box missing (following a check, when the note was Polite), the permission note's live setting is ${n.noteLive}, expected Assertive. ` +
+      "Check Announce(ConsentNote, AutomationLiveSetting.Assertive) in the NeedConsent case of Run_Click.");
+    assert.deepEqual(unexpected(), [], `UI Automation reported LiveRegionChanged from something other than the status line or the permission note: ${unexpected().join(", ")}.`);
   } finally {
     watcher.stop();
   }

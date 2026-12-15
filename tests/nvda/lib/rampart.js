@@ -102,7 +102,12 @@ export class Rampart {
   /** Starts counting LiveRegionChanged events in this Rampart window. */
   async watchLiveRegions() {
     const w = new LiveRegionWatcher(this.proc.pid);
-    await w.ready();
+    try {
+      await w.ready();
+    } catch (e) {
+      w.stop();
+      throw e;
+    }
     return w;
   }
 
@@ -193,6 +198,10 @@ export class LiveRegionWatcher {
         if (line === "READY") { clearTimeout(t); resolve(); }
         else if (line.startsWith("EVENT ")) this.events.push(line.slice(6));
         else if (line.startsWith("ERROR ")) { clearTimeout(t); this.#failed = line.slice(6); reject(new Error(`The LiveRegionChanged counter failed: ${this.#failed}`)); }
+      });
+      this.#proc.once("error", (e) => {
+        clearTimeout(t);
+        if (!this.#failed) { this.#failed = `it could not be started (${e.message})`; reject(new Error(`The LiveRegionChanged counter ${this.#failed}. Check that nvda.yml built tests/nvda/uia-reader.`)); }
       });
       this.#proc.once("exit", (code) => { clearTimeout(t); if (!this.#failed) { this.#failed = `it stopped (exit ${code}). ${stderr}`.trim(); reject(new Error(`The LiveRegionChanged counter ${this.#failed}`)); } });
     });
