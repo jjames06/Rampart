@@ -820,7 +820,7 @@ public static class Checker
     /// </summary>
     internal static HttpClient NewClient(HttpMessageHandler handler)
     {
-        var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(TimeoutMs + 1000) };
+        var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(TimeoutMs) };
         TestNetwork.Current.Value?.ClientCreated?.Invoke(client);
         return client;
     }
@@ -1067,7 +1067,7 @@ public static class Checker
                 using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
                 var (headers, cookies) = ReadHeaders(response);
                 headers.TryGetValue("location", out var loc);
-                var body = await ReadCappedBodyAsync(response, 65 * 1024, ct);
+                var body = await ReadCappedBodyAsync(response, 64 * 1024, ct);
                 return new LoginHit(path, (int)response.StatusCode, loc, body, headers, cookies);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)

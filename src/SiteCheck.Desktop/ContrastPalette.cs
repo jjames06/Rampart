@@ -143,6 +143,7 @@ public static class ContrastPalette
         Set(Role.GrayText, "ExpanderHeaderForegroundDisabled", "ExpanderHeaderBorderBrushDisabled");
         // The open panel under a Details, When to do this or How to fix this header. Left to Fluent, it kept the dark
         // theme's #2B2B2B fill, so Desert's dark text on it was 1.30:1 (fixed in 1.9.5).
+        Set(Role.Window, "ExpanderContentBackground");
         Set(Role.WindowText, "ExpanderContentBorderBrush");
         Set(Role.Window, "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled");
         Set(Role.WindowText, "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused", "TextControlBorderBrush", "TextControlBorderBrushPointerOver");

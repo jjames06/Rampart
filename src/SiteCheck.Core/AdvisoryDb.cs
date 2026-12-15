@@ -90,7 +90,7 @@ public static class AdvisoryDb
     /// took 81 to 97 ms on a busy PC; the old 50 ms budget then dropped jQuery silently. Every pattern runs without
     /// backtracking where it can, which is linear in the capped body, so 2 seconds is never reached by a real page.
     /// </summary>
-    internal static readonly TimeSpan ExtractorTimeout = TimeSpan.FromMilliseconds(50);
+    internal static readonly TimeSpan ExtractorTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>The version the first matching pattern names, or null when none matches. A timeout is thrown, not hidden.</summary>
     internal static string? FirstVersion(IEnumerable<Regex> extractors, string html)

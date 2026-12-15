@@ -55,6 +55,7 @@ public static class DnsTxt
 
     public static async Task<IReadOnlyList<string>> QueryMxAsync(string name, CancellationToken cancellationToken)
     {
+        if (!Hostname.IsSafeDnsName(name)) return Array.Empty<string>();
         try
         {
             var result = await Lookup.QueryAsync(name, QueryType.MX, cancellationToken: cancellationToken);
