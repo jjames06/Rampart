@@ -1,0 +1,8 @@
+# What NVDA 2026.3.2 finds wrong in Rampart.exe that is known and not yet fixed.
+# One line per problem, exactly as the test names it: area | problem
+# A problem the tests find that is not listed fails the run. A listed line the tests no longer find also fails,
+# so this file always matches the app and can only shrink. Fixing one needs a numbered Rampart release.
+
+# P17 (small items): the results list (SectionList in src/SiteCheck.App/MainWindow.xaml) has no name.
+# Proposed fix: AutomationProperties.Name="Findings" on SectionList, and Visibility="Collapsed" until a report arrives.
+results list | NVDA says 'list' with no name

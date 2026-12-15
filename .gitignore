@@ -8,3 +8,7 @@ src/SiteCheck.App/Assets/sitecheck.jpg
 
 StrykerOutput/
 stryker-output/
+
+# NVDA tests (tests/nvda)
+node_modules/
+nvda-artifacts/
