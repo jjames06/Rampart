@@ -156,9 +156,12 @@ test("a press with a box missing speaks the permission note, which UI Automation
 test("the scope choices are one group named Scope, and the arrow keys move between them", async () => {
   const t = await app.tabTo("StandardScope");
   assert.ok(t, "Focus was already on the standard scope at start, so NVDA was never asked to read it.");
-  const said = await speech.waitFor(t.mark, ["Scope", "Standard public-surface check", "radio button"],
-    "'Scope', 'Standard public-surface check' and 'radio button' when Tab reached the first scope choice");
+  // NVDA says the group in its own phrase ("Scope, grouping"), then the choice ("Standard public-surface check, radio button, ...").
+  const said = await speech.waitFor(t.mark, ["Standard public-surface check", "radio button"],
+    "'Standard public-surface check' and 'radio button' when Tab reached the first scope choice");
   record("Scope choice on Tab", said);
+  assert.ok(said.some((p) => /^scope, grouping$/i.test(p.trim())),
+    `NVDA did not say 'Scope, grouping' when Tab entered the scope choices, so the Scope label is not tied to them. It said: ${said.map((p) => `'${p}'`).join(" then ")}`);
   const named = said.find((p) => norm(p).includes(norm("Standard public-surface check")));
   assert.ok(!norm(named).startsWith(norm("Standard public-surface check. HTTPS")),
     `NVDA read the whole paragraph as the choice's name ('${named}'). The name should be the short title, with the paragraph as its description.`);

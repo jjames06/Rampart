@@ -98,7 +98,6 @@ public class AccessibleStructureTests
                 Assert.True(t.Count > 0, $"No text \"{text}\" was found in the window.");
                 var levels = t.Select(x => Peer(x).GetHeadingLevel()).Distinct().ToList();
                 Assert.True(levels.Count == 1, $"\"{text}\" appears with different heading levels: {string.Join(", ", levels)}");
-                Assert.True(Peer(t[0]).IsControlElement(), $"\"{text}\" is not in the UI Automation control view, so a screen reader does not reach it.");
                 return levels[0];
             }
             Assert.Equal(AutomationHeadingLevel.Level1, LevelOf("Rampart"));

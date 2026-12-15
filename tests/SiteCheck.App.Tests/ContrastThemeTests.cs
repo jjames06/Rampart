@@ -249,6 +249,8 @@ public class ContrastThemeTests
             });
         }
         w.SectionList.ItemsSource = sections;
+        // Hidden until a report arrives since 1.9.5; ShowReport makes it visible in the app.
+        w.SectionList.Visibility = Visibility.Visible;
         w.StackList.ItemsSource = new[] { "Cloudflare" };
         w.NextList.ItemsSource = new[] { step };
         w.LimitsList.ItemsSource = new[] { "A limit." };

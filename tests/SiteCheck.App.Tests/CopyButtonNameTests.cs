@@ -57,6 +57,7 @@ public class CopyButtonNameTests
         {
             var w = new MainWindow();
             w.SectionList.ItemsSource = MainWindow.ToSections(Findings, Steps);
+            w.SectionList.Visibility = Visibility.Visible; // hidden until a report arrives since 1.9.5
             var content = (FrameworkElement)w.Content;
             for (var pass = 0; pass < 3; pass++)
             {
@@ -110,6 +111,7 @@ public class CopyButtonNameTests
             };
             var w = new MainWindow();
             w.SectionList.ItemsSource = MainWindow.ToSections(findings, steps);
+            w.SectionList.Visibility = Visibility.Visible; // hidden until a report arrives since 1.9.5
             var content = (FrameworkElement)w.Content;
             for (var pass = 0; pass < 3; pass++)
             {
