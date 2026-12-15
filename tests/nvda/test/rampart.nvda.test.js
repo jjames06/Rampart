@@ -118,23 +118,29 @@ test("a press with a box missing speaks the assertive permission note", async ()
 
 test("the results list says its name and list", async () => {
   // The results list is not in the Tab order, so walk to it with NVDA object navigation from the focused control,
-  // the way a screen-reader user explores a window. Record what each step says.
+  // the way a screen-reader user explores a window. Each step waits for NVDA to speak (it may say nothing at the
+  // end of a group), and the walk climbs to the containing object when a step says nothing new.
   const m = speech.mark();
-  const walk = [];
-  await nvda.perform(nvda.keyboardCommands.moveToFocusObject, { capture: false });
-  await speech.quiet();
-  for (let i = 0; i < 40; i++) {
+  const step = async (command, name) => {
     const s = speech.mark();
-    await nvda.perform(nvda.keyboardCommands.moveToNextObject, { capture: false });
-    await speech.quiet();
+    await nvda.perform(nvda.keyboardCommands[command], { capture: false });
+    try { await speech.waitFor(s, [], `anything after ${name}`, 5000); } catch { /* recorded below as (nothing) */ }
     const said = speech.since(s);
-    walk.push(said.join(" / ") || "(nothing)");
-    if (said.some((p) => /\blist\b/i.test(p))) break;
-    if (i > 0 && walk[i] === walk[i - 1]) {
-      await nvda.perform(nvda.keyboardCommands.moveToContainingObject, { capture: false });
-      await speech.quiet();
+    walk.push(`${name}: ${said.join(" / ") || "(nothing)"}`);
+    return said;
+  };
+  const walk = [];
+  await step("moveToFocusObject", "move to focus");
+  let sawList = false;
+  for (let i = 0; i < 30 && !sawList; i++) {
+    const said = await step("moveToNextObject", "next object");
+    sawList = said.some((p) => /\blist\b/i.test(p));
+    if (!sawList && said.length === 0) {
+      const up = await step("moveToContainingObject", "containing object");
+      if (up.length === 0) break;
     }
   }
+  console.log(`Object navigation walk:\n  ${walk.join("\n  ")}`);
   const all = speech.since(m);
   record("Object navigation towards the results list", all);
   const listPhrase = all.find((p) => /\blist\b/i.test(p));
