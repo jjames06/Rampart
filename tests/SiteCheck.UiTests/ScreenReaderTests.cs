@@ -50,6 +50,8 @@ public class ScreenReaderTests
     [Fact]
     public void The_empty_findings_list_is_not_offered_before_a_report_arrives() => RampartApp.Run(app =>
     {
+        // Positive control: the same search finds the status line just above the list, so a broken search cannot pass.
+        Assert.NotNull(app.Window.FindFirstDescendant(cf => cf.ByAutomationId("StatusText")));
         var list = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("SectionList"));
         Assert.True(list is null,
             "Before any check, UI Automation still offers the findings list (SectionList), which is empty and has no screen position. " +

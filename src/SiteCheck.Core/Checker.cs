@@ -156,9 +156,11 @@ public static class Checker
         };
 
         IReadOnlyList<StackHint> stack;
+        var slowVersions = new List<string>();
         try
         {
-            stack = Fingerprint.FromPublicSurface(headers, page.Body);
+            stack = Fingerprint.FromPublicSurface(headers, page.Body, slowVersions);
+            if (slowVersions.Count > 0) findings.Add(VersionTimeoutFinding(slowVersions));
         }
         catch (OperationCanceledException)
         {
@@ -1488,6 +1490,16 @@ public static class Checker
                 "A missing header is a fact about this response, not proof of a breach. Extra headers on other paths are not shown.");
         }
     }
+
+    /// <summary>The stack was read, but the version of these products took too long to read from the homepage.</summary>
+    internal static Finding VersionTimeoutFinding(IReadOnlyCollection<string> products) =>
+        new(
+            "Advertised stack",
+            FindingState.Incomplete,
+            "Rampart could not read the version of " + string.Join(", ", products) + " from the homepage in time (each version pattern has "
+                + AdvisoryDb.ExtractorTimeout.TotalSeconds + " seconds), so known advisories for " + (products.Count == 1 ? "it" : "them") + " are not shown.",
+            "The rest of the advertised stack, and the rest of the report, still apply.",
+            "Run the check again. A computer that is very busy can make this happen once; if it happens every time, the homepage may be unusually large.");
 
     private static Finding IncompleteFinding(string title) =>
         new(

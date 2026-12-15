@@ -30,6 +30,9 @@ internal sealed class TestNetwork
     /// <summary>What the proxy check answers while the fakes are on.</summary>
     public bool ProxySet { get; init; }
 
+    /// <summary>Sees every error DnsTxt turns into "no records", so a test can tell a refusal from an empty answer.</summary>
+    public Action<Exception>? DnsErrorSeen { get; init; }
+
     internal HttpMessageHandler HandlerOrRefuse(string hostname, IPAddress ip, int port) =>
         Handler?.Invoke(hostname, ip, port)
         ?? throw new InvalidOperationException("TestNetwork is set without a Handler, so no request was sent.");

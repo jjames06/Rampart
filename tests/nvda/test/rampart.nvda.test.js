@@ -208,6 +208,8 @@ test("before any check, object navigation goes past the status line without meet
   record("Object navigation past the status line", speech.since(m));
   assert.ok(statusAt >= 0,
     `NVDA object navigation never reached Rampart's status line ('${STATUS_AT_START}...') within 30 steps, so this check proves nothing. Walk: ${walk.map((w) => w.said.join(" / ") || "(nothing)").join(" | ")}`);
+  assert.ok(after.length > 0,
+    "NVDA said nothing for the objects after Rampart's status line, so this check cannot tell whether a list is there. NVDA may have gone quiet.");
   if (after.some(isBareList)) found.add("results list | NVDA says 'list' with no name");
   else if (after.some(isListPhrase)) found.add("results list | NVDA reaches an empty findings list before any check");
   listProbeRan = true;

@@ -46,8 +46,9 @@ public static class DnsTxt
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(ex);
             return Array.Empty<string>();
         }
     }
@@ -67,8 +68,9 @@ public static class DnsTxt
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(ex);
             return Array.Empty<string>();
         }
     }
@@ -88,8 +90,9 @@ public static class DnsTxt
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(ex);
             return Array.Empty<string>();
         }
     }
@@ -111,8 +114,9 @@ public static class DnsTxt
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(ex);
             return Array.Empty<string>();
         }
     }
@@ -132,8 +136,9 @@ public static class DnsTxt
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(ex);
             return Array.Empty<string>();
         }
     }
@@ -153,8 +158,9 @@ public static class DnsTxt
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(ex);
             return Array.Empty<string>();
         }
     }

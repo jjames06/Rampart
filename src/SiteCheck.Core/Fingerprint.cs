@@ -32,7 +32,13 @@ public static class Fingerprint
 
     public static IReadOnlyList<StackHint> FromPublicSurface(
         IReadOnlyDictionary<string, string> headers,
-        string? html)
+        string? html) => FromPublicSurface(headers, html, null);
+
+    /// <summary>As above; a product whose version pattern ran out of time is named in <paramref name="timedOut"/>.</summary>
+    public static IReadOnlyList<StackHint> FromPublicSurface(
+        IReadOnlyDictionary<string, string> headers,
+        string? html,
+        ICollection<string>? timedOut)
     {
         var hints = new List<StackHint>();
         AddHeaderProduct(hints, headers, "X-Powered-By");
@@ -57,7 +63,7 @@ public static class Fingerprint
             foreach (Match m in Generator.Matches(html)) AddGenerator(hints, m.Groups[1].Value);
             foreach (Match m in GeneratorAlt.Matches(html)) AddGenerator(hints, m.Groups[1].Value);
             AddHtmlStack(hints, html);
-            hints.AddRange(AdvisoryDb.DetectFromHtml(html));
+            hints.AddRange(AdvisoryDb.DetectFromHtml(html, timedOut));
         }
 
         return hints

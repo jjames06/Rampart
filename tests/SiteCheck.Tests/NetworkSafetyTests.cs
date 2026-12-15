@@ -214,7 +214,8 @@ public class NetworkSafetyTests
         }
         Assert.True(path is not null, "src/SiteCheck.Core/Checker.cs was not found above the test folder.");
         var source = File.ReadAllText(path!);
-        var count = System.Text.RegularExpressions.Regex.Matches(source, @"new\s+HttpClient\s*\(").Count;
+        // "new HttpClient(" and "HttpClient name = new(" both make one.
+        var count = System.Text.RegularExpressions.Regex.Matches(source, @"new\s+HttpClient\s*\(|HttpClient\??\s+\w+\s*=\s*new\s*\(").Count;
         Assert.True(count == 1, $"Checker.cs makes an HttpClient in {count} places. Use NewClient, so every request has the 8 second limit the tests check.");
     }
 
@@ -315,13 +316,43 @@ public class NetworkSafetyTests
     }
 
     [Fact]
+    public async Task A_version_pattern_that_runs_out_of_time_marks_the_stack_could_not_complete_and_keeps_the_rest()
+    {
+        // The fake homepage is 256 KB of "a": (a+)+b backtracks for far longer than 1 ms on it.
+        AdvisoryDb.TestPatterns.Value = new List<(string, IReadOnlyList<System.Text.RegularExpressions.Regex>)>
+        {
+            ("Planted slow", new[] { new System.Text.RegularExpressions.Regex("(a+)+b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(1)) }),
+            ("Planted fast", new[] { new System.Text.RegularExpressions.Regex("(aaa)") }),
+        };
+        try
+        {
+            var run = await CheckFakeSite(CheckScope.Standard);
+            var stack = run.Report.Findings.Where(f => f.Title == "Advertised stack" && f.State == FindingState.Incomplete).ToList();
+            var finding = Assert.Single(stack);
+            Assert.Contains("Planted slow", finding.Observation);
+            Assert.DoesNotContain("Planted fast", finding.Observation);
+            Assert.Contains(run.Report.Stack, h => h.Product == "Planted fast" && h.Version == "aaa");
+            Assert.DoesNotContain(run.Report.Stack, h => h.Product == "Planted slow");
+        }
+        finally
+        {
+            AdvisoryDb.TestPatterns.Value = null;
+        }
+    }
+
+    [Fact]
     public async Task With_fakes_on_a_part_without_a_fake_refuses_instead_of_using_the_network()
     {
-        TestNetwork.Current.Value = new TestNetwork();
+        var seen = new ConcurrentQueue<Exception>();
+        TestNetwork.Current.Value = new TestNetwork { DnsErrorSeen = seen.Enqueue };
         try
         {
             var dns = await DnsTxt.QueryAsync(Host, CancellationToken.None);
             Assert.Empty(dns);
+            // The empty answer must come from the refusal, not from a real query that found nothing.
+            var refused = Assert.Single(seen);
+            Assert.IsType<InvalidOperationException>(refused);
+            Assert.Contains("without Dns", refused.Message);
             var ex = Assert.Throws<InvalidOperationException>(() => Checker.Handler(Host, PublicAddress, 443));
             Assert.Contains("without a Handler", ex.Message);
         }

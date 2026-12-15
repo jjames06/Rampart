@@ -148,7 +148,7 @@ public class KeyboardTests
             () => $"Down arrow should move focus from the standard scope to the authorized assessment, but focus is on {app.FocusedId()}. Check KeyboardNavigation.DirectionalNavigation on ScopeGroup in src/SiteCheck.App/MainWindow.xaml.");
         // Contained, not Cycle: Down on the last choice stays there.
         app.Press(VirtualKeyShort.DOWN);
-        Assert.Equal("AssessmentScope", app.FocusedId());
+        Assert.Equal("AssessmentScope", app.SettledFocus());
         // WPF moves focus with the arrows and does not change the choice; Space chooses (a scope choice is safe to press).
         Assert.True(standard.IsChecked == true, "The arrow keys changed the scope choice. In WPF they only move focus; Space chooses.");
         app.Press(VirtualKeyShort.SPACE);
@@ -161,8 +161,8 @@ public class KeyboardTests
             () => $"Tab from the scope choices should go to the first permission box, but focus is on {app.FocusedId()}. Check KeyboardNavigation.TabNavigation=\"Once\" on ScopeGroup.");
         // Coming back with Shift+Tab lands on the group's last focused choice, as WPF's Once mode does.
         app.ShiftTab();
-        RampartApp.WaitUntil(() => app.FocusedId() is "StandardScope" or "AssessmentScope",
-            () => $"Shift+Tab from the first permission box should land on a scope choice, but focus is on {app.FocusedId()}.");
+        RampartApp.WaitUntil(() => app.FocusedId() == "StandardScope",
+            () => $"Shift+Tab from the first permission box should land on the scope choice that had focus last (the standard scope), but focus is on {app.FocusedId()}.");
     });
 
     private static FlaUI.Core.AutomationElements.RadioButton ById(RampartApp app, string id) => app.ById(id).AsRadioButton();

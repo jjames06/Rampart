@@ -51,13 +51,32 @@ public static class AdvisoryDb
     public static int ProductCount => CatalogueLoaded ? File.Value.Products.Count : 0;
     public static int AdvisoryCount => CatalogueLoaded ? File.Value.Products.Sum(p => p.Vulns?.Count ?? 0) : 0;
 
-    public static IReadOnlyList<StackHint> DetectFromHtml(string html)
+    public static IReadOnlyList<StackHint> DetectFromHtml(string html) => DetectFromHtml(html, null);
+
+    /// <summary>
+    /// Test seam only: version patterns to use instead of the catalogue's, so a test can make one run out of time.
+    /// The shipped app never sets it.
+    /// </summary>
+    internal static readonly AsyncLocal<IReadOnlyList<(string Name, IReadOnlyList<Regex> Extractors)>?> TestPatterns = new();
+
+    /// <summary>
+    /// The versions the homepage names. A product whose pattern runs out of time is added to <paramref name="timedOut"/>
+    /// and the other products are still read; with no list given, the timeout is thrown.
+    /// </summary>
+    public static IReadOnlyList<StackHint> DetectFromHtml(string html, ICollection<string>? timedOut)
     {
         if (string.IsNullOrEmpty(html)) return Array.Empty<StackHint>();
         var hints = new List<StackHint>();
-        foreach (var product in Compiled.Value)
+        var products = TestPatterns.Value ?? Compiled.Value.Select(p => (p.Name, (IReadOnlyList<Regex>)p.Extractors)).ToList();
+        foreach (var product in products)
         {
-            var version = FirstVersion(product.Extractors, html);
+            string? version;
+            try { version = FirstVersion(product.Extractors, html); }
+            catch (RegexMatchTimeoutException) when (timedOut is not null)
+            {
+                timedOut.Add(product.Name);
+                continue;
+            }
             if (version != null)
             {
                 hints.Add(new StackHint(product.Name, version, "A script or file URL on the homepage named this version."));
@@ -78,8 +97,8 @@ public static class AdvisoryDb
     {
         foreach (var rx in extractors)
         {
-            // A RegexMatchTimeoutException is not caught here: Checker then reports "Advertised stack" as could
-            // not complete, instead of saying the homepage named no versions.
+            // A RegexMatchTimeoutException is not caught here: DetectFromHtml names the product, and Checker reports
+            // "Advertised stack" as could not complete, instead of saying the homepage named no version for it.
             var m = rx.Match(html);
             if (!m.Success || m.Groups.Count < 2) continue;
             var v = m.Groups[1].Value;
@@ -97,6 +116,11 @@ public static class AdvisoryDb
         var dto = Load();
         return (dto.Built ?? "", dto.Products.Count, dto.Products.Sum(p => p.Vulns?.Count ?? 0));
     }
+
+    /// <summary>Every version pattern in advisories.json that does not compile (a test keeps this empty).</summary>
+    internal static IReadOnlyList<string> PatternsThatDoNotCompile() =>
+        Load().Products.SelectMany(p => (p.Extractors ?? new List<string>()).Select(x => (p.Name, x)))
+            .Where(t => TryCompile(t.x) is null).Select(t => t.Name + ": " + t.x).ToList();
 
     public static IReadOnlyList<(CveCatalog.Entry Entry, StackHint Hint)> Match(IEnumerable<StackHint> stack)
     {

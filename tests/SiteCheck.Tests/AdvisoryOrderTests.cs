@@ -66,4 +66,11 @@ public class AdvisoryOrderTests
         var above = CveCatalog.Match(new[] { new StackHint("jQuery", "3.5.0", "test") });
         Assert.DoesNotContain(above, h => h.Entry.Id == "GHSA-gxr4-xjj5-5px2");
     }
+
+    [Fact]
+    public void Every_version_pattern_in_the_catalogue_compiles()
+    {
+        var bad = AdvisoryDb.PatternsThatDoNotCompile();
+        Assert.True(bad.Count == 0, "These version patterns in advisories.json do not compile, so Rampart would never read those versions:\n" + string.Join("\n", bad));
+    }
 }
