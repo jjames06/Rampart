@@ -2,18 +2,15 @@
 // Product: Rampart (oli-site-check), read-only public-surface hostname checker
 // Role: Starts and stops the real Rampart.exe for one NVDA test, sends keys through NVDA the way a screen-reader user would, and refuses any key press that could leave the app or start a lookup it should not.
 // Called by: tests/nvda/test/rampart.nvda.test.js.
-// Calls: Guidepup (nvda.press, nvda.type), lib/uia.ps1 (read-only focus, hostname, live-setting and results-list reader), lib/uia-events.ps1 (read-only LiveRegionChanged counter), lib/speech.js.
+// Calls: Guidepup (nvda.press, nvda.type), uia-reader (read-only UI Automation reader: focus, hostname, live settings, results list, and a LiveRegionChanged counter), lib/speech.js.
 // Invariants: Stops only the process it started. Never presses Enter. Presses Space only after UI Automation confirms focus is on the control the test named, and never on the email link or Open report. Types a hostname only on CI, only the one mapped to private addresses, and reads the box back before Check is pressed.
 // Map: docs/CODEMAP.md
 import { spawn, execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
 import guidepup from "@guidepup/guidepup";
 
 const { nvda } = guidepup;
-const here = dirname(fileURLToPath(import.meta.url));
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Controls a test must never activate (by UI Automation id or name), and why. */
@@ -21,6 +18,15 @@ const NEVER_ACTIVATE = [
   { match: (f) => f.focusId === "OpenButton", why: "Open report opens a system file dialog" },
   { match: (f) => (f.focusName ?? "").includes("@"), why: "the email link opens the computer's mail program" },
 ];
+
+/** The read-only UI Automation reader built from tests/nvda/uia-reader. */
+function readerPath() {
+  const p = process.env.RAMPART_UIA_READER;
+  if (!p || !existsSync(p)) {
+    throw new Error(`RAMPART_UIA_READER is not set to the built UiaReader.exe (it is '${p ?? ""}'). nvda.yml builds tests/nvda/uia-reader and sets it.`);
+  }
+  return p;
+}
 
 export function exePath() {
   const p = process.env.RAMPART_EXE;
@@ -36,7 +42,7 @@ export function exePath() {
  */
 export function readUia(pid) {
   return new Promise((resolve, reject) => {
-    execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", join(here, "uia.ps1"), "-ProcessId", String(pid)],
+    execFile(readerPath(), ["read", String(pid)],
       { timeout: 20000, windowsHide: true }, (err, stdout, stderr) => {
         if (err) { reject(new Error(`The UI Automation safety reader failed (${err.message}). ${stderr}`.trim())); return; }
         let r;
@@ -164,7 +170,7 @@ export class Rampart {
 }
 
 /**
- * Counts UI Automation LiveRegionChanged events in one Rampart window, through lib/uia-events.ps1 (read only).
+ * Counts UI Automation LiveRegionChanged events in one Rampart window, through "UiaReader watch" (read only).
  * NVDA can merge two announcements that come back to back into one phrase, so the count of announcements is
  * read here, from the app, not from the speech.
  */
@@ -176,7 +182,7 @@ export class LiveRegionWatcher {
   #failed = null;
 
   constructor(pid) {
-    this.#proc = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", join(here, "uia-events.ps1"), "-ProcessId", String(pid)],
+    this.#proc = spawn(readerPath(), ["watch", String(pid)],
       { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     let stderr = "";
     this.#proc.stderr.on("data", (d) => { stderr += d; });

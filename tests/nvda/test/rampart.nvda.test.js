@@ -145,7 +145,7 @@ test("the results list says its name and list", async () => {
   // first list, and that list counts as Rampart's results list only if the object NVDA read just before it is
   // Rampart's status line, so a list in another window (the taskbar) can never be mistaken for it.
   const u = await readUia(app.proc.pid);
-  assert.equal(u.sectionList?.type, "ControlType.List",
+  assert.equal(u.sectionList?.type, "List",
     `UI Automation does not see the results list (SectionList) as a List in Rampart's window: ${JSON.stringify(u.sectionList)}.`);
   const m = speech.mark();
   const walk = [];

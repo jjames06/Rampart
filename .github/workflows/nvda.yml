@@ -2,7 +2,7 @@
 # Product: Rampart: read-only public-surface hostname checker
 # Role: NVDA screen-reader tests of the real Rampart.exe. Publishes it exactly as ui-tests.yml does, installs the pinned Guidepup NVDA bundle (NVDA 2026.3.2), refuses to start NVDA unless every program in the bundle is validly signed by NV Access Limited, then checks what NVDA says for the permission boxes, Check this hostname, the results list, the live regions and the Tab order.
 # Called by: GitHub Actions: nightly, by hand (workflow_dispatch), and ready (not draft) pull requests that change the window code, the Core messages it speaks, the build settings or these tests.
-# Calls: actions/checkout, actions/setup-dotnet, actions/setup-node, dotnet publish, npm ci, npx @guidepup/setup install, tests/nvda/scripts/verify-nvda-bundle.ps1, npm test in tests/nvda, actions/upload-artifact.
+# Calls: actions/checkout, actions/setup-dotnet, actions/setup-node, dotnet publish, dotnet build tests/nvda/uia-reader, npm ci, npx @guidepup/setup install, tests/nvda/scripts/verify-nvda-bundle.ps1, npm test in tests/nvda, actions/upload-artifact.
 # Invariants: Throwaway GitHub runner only: NVDA's bundle opens Remote Access on port 6837 with a publicly known key, so it never runs on a person's PC, and the runner is discarded after the job. Read-only token, not kept in the checkout. No test reaches the Internet (same hosts-file rule as ui-tests.yml). Keep the publish flags in step with tools/publish.ps1.
 # Sisters: ui-tests.yml (FlaUI and Axe.Windows), ci.yml, codeql.yml, release-build.yml, commit-policy.yml.
 # Map: docs/CODEMAP.md
@@ -70,6 +70,13 @@ jobs:
           Rename-Item ui-exe/SiteCheck.App.exe Rampart.exe
           $v = (Get-Item $env:RAMPART_EXE).VersionInfo
           "Testing $env:RAMPART_EXE, FileVersion $($v.FileVersion), $([math]::Round((Get-Item $env:RAMPART_EXE).Length/1MB,1)) MB"
+      - name: Build the read-only UI Automation reader the tests use for safety checks and event counts
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          dotnet build tests/nvda/uia-reader/UiaReader.csproj -c Release -o uia-reader-bin --nologo
+          if ($LASTEXITCODE -ne 0) { throw "Building tests/nvda/uia-reader failed. See the build output above." }
+          "RAMPART_UIA_READER=$PWD\uia-reader-bin\UiaReader.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Map the private test name in this runner's hosts file (no lookup leaves the runner)
         shell: pwsh
         timeout-minutes: 2

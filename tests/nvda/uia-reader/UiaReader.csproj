@@ -1,0 +1,21 @@
+<!--
+  CODEMAP FILE: tests/nvda/uia-reader/UiaReader.csproj
+  Product: Rampart (oli-site-check), read-only public-surface hostname checker
+  Role: Small read-only UI Automation reader for the NVDA tests (tests/nvda). Built by nvda.yml; not part of SiteCheck.sln and never shipped.
+  Called by: tests/nvda/lib/rampart.js.
+  Calls: FlaUI UIA3 (the same pinned version as tests/SiteCheck.UiTests).
+  Invariants: Read only. Never sends input and never changes a control.
+  Map: docs/CODEMAP.md
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+  </ItemGroup>
+</Project>
