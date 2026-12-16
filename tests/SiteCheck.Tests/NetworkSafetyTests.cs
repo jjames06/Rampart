@@ -19,6 +19,8 @@ public class FakeDns : DispatchProxy
 {
     public ConcurrentQueue<(string Name, QueryType Type)> Calls { get; } = new();
     public Func<string, QueryType, IReadOnlyList<DnsResourceRecord>> Answer { get; set; } = (_, _) => Array.Empty<DnsResourceRecord>();
+    /// <summary>The response code in the answer header: NoError unless a test sets SERVFAIL, NXDOMAIN and so on.</summary>
+    public Func<string, QueryType, DnsHeaderResponseCode> Code { get; set; } = (_, _) => DnsHeaderResponseCode.NoError;
 
     public static FakeDns Create(out IDnsQuery query)
     {
@@ -31,21 +33,23 @@ public class FakeDns : DispatchProxy
         if (method?.Name == "QueryAsync" && args is [string name, QueryType type, ..])
         {
             Calls.Enqueue((name, type));
-            return Task.FromResult(FakeResponse.Of(Answer(name, type)));
+            return Task.FromResult(FakeResponse.Of(Answer(name, type), Code(name, type)));
         }
         throw new InvalidOperationException("FakeDns does not answer " + method?.Name + ". Add it if Rampart now uses it.");
     }
 }
 
-/// <summary>A DNS answer with only the answer records set.</summary>
+/// <summary>A DNS answer with only the answer records and the response code set.</summary>
 public class FakeResponse : DispatchProxy
 {
     private IReadOnlyList<DnsResourceRecord> _answers = Array.Empty<DnsResourceRecord>();
+    private DnsHeaderResponseCode _code = DnsHeaderResponseCode.NoError;
 
-    public static IDnsQueryResponse Of(IReadOnlyList<DnsResourceRecord> answers)
+    public static IDnsQueryResponse Of(IReadOnlyList<DnsResourceRecord> answers, DnsHeaderResponseCode code = DnsHeaderResponseCode.NoError)
     {
         var r = Create<IDnsQueryResponse, FakeResponse>();
         ((FakeResponse)(object)r)._answers = answers;
+        ((FakeResponse)(object)r)._code = code;
         return r;
     }
 
@@ -53,8 +57,10 @@ public class FakeResponse : DispatchProxy
     {
         "get_Answers" => _answers,
         "get_AllRecords" => _answers,
-        "get_HasError" => false,
-        "get_ErrorMessage" => "",
+        "get_HasError" => _code != DnsHeaderResponseCode.NoError,
+        "get_ErrorMessage" => _code == DnsHeaderResponseCode.NoError ? "" : _code.ToString(),
+        // The low four bits of the header flags are the response code (RFC 1035 section 4.1.1).
+        "get_Header" => new DnsResponseHeader(1, (ushort)_code, 1, _answers.Count, 0, 0),
         _ => throw new InvalidOperationException("FakeResponse has no " + method?.Name + ". Add it if Rampart now reads it."),
     };
 }
@@ -111,11 +117,12 @@ public class NetworkSafetyTests
 
     private sealed record Run(CheckReport Report, Sent[] Requests, HttpClient[] Clients, (string Name, QueryType Type)[] Queries);
 
-    private static async Task<Run> CheckFakeSite(CheckScope scope)
+    private static async Task<Run> CheckFakeSite(CheckScope scope, Action<FakeDns>? setDns = null)
     {
         var log = new ConcurrentQueue<Sent>();
         var clients = new ConcurrentQueue<HttpClient>();
         var dns = FakeDns.Create(out var query);
+        setDns?.Invoke(dns);
         TestNetwork.Current.Value = new TestNetwork
         {
             Handler = (host, _, port) => new FakeSite(host, port, log),
@@ -359,6 +366,55 @@ public class NetworkSafetyTests
         finally
         {
             TestNetwork.Current.Value = null;
+        }
+    }
+
+    private static readonly string[] DnsChecks = { "SPF", "DMARC", "MX", "CAA", "DNSSEC" };
+
+    [Theory]
+    [InlineData("timeout")]
+    [InlineData("SERVFAIL")]
+    [InlineData("REFUSED")]
+    public async Task A_dns_lookup_that_did_not_complete_says_so_and_never_says_no_record(string how)
+    {
+        var run = await CheckFakeSite(CheckScope.AuthorizedAssessment, dns =>
+        {
+            if (how == "timeout")
+                dns.Answer = (_, _) => throw new DnsResponseException(DnsResponseCode.ConnectionTimeout, "No response from the DNS server.");
+            else
+                dns.Code = (_, _) => how == "SERVFAIL" ? DnsHeaderResponseCode.ServerFailure : DnsHeaderResponseCode.Refused;
+        });
+        foreach (var title in DnsChecks)
+        {
+            var f = run.Report.Findings.SingleOrDefault(x => x.Title == title);
+            Assert.True(f is not null, $"No {title} finding in the report.");
+            Assert.True(f!.State == FindingState.Incomplete,
+                $"After a DNS {how} the {title} finding is {f.State}: \"{f.Observation}\". A lookup that did not complete must be Incomplete, not Not found.");
+            Assert.Contains($"could not complete the DNS check for {title}", f.Observation);
+            Assert.Contains("not the same as no record", f.Observation);
+            Assert.Contains("run the check again", f.Observation);
+            Assert.DoesNotContain("was found", f.Observation);
+        }
+        // Only "Finish the check for ..." may follow; a step to publish or fix a record would rest on a lookup that never finished.
+        var wrongSteps = run.Report.NextSteps.Where(s => DnsChecks.Contains(s.Related, StringComparer.OrdinalIgnoreCase)
+            && !s.Title.StartsWith("Finish the check for ", StringComparison.Ordinal)).Select(s => s.Title).ToList();
+        Assert.True(wrongSteps.Count == 0, "A lookup that did not complete must not ask the owner to publish a record: " + string.Join(", ", wrongSteps));
+    }
+
+    [Theory]
+    [InlineData("empty")]
+    [InlineData("NXDOMAIN")]
+    public async Task An_empty_answer_or_a_name_that_does_not_exist_is_still_not_found(string how)
+    {
+        var run = await CheckFakeSite(CheckScope.AuthorizedAssessment, dns =>
+        {
+            if (how == "NXDOMAIN") dns.Code = (_, _) => DnsHeaderResponseCode.NotExistentDomain;
+        });
+        foreach (var title in DnsChecks)
+        {
+            var f = run.Report.Findings.Single(x => x.Title == title);
+            Assert.True(f.State == FindingState.NotFound, $"After a DNS {how} answer the {title} finding is {f.State}: \"{f.Observation}\". A completed lookup with no record is Not found.");
+            Assert.DoesNotContain("could not complete", f.Observation);
         }
     }
 }
