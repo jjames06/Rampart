@@ -96,4 +96,59 @@ public class AdvisoryOrderTests
         var hits = CveCatalog.Match(stack);
         Assert.Equal(AdvisoryDb.MaxHits, hits.Count);
     }
+
+    [Fact]
+    public void Every_version_pattern_runs_without_backtracking()
+    {
+        // TryCompile falls back to a backtracking pattern when one cannot run without backtracking. That fallback
+        // would be slow on a crafted homepage and must not happen silently: every catalogue pattern runs without it.
+        var all = AdvisoryDb.CompiledPatternOptions();
+        Assert.True(all.Count >= 100, $"Only {all.Count} version patterns were compiled.");
+        var backtracking = all.Where(p => (p.Options & RegexOptions.NonBacktracking) == 0).Select(p => p.Product + ": " + p.Pattern).ToList();
+        Assert.True(backtracking.Count == 0, "These version patterns fell back to backtracking:\n" + string.Join("\n", backtracking));
+    }
+
+    [Fact]
+    public void Version_detection_stops_between_products_when_the_check_is_cancelled()
+    {
+        AdvisoryDb.TestPatterns.Value = new List<(string, IReadOnlyList<Regex>)>
+        {
+            ("Planted A", new[] { new Regex("(aaa)") }),
+            ("Planted B", new[] { new Regex("(aaa)") }),
+        };
+        try
+        {
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+            Assert.Throws<OperationCanceledException>(() => AdvisoryDb.DetectFromHtml("aaa", new List<string>(), cts.Token));
+        }
+        finally
+        {
+            AdvisoryDb.TestPatterns.Value = null;
+        }
+    }
+
+    [Fact]
+    public void When_the_total_budget_runs_out_the_products_not_read_are_named_not_dropped()
+    {
+        AdvisoryDb.TestPatterns.Value = new List<(string, IReadOnlyList<Regex>)>
+        {
+            ("Planted A", new[] { new Regex("a(a)") }),
+            ("Planted B", new[] { new Regex("a(a)") }),
+            ("Planted C", new[] { new Regex("a(a)") }),
+        };
+        try
+        {
+            var notRead = new List<string>();
+            var hints = AdvisoryDb.DetectFromHtml("aa", notRead, CancellationToken.None, TimeSpan.Zero);
+            // The first product is always read; with no time left the other two are named as not read in time.
+            Assert.Equal(new[] { "Planted A" }, hints.Select(h => h.Product));
+            Assert.Equal(new[] { "Planted B", "Planted C" }, notRead);
+            Assert.Equal(TimeSpan.FromSeconds(10), AdvisoryDb.DetectionBudget);
+        }
+        finally
+        {
+            AdvisoryDb.TestPatterns.Value = null;
+        }
+    }
 }

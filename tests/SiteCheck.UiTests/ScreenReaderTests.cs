@@ -59,6 +59,24 @@ public class ScreenReaderTests
     });
 
     [Fact]
+    public void Every_button_a_screen_reader_can_reach_has_a_name() => RampartApp.Run(app =>
+    {
+        // NVDA's object navigation past the status line met three objects it read as just "button, unavailable"
+        // (NVDA run 49695316370). This lists every button UI Automation offers, with what it is, so the cause is named.
+        var buttons = app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.Button));
+        Assert.Contains(buttons, b => b.Properties.AutomationId.ValueOrDefault == "RunButton");
+        var unnamed = buttons.Where(b => string.IsNullOrWhiteSpace(b.Properties.Name.ValueOrDefault)).Select(b =>
+        {
+            var chain = new List<string>();
+            for (var p = b.Parent; p is not null && chain.Count < 4; p = p.Parent)
+                chain.Add($"{p.Properties.ClassName.ValueOrDefault}#{p.Properties.AutomationId.ValueOrDefault}({p.Properties.ControlType.ValueOrDefault})");
+            return $"class {b.Properties.ClassName.ValueOrDefault}, id \"{b.Properties.AutomationId.ValueOrDefault}\", enabled {b.Properties.IsEnabled.ValueOrDefault}, " +
+                $"offscreen {b.Properties.IsOffscreen.ValueOrDefault}, bounds {b.Properties.BoundingRectangle.ValueOrDefault}, inside {string.Join(" < ", chain)}";
+        }).ToList();
+        Assert.True(unnamed.Count == 0, $"{unnamed.Count} button(s) have no name for screen readers:\n" + string.Join("\n", unnamed));
+    });
+
+    [Fact]
     public void The_status_line_is_a_polite_live_region_named_with_its_text() => RampartApp.Run(app =>
     {
         var status = app.ById("StatusText");

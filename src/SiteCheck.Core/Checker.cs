@@ -159,7 +159,9 @@ public static class Checker
         var slowVersions = new List<string>();
         try
         {
-            stack = Fingerprint.FromPublicSurface(headers, page.Body, slowVersions);
+            // Off the caller's thread: in the Windows app this await would otherwise run the version patterns on the
+            // window's thread, which then could not repaint or respond while they run.
+            stack = await Task.Run(() => Fingerprint.FromPublicSurface(headers, page.Body, slowVersions, cancellationToken), cancellationToken);
             if (slowVersions.Count > 0) findings.Add(VersionTimeoutFinding(slowVersions));
         }
         catch (OperationCanceledException)
@@ -977,20 +979,32 @@ public static class Checker
         return text.Length > 0 && text[0] == '\uFEFF' ? text[1..] : text;
     }
 
-    private sealed record SpfResult(IReadOnlyList<string> Names, string? Record);
+    /// <summary>A DNS check: the names asked, the record found, or why a lookup did not complete (then Record is null
+    /// and the finding must say "could not complete", never "not found").</summary>
+    private sealed record SpfResult(IReadOnlyList<string> Names, string? Record, string? Failure = null);
 
     private static async Task<SpfResult> LookupSpfAsync(string hostname, CancellationToken ct)
     {
         var names = Hostname.SpfLookupNames(hostname);
+        string? failure = null;
         foreach (var name in names)
         {
             ct.ThrowIfCancellationRequested();
-            var txt = await QueryTxtAsync(name, ct);
-            var spf = txt.FirstOrDefault(r => r.StartsWith("v=spf1", StringComparison.OrdinalIgnoreCase));
+            var answer = await DnsTxt.AskTxtAsync(name, ct);
+            failure ??= answer.Failure is null ? null : name + ": " + answer.Failure;
+            var spf = answer.Records.FirstOrDefault(r => r.StartsWith("v=spf1", StringComparison.OrdinalIgnoreCase));
             if (spf != null) return new SpfResult(names, spf.Length > 240 ? spf[..240] : spf);
         }
-        return new SpfResult(names, null);
+        return new SpfResult(names, null, failure);
     }
+
+    /// <summary>The Incomplete finding for a DNS check whose lookup did not complete.</summary>
+    private static Finding DnsLookupIncomplete(string title, SpfResult result, string method) => new(
+        title,
+        FindingState.Incomplete,
+        $"We could not complete the DNS check for {title} ({result.Failure}). This is not the same as no record. Please run the check again.",
+        method,
+        $"A lookup that did not complete says nothing about whether {title} is published.");
 
     private static async Task<SpfResult> LookupDmarcAsync(string hostname, CancellationToken ct)
     {
@@ -998,9 +1012,10 @@ public static class Checker
             ? hostname[4..]
             : hostname;
         var name = "_dmarc." + apex;
-        var txt = await QueryTxtAsync(name, ct);
-        var rec = txt.FirstOrDefault(r => r.StartsWith("v=DMARC1", StringComparison.OrdinalIgnoreCase));
-        return new SpfResult(new[] { name }, rec is null ? null : rec.Length > 240 ? rec[..240] : rec);
+        var answer = await DnsTxt.AskTxtAsync(name, ct);
+        var rec = answer.Records.FirstOrDefault(r => r.StartsWith("v=DMARC1", StringComparison.OrdinalIgnoreCase));
+        return new SpfResult(new[] { name }, rec is null ? null : rec.Length > 240 ? rec[..240] : rec,
+            rec is null && answer.Failure is not null ? name + ": " + answer.Failure : null);
     }
 
     private static Task<IReadOnlyList<string>> QueryTxtAsync(string name, CancellationToken ct) =>
@@ -1144,13 +1159,15 @@ public static class Checker
     {
         var names = Hostname.SpfLookupNames(hostname);
         var found = new List<string>();
+        string? failure = null;
         foreach (var name in names)
         {
             ct.ThrowIfCancellationRequested();
-            var recs = await DnsTxt.QueryCaaAsync(name, ct);
-            if (recs.Count > 0) found.AddRange(recs.Take(4));
+            var answer = await DnsTxt.AskCaaAsync(name, ct);
+            failure ??= answer.Failure is null ? null : name + ": " + answer.Failure;
+            if (answer.Records.Count > 0) found.AddRange(answer.Records.Take(4));
         }
-        return new SpfResult(names, found.Count == 0 ? null : string.Join("; ", found.Take(8)));
+        return new SpfResult(names, found.Count == 0 ? null : string.Join("; ", found.Take(8)), found.Count == 0 ? failure : null);
     }
 
     private static async Task<SpfResult> LookupDkimAsync(string hostname, CancellationToken ct)
@@ -1302,11 +1319,17 @@ public static class Checker
     private static async Task<Finding> LookupDnssecAsync(string hostname, CancellationToken ct)
     {
         var apex = Hostname.Apex(hostname);
-        var dsTask = DnsTxt.QueryDsAsync(apex, ct);
-        var keyTask = DnsTxt.QueryDnsKeyAsync(apex, ct);
+        var dsTask = DnsTxt.AskDsAsync(apex, ct);
+        var keyTask = DnsTxt.AskDnsKeyAsync(apex, ct);
         await Task.WhenAll(dsTask, keyTask);
-        var ds = await dsTask;
-        var keys = await keyTask;
+        var dsAnswer = await dsTask;
+        var keyAnswer = await keyTask;
+        var ds = dsAnswer.Records;
+        var keys = keyAnswer.Records;
+        // "No DS" and "DNSKEY without DS" both need both answers; a DS record found is enough on its own.
+        if (ds.Count == 0 && (dsAnswer.Failure ?? keyAnswer.Failure) is { } failure)
+            return DnsLookupIncomplete("DNSSEC", new SpfResult(new[] { apex }, null, apex + ": " + failure),
+                "Asked the system resolver for DS and DNSKEY on the apex name.");
         if (ds.Count == 0 && keys.Count == 0)
         {
             return new Finding(
@@ -1336,6 +1359,8 @@ public static class Checker
 
     private static Finding CaaFinding(SpfResult caa)
     {
+        if (caa.Failure is not null)
+            return DnsLookupIncomplete("CAA", caa, "Asked the system resolver for CAA on the typed hostname.");
         if (caa.Record is null)
         {
             return new Finding(
@@ -1496,10 +1521,15 @@ public static class Checker
         new(
             "Advertised stack",
             FindingState.Incomplete,
-            "Rampart could not read the version of " + string.Join(", ", products) + " from the homepage in time (each version pattern has "
-                + AdvisoryDb.ExtractorTimeout.TotalSeconds + " seconds), so known advisories for " + (products.Count == 1 ? "it" : "them") + " are not shown.",
+            "Rampart could not read the version of " + NameSome(products) + " from the homepage in time (each version pattern has "
+                + AdvisoryDb.ExtractorTimeout.TotalSeconds + " seconds, and all of them together " + AdvisoryDb.DetectionBudget.TotalSeconds
+                + " seconds), so known advisories for " + (products.Count == 1 ? "it" : "them") + " are not shown.",
             "The rest of the advertised stack, and the rest of the report, still apply.",
             "Run the check again. A computer that is very busy can make this happen once; if it happens every time, the homepage may be unusually large.");
+
+    /// <summary>Up to five names, then how many more, so a long list stays readable.</summary>
+    private static string NameSome(IReadOnlyCollection<string> names) =>
+        names.Count <= 5 ? string.Join(", ", names) : string.Join(", ", names.Take(5)) + " and " + (names.Count - 5) + " more";
 
     private static Finding IncompleteFinding(string title) =>
         new(
@@ -1668,6 +1698,9 @@ public static class Checker
 
     private static Finding DmarcFinding(SpfResult dmarc)
     {
+        if (dmarc.Failure is not null)
+            return DnsLookupIncomplete("DMARC", dmarc,
+                "Requested TXT through the system DNS resolver (DnsClient) on _dmarc. plus the apex name. Only a parsed hostname is queried.");
         if (dmarc.Record is null)
         {
             return new Finding(
@@ -1690,6 +1723,9 @@ public static class Checker
 
     private static Finding SpfFinding(SpfResult spf)
     {
+        if (spf.Failure is not null)
+            return DnsLookupIncomplete("SPF", spf,
+                "Requested TXT through the system DNS resolver (DnsClient) on the hostname and, when the name starts with www, on the parent name. Only records that begin with v=spf1 are counted. Only parsed hostnames are queried.");
         if (spf.Record is null)
         {
             return new Finding(
@@ -1713,8 +1749,10 @@ public static class Checker
     private static async Task<SpfResult> LookupMxAsync(string hostname, CancellationToken ct)
     {
         var apex = Hostname.Apex(hostname);
-        var recs = await DnsTxt.QueryMxAsync(apex, ct);
-        return new SpfResult(new[] { apex }, recs.Count == 0 ? null : string.Join("; ", recs.Take(8)));
+        var answer = await DnsTxt.AskMxAsync(apex, ct);
+        var recs = answer.Records;
+        return new SpfResult(new[] { apex }, recs.Count == 0 ? null : string.Join("; ", recs.Take(8)),
+            recs.Count == 0 && answer.Failure is not null ? apex + ": " + answer.Failure : null);
     }
 
     private static async Task<SpfResult> LookupNsAsync(string hostname, CancellationToken ct)
@@ -1726,6 +1764,8 @@ public static class Checker
 
     private static Finding MxFinding(SpfResult mx)
     {
+        if (mx.Failure is not null)
+            return DnsLookupIncomplete("MX", mx, "Asked the system resolver for MX on the apex name.");
         if (mx.Record is null)
         {
             return new Finding(

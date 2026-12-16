@@ -33,8 +33,10 @@ const heardFor = [];
 const found = new Set();
 /** Set when the results-list check finished, so the known-problems check never mistakes a check that did not run for a fix. */
 let listProbeRan = false;
-/** NVDA names the role last: "<name>, list" or just "list". */
-const isListPhrase = (p) => /(^|, )list$/i.test(p.trim());
+/** NVDA names the role last: "<name>, list", "<name> list" or just "list". */
+const isListPhrase = (p) => /\blist$/i.test(p.trim());
+/** A button NVDA reads with no name: "button" or "button, unavailable". */
+const isBareButton = (p) => /^button(, unavailable)?$/i.test(p.trim());
 /** A list NVDA reads with no name at all. */
 const isBareList = (p) => /^list$/i.test(p.trim());
 /** The status line's words at start. In Rampart's window it is the object just before the results list. */
@@ -199,11 +201,16 @@ test("before any check, object navigation goes past the status line without meet
     if (said.some((p) => p.includes(STATUS_AT_START))) statusAt = walk.length - 1;
     else if (said.length === 0) break;
   }
+  // Past the status line to the end of the window: up to 12 objects, stopping when NVDA says nothing new
+  // (the last object repeats, or nothing is said).
   const after = [];
   if (statusAt >= 0) {
-    for (let i = 0; i < 3; i++) {
+    let last = "";
+    for (let i = 0; i < 12; i++) {
       const said = await step("moveToNextObject", "next object after the status line");
-      if (said.length === 0) break;
+      const text = said.join(" / ");
+      if (said.length === 0 || text === last) break;
+      last = text;
       after.push(...said);
     }
   }
@@ -215,6 +222,7 @@ test("before any check, object navigation goes past the status line without meet
     "NVDA said nothing for the objects after Rampart's status line, so this check cannot tell whether a list is there. NVDA may have gone quiet.");
   if (after.some(isBareList)) found.add("results list | NVDA says 'list' with no name");
   else if (after.some(isListPhrase)) found.add("results list | NVDA reaches an empty findings list before any check");
+  if (after.some(isBareButton)) found.add("window | NVDA meets a button with no name after the status line");
   listProbeRan = true;
 });
 

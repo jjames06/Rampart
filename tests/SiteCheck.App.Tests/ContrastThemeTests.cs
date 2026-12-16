@@ -8,6 +8,7 @@
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
@@ -356,6 +357,90 @@ public class ContrastThemeTests
                 w.Close();
             }
         });
+    }
+
+    [Fact]
+    public void In_a_contrast_theme_the_open_finding_sections_draw_window_text_on_the_window_colour()
+    {
+        // The Linux and macOS copies once drew these panels with a fixed dark fill. Here every Details, When to do
+        // this and How to fix this section of every card is opened, and each text in it must be WindowText on Window.
+        Ui.Run(() =>
+        {
+            var res = Ui.Resources;
+            var w = BuildWindowWithEveryPart();
+            try
+            {
+                ContrastTheme.Apply(res, true);
+                var expanders = Below<Expander>(w).ToList();
+                Assert.True(expanders.Count >= 9, $"Only {expanders.Count} finding sections were built; expected three on each of three cards.");
+                foreach (var e in expanders) e.IsExpanded = true;
+                var content = (FrameworkElement)w.Content;
+                for (var pass = 0; pass < 3; pass++)
+                {
+                    content.Measure(new Size(1280, 9000));
+                    content.Arrange(new Rect(0, 0, 1280, 9000));
+                    content.UpdateLayout();
+                    Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
+                }
+                var wrong = new List<string>();
+                var seen = new List<string>();
+                foreach (var e in expanders)
+                {
+                    Assert.True(e.Content is DependencyObject, $"{AutomationProperties.GetName(e)} has no content.");
+                    foreach (var t in Below<TextBlock>((DependencyObject)e.Content).Where(t => !InsideButton(t, e)))
+                    {
+                        seen.Add(t.Text);
+                        var fg = (t.Foreground as SolidColorBrush)?.Color;
+                        var bg = ColourBehind(t);
+                        if (fg != SystemColors.WindowTextColor || bg != SystemColors.WindowColor)
+                            wrong.Add($"{AutomationProperties.GetName(e)}: \"{t.Text}\" is {(fg is { } f ? Hex(f) : "not a plain colour")} on {(bg is { } b ? Hex(b) : "nothing")}");
+                    }
+                }
+                // The Details text ("How.", "Limits.") is only drawn once the section is open: prove it was checked.
+                foreach (var text in new[] { "How.", "Limits.", "Now.", "Never.", "Add this line." }) Assert.Contains(text, seen);
+                Assert.True(wrong.Count == 0, "Open finding sections that are not WindowText on Window in a contrast theme:\n" + string.Join("\n", wrong.Distinct()));
+            }
+            finally
+            {
+                ContrastTheme.Apply(res, false);
+                w.Close();
+            }
+        });
+    }
+
+    private static IEnumerable<T> Below<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T t) yield return t;
+            foreach (var d in Below<T>(child)) yield return d;
+        }
+    }
+
+    private static bool InsideButton(DependencyObject d, DependencyObject stop)
+    {
+        for (var p = VisualTreeHelper.GetParent(d); p is not null && p != stop; p = VisualTreeHelper.GetParent(p))
+            if (p is ButtonBase) return true;
+        return false;
+    }
+
+    /// <summary>The first solid, visible background behind an element, walking up the visual tree.</summary>
+    private static Color? ColourBehind(DependencyObject d)
+    {
+        for (var p = VisualTreeHelper.GetParent(d); p is not null; p = VisualTreeHelper.GetParent(p))
+        {
+            var brush = p switch
+            {
+                Border b => b.Background,
+                Panel panel => panel.Background,
+                Control c => c.Background,
+                _ => null,
+            };
+            if (brush is SolidColorBrush s && s.Color.A > 0) return s.Color;
+            if (brush is not null && brush is not SolidColorBrush) return null;
+        }
+        return null;
     }
 
     private static HashSet<string> Texts(DependencyObject root)

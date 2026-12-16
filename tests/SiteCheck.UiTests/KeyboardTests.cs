@@ -159,10 +159,13 @@ public class KeyboardTests
         app.Press(VirtualKeyShort.TAB);
         RampartApp.WaitUntil(() => app.FocusedId() == "PermissionBox",
             () => $"Tab from the scope choices should go to the first permission box, but focus is on {app.FocusedId()}. Check KeyboardNavigation.TabNavigation=\"Once\" on ScopeGroup.");
-        // Coming back with Shift+Tab lands on the group's last focused choice, as WPF's Once mode does.
+        // Coming back with Shift+Tab lands on the chosen scope (the authorized assessment), as in a radio group,
+        // not on the standard scope the Up arrow last visited.
         app.ShiftTab();
-        RampartApp.WaitUntil(() => app.FocusedId() == "StandardScope",
-            () => $"Shift+Tab from the first permission box should land on the scope choice that had focus last (the standard scope), but focus is on {app.FocusedId()}.");
+        RampartApp.WaitUntil(() => app.FocusedId() == "AssessmentScope",
+            () => $"Shift+Tab from the first permission box should land on the chosen scope choice (the authorized assessment), but focus is on {app.FocusedId()}. Check ScopeGroup_PreviewGotKeyboardFocus in src/SiteCheck.App/MainWindow.xaml.cs.");
+        Assert.Equal("AssessmentScope", app.SettledFocus());
+        Assert.True(assessment.IsChecked == true, "Entering the group with Shift+Tab changed the scope choice.");
     });
 
     private static FlaUI.Core.AutomationElements.RadioButton ById(RampartApp app, string id) => app.ById(id).AsRadioButton();

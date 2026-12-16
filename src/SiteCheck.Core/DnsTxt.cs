@@ -1,6 +1,6 @@
 // CODEMAP FILE: src/SiteCheck.Core/DnsTxt.cs
 // Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
-// Role: SPF, DMARC, MX, NS, CAA, DNSSEC DS/RRSIG via DnsClient (UDP/TCP 53 to public resolvers).
+// Role: SPF, DMARC, MX, NS, CAA, DNSSEC DS/DNSKEY via DnsClient (UDP/TCP 53 to public resolvers). Each Ask method says whether the lookup completed, so a timeout or SERVFAIL is never reported as "no record".
 // Called by: Checker parallel with HTTPS.
 // Calls: DnsClient NuGet (Apache-2.0).
 // Invariants: Authorized scope may add extra RFC records. Do not AXFR. CAA how-to on kits is letsencrypt.org + pki.goog.
@@ -31,128 +31,89 @@ public static class DnsTxt
     /// <summary>The real client, or a test fake (TestNetwork) while one is set.</summary>
     private static IDnsQuery Lookup => TestNetwork.Current.Value is { } fake ? fake.DnsOrRefuse() : Client;
 
-    public static async Task<IReadOnlyList<string>> QueryAsync(string name, CancellationToken cancellationToken)
+    /// <summary>
+    /// What a DNS question returned: the records, or a plain reason the lookup did not complete (no answer in time,
+    /// SERVFAIL, REFUSED or another error). An empty answer and NXDOMAIN are completed lookups with no records, so a
+    /// report may say "not found" only when <see cref="Failure"/> is null.
+    /// </summary>
+    public sealed record DnsAnswer(IReadOnlyList<string> Records, string? Failure)
     {
-        if (!Hostname.IsSafeDnsName(name)) return Array.Empty<string>();
-        try
-        {
-            var result = await Lookup.QueryAsync(name, QueryType.TXT, cancellationToken: cancellationToken);
-            return result.Answers.TxtRecords()
-                .Select(r => string.Concat(r.Text))
-                .Where(s => !string.IsNullOrWhiteSpace(s))
-                .ToArray();
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(ex);
-            return Array.Empty<string>();
-        }
+        public bool Completed => Failure is null;
     }
 
-    public static async Task<IReadOnlyList<string>> QueryMxAsync(string name, CancellationToken cancellationToken)
-    {
-        if (!Hostname.IsSafeDnsName(name)) return Array.Empty<string>();
-        try
-        {
-            var result = await Lookup.QueryAsync(name, QueryType.MX, cancellationToken: cancellationToken);
-            return result.Answers.MxRecords()
-                .OrderBy(r => r.Preference)
-                .Select(r => $"{r.Preference} {r.Exchange}")
-                .ToArray();
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(ex);
-            return Array.Empty<string>();
-        }
-    }
+    public static async Task<IReadOnlyList<string>> QueryAsync(string name, CancellationToken cancellationToken) =>
+        (await AskTxtAsync(name, cancellationToken)).Records;
 
-    public static async Task<IReadOnlyList<string>> QueryDsAsync(string name, CancellationToken cancellationToken)
-    {
-        if (!Hostname.IsSafeDnsName(name)) return Array.Empty<string>();
-        try
-        {
-            var result = await Lookup.QueryAsync(name, QueryType.DS, cancellationToken: cancellationToken);
-            return result.Answers
-                .Select(a => a.ToString())
-                .Where(s => !string.IsNullOrWhiteSpace(s))
-                .ToArray();
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(ex);
-            return Array.Empty<string>();
-        }
-    }
+    public static async Task<IReadOnlyList<string>> QueryMxAsync(string name, CancellationToken cancellationToken) =>
+        (await AskMxAsync(name, cancellationToken)).Records;
 
-    public static async Task<IReadOnlyList<string>> QueryNsAsync(string name, CancellationToken cancellationToken)
-    {
-        if (!Hostname.IsSafeDnsName(name)) return Array.Empty<string>();
-        try
-        {
-            var result = await Lookup.QueryAsync(name, QueryType.NS, cancellationToken: cancellationToken);
-            return result.Answers.NsRecords()
-                .Select(r => r.NSDName.ToString().TrimEnd('.'))
-                .Where(s => !string.IsNullOrWhiteSpace(s))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(ex);
-            return Array.Empty<string>();
-        }
-    }
+    public static async Task<IReadOnlyList<string>> QueryDsAsync(string name, CancellationToken cancellationToken) =>
+        (await AskDsAsync(name, cancellationToken)).Records;
 
-    public static async Task<IReadOnlyList<string>> QueryDnsKeyAsync(string name, CancellationToken cancellationToken)
-    {
-        if (!Hostname.IsSafeDnsName(name)) return Array.Empty<string>();
-        try
-        {
-            var result = await Lookup.QueryAsync(name, QueryType.DNSKEY, cancellationToken: cancellationToken);
-            return result.Answers
-                .Select(a => a.ToString())
-                .Where(s => !string.IsNullOrWhiteSpace(s))
-                .ToArray();
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(ex);
-            return Array.Empty<string>();
-        }
-    }
+    public static async Task<IReadOnlyList<string>> QueryNsAsync(string name, CancellationToken cancellationToken) =>
+        (await AskNsAsync(name, cancellationToken)).Records;
 
-    public static async Task<IReadOnlyList<string>> QueryCaaAsync(string name, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<string>> QueryDnsKeyAsync(string name, CancellationToken cancellationToken) =>
+        (await AskDnsKeyAsync(name, cancellationToken)).Records;
+
+    public static async Task<IReadOnlyList<string>> QueryCaaAsync(string name, CancellationToken cancellationToken) =>
+        (await AskCaaAsync(name, cancellationToken)).Records;
+
+    public static Task<DnsAnswer> AskTxtAsync(string name, CancellationToken cancellationToken) =>
+        AskAsync(name, QueryType.TXT, r => r.Answers.TxtRecords()
+            .Select(t => string.Concat(t.Text))
+            .Where(t => !string.IsNullOrWhiteSpace(t)), cancellationToken);
+
+    public static Task<DnsAnswer> AskMxAsync(string name, CancellationToken cancellationToken) =>
+        AskAsync(name, QueryType.MX, r => r.Answers.MxRecords()
+            .OrderBy(m => m.Preference)
+            .Select(m => $"{m.Preference} {m.Exchange}"), cancellationToken);
+
+    public static Task<DnsAnswer> AskDsAsync(string name, CancellationToken cancellationToken) =>
+        AskAsync(name, QueryType.DS, r => r.Answers
+            .Select(a => a.ToString())
+            .Where(t => !string.IsNullOrWhiteSpace(t)), cancellationToken);
+
+    public static Task<DnsAnswer> AskNsAsync(string name, CancellationToken cancellationToken) =>
+        AskAsync(name, QueryType.NS, r => r.Answers.NsRecords()
+            .Select(n => n.NSDName.ToString().TrimEnd('.'))
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(t => t, StringComparer.OrdinalIgnoreCase), cancellationToken);
+
+    public static Task<DnsAnswer> AskDnsKeyAsync(string name, CancellationToken cancellationToken) =>
+        AskAsync(name, QueryType.DNSKEY, r => r.Answers
+            .Select(a => a.ToString())
+            .Where(t => !string.IsNullOrWhiteSpace(t)), cancellationToken);
+
+    public static Task<DnsAnswer> AskCaaAsync(string name, CancellationToken cancellationToken) =>
+        AskAsync(name, QueryType.CAA, r => r.Answers
+            .Select(a => a.ToString())
+            .Where(t => !string.IsNullOrWhiteSpace(t) && t.Contains("CAA", StringComparison.OrdinalIgnoreCase)), cancellationToken);
+
+    private static async Task<DnsAnswer> AskAsync(
+        string name, QueryType type, Func<IDnsQueryResponse, IEnumerable<string>> read, CancellationToken cancellationToken)
     {
-        if (!Hostname.IsSafeDnsName(name)) return Array.Empty<string>();
+        // An unsafe name is never sent. It is not a failed lookup either: the names come from a parsed hostname.
+        if (!Hostname.IsSafeDnsName(name)) return new DnsAnswer(Array.Empty<string>(), null);
         try
         {
-            var result = await Lookup.QueryAsync(name, QueryType.CAA, cancellationToken: cancellationToken);
-            return result.Answers
-                .Select(a => a.ToString())
-                .Where(s => !string.IsNullOrWhiteSpace(s) && s.Contains("CAA", StringComparison.OrdinalIgnoreCase))
-                .ToArray();
+            var result = await Lookup.QueryAsync(name, type, cancellationToken: cancellationToken);
+            if (result.HasError)
+            {
+                var code = result.Header.ResponseCode;
+                // NXDOMAIN is an answer: the name does not exist, so it has no records.
+                if (code == DnsHeaderResponseCode.NotExistentDomain) return new DnsAnswer(Array.Empty<string>(), null);
+                var why = code switch
+                {
+                    DnsHeaderResponseCode.ServerFailure => "the DNS server reported a failure (SERVFAIL)",
+                    DnsHeaderResponseCode.Refused => "the DNS server refused the question (REFUSED)",
+                    _ => "the DNS server answered with an error (" + code + ")",
+                };
+                TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(new DnsResponseException((DnsResponseCode)(int)code, why));
+                return new DnsAnswer(Array.Empty<string>(), why);
+            }
+            return new DnsAnswer(read(result).ToArray(), null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -161,7 +122,10 @@ public static class DnsTxt
         catch (Exception ex)
         {
             TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(ex);
-            return Array.Empty<string>();
+            var why = ex is TimeoutException or OperationCanceledException || ex is DnsResponseException { Code: DnsResponseCode.ConnectionTimeout }
+                ? "the DNS server did not answer in time"
+                : "the DNS lookup failed (" + ex.GetType().Name + ")";
+            return new DnsAnswer(Array.Empty<string>(), why);
         }
     }
 }

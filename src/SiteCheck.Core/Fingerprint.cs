@@ -38,7 +38,8 @@ public static class Fingerprint
     public static IReadOnlyList<StackHint> FromPublicSurface(
         IReadOnlyDictionary<string, string> headers,
         string? html,
-        ICollection<string>? timedOut)
+        ICollection<string>? timedOut,
+        CancellationToken cancellationToken = default)
     {
         var hints = new List<StackHint>();
         AddHeaderProduct(hints, headers, "X-Powered-By");
@@ -63,7 +64,7 @@ public static class Fingerprint
             foreach (Match m in Generator.Matches(html)) AddGenerator(hints, m.Groups[1].Value);
             foreach (Match m in GeneratorAlt.Matches(html)) AddGenerator(hints, m.Groups[1].Value);
             AddHtmlStack(hints, html);
-            hints.AddRange(AdvisoryDb.DetectFromHtml(html, timedOut));
+            hints.AddRange(AdvisoryDb.DetectFromHtml(html, timedOut, cancellationToken));
         }
 
         return hints

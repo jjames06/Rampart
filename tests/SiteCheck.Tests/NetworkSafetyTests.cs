@@ -207,6 +207,34 @@ public class NetworkSafetyTests
         Assert.False(h.AllowAutoRedirect);
         Assert.False(h.UseProxy);
         Assert.Equal(Host, h.SslOptions.TargetHost);
+        Assert.Equal(DecompressionMethods.All, h.AutomaticDecompression);
+        // Rampart reports on the certificate itself (CertificateFinding), so the connection accepts any certificate
+        // and the report, not the handshake, says what is wrong with it.
+        Assert.NotNull(h.SslOptions.RemoteCertificateValidationCallback);
+        Assert.True(h.SslOptions.RemoteCertificateValidationCallback!(this, null, null, System.Net.Security.SslPolicyErrors.RemoteCertificateNameMismatch));
+        Assert.NotNull(h.ConnectCallback);
+    }
+
+    [Fact]
+    public async Task The_direct_connection_checks_the_pinned_address_before_it_connects()
+    {
+        // A listener on this PC's loopback address. The handler is pinned to it; the address guard must refuse it
+        // before any socket opens, whatever the request asked for (the connection context is not used at all).
+        var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            using var h = Checker.PinnedHandler(Host, IPAddress.Loopback, port);
+            var ex = await Assert.ThrowsAsync<CheckException>(async () => await h.ConnectCallback!(null!, CancellationToken.None));
+            Assert.Equal(PrivateIp.RefusedMessage, ex.Message);
+            await Task.Delay(200);
+            Assert.False(listener.Pending(), "The direct connection opened a socket to a refused (loopback) address before checking it.");
+        }
+        finally
+        {
+            listener.Stop();
+        }
     }
 
     [Fact]

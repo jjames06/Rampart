@@ -63,13 +63,37 @@ public static class AdvisoryDb
     /// The versions the homepage names. A product whose pattern runs out of time is added to <paramref name="timedOut"/>
     /// and the other products are still read; with no list given, the timeout is thrown.
     /// </summary>
-    public static IReadOnlyList<StackHint> DetectFromHtml(string html, ICollection<string>? timedOut)
+    public static IReadOnlyList<StackHint> DetectFromHtml(string html, ICollection<string>? timedOut) =>
+        DetectFromHtml(html, timedOut, CancellationToken.None);
+
+    /// <summary>
+    /// The time all version patterns together may take on one homepage. Each pattern also has
+    /// <see cref="ExtractorTimeout"/>; this stops a page that is slow for many patterns from holding the check for minutes.
+    /// </summary>
+    internal static readonly TimeSpan DetectionBudget = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// As above, and stops between products when <paramref name="cancellationToken"/> is cancelled. With a
+    /// <paramref name="timedOut"/> list, the products not read once <paramref name="budget"/> (default
+    /// <see cref="DetectionBudget"/>) has run out are added to it too, so the report says they were not read.
+    /// </summary>
+    public static IReadOnlyList<StackHint> DetectFromHtml(string html, ICollection<string>? timedOut, CancellationToken cancellationToken, TimeSpan? budget = null)
     {
         if (string.IsNullOrEmpty(html)) return Array.Empty<StackHint>();
         var hints = new List<StackHint>();
         var products = TestPatterns.Value ?? Compiled.Value.Select(p => (p.Name, (IReadOnlyList<Regex>)p.Extractors)).ToList();
+        var limit = budget ?? DetectionBudget;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var read = 0;
         foreach (var product in products)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (timedOut is not null && read > 0 && clock.Elapsed > limit)
+            {
+                timedOut.Add(product.Name);
+                continue;
+            }
+            read++;
             string? version;
             try { version = FirstVersion(product.Extractors, html); }
             catch (RegexMatchTimeoutException) when (timedOut is not null)
@@ -121,6 +145,10 @@ public static class AdvisoryDb
     /// Builds the product list again, not from the cached copy, so a test can check it whatever ran before it (the
     /// cached build is covered only by the first test that happens to use it).
     /// </summary>
+    /// <summary>The options of every compiled version pattern, so a test can prove none fell back to backtracking.</summary>
+    internal static IReadOnlyList<(string Product, string Pattern, RegexOptions Options)> CompiledPatternOptions() =>
+        Compiled.Value.SelectMany(p => p.Extractors.Select(x => (p.Name, x.ToString(), x.Options))).ToList();
+
     internal static (int Products, int Extractors, int Advisories, string? JqueryVersionRead) CompileAgain(string sampleHtml)
     {
         var list = Compile();
