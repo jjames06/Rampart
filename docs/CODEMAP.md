@@ -57,7 +57,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `src/SiteCheck.App/MainWindow.xaml.cs` | Windows WPF shell for Rampart.exe. Consent → Checker.RunAsync → FindingGuide → ReportProtect on save. |
 | `src/SiteCheck.App/DarkTitleBar.cs` | Asks Windows for a dark title bar (and the navy caption colour on Windows 11) so the frame matches the dark app. Cosmetic, best effort. In a Windows contrast theme it hands the title bar back to Windows. |
 | `src/SiteCheck.App/ResponsiveCardPanel.cs` | Wrap panel for finding cards so the window reflows instead of a single tall stack. |
-| `src/SiteCheck.App/ScrollBarNames.cs` | Names the arrow and page buttons in every WPF scroll bar ("Line up", "Page down" and so on, as Windows names its own), so a screen reader does not meet them as just "button, unavailable". One class handler, registered by MainWindow. Names only. |
+| `src/SiteCheck.App/ScrollBarNames.cs` | Names the arrow and page buttons in every WPF scroll bar ("Line up", "Page down" and so on, as Windows names its own), so a screen reader does not meet them as just "button, unavailable". A class handler names each button as it loads, and each window is walked again once drawn. Names only. |
 | `src/SiteCheck.App/SiteCheck.App.csproj` | WinExe net10.0-windows WPF. Version properties pinned 1.9.5. Embeds LICENSE and lawful-use.md. ApplicationManifest + icon. |
 | `src/SiteCheck.App/app.manifest` | Win32 application manifest (dpiAwareness, requestedExecutionLevel asinvoker). Rampart does not require admin. |
 | `src/SiteCheck.Core/Advice.cs` | Decide which findings get a NextStep. Incomplete HTTPS does not invent header chores. Wording follows advertised stack (Next.js, WordPress, Vercel, Cloudflare). |

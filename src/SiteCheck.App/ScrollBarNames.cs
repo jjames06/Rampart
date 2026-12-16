@@ -1,7 +1,7 @@
 // CODEMAP FILE: src/SiteCheck.App/ScrollBarNames.cs
 // Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Names the arrow and page buttons inside every WPF scroll bar ("Line up", "Page down" and so on, the names Windows gives its own scroll bar buttons), so a screen reader does not meet them as just "button, unavailable".
-// Called by: MainWindow's static constructor (one class handler for every ScrollBar in the app, including the text windows).
+// Called by: MainWindow (a class handler for every RepeatButton as it loads, and a walk of each window once its content is drawn: the main window and the text windows).
 // Calls: WPF only.
 // Invariants: Names only. It never changes what a button does, whether it is enabled, or the scroll bar's look. A part it does not recognise is left as it is.
 // Map: docs/CODEMAP.md. Read that file first for the run/load graph.
@@ -30,48 +30,38 @@ internal static class ScrollBarNames
         [ScrollBar.PageRightCommand.Name] = "Page right",
     };
 
-    /// <summary>Names the parts of every scroll bar as it loads. Safe to call more than once.</summary>
+    /// <summary>Names each scroll bar button as it loads. Safe to call more than once.</summary>
     internal static void Register()
     {
         if (_registered) return;
         _registered = true;
-        EventManager.RegisterClassHandler(typeof(ScrollBar), FrameworkElement.LoadedEvent,
-            new RoutedEventHandler((sender, _) => { if (sender is ScrollBar bar) NameParts(bar); }));
+        EventManager.RegisterClassHandler(typeof(RepeatButton), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((sender, _) => { if (sender is RepeatButton b) Name(b); }));
     }
 
-    /// <summary>Gives each unnamed arrow and page button in <paramref name="bar"/> its name; returns how many it named.</summary>
-    internal static int NameParts(ScrollBar bar)
+    /// <summary>Names every unnamed scroll bar button under <paramref name="root"/>; returns how many it named.</summary>
+    internal static int NameAll(DependencyObject root) => RepeatButtons(root).Count(Name);
+
+    /// <summary>Gives one scroll bar button its name, if it has none. True when it named it.</summary>
+    internal static bool Name(RepeatButton button)
     {
-        bar.ApplyTemplate();
-        var named = 0;
-        foreach (var button in RepeatButtons(bar))
-        {
-            if (button.Command is not RoutedCommand command || !Names.TryGetValue(command.Name, out var name)) continue;
-            if (!string.IsNullOrEmpty(AutomationProperties.GetName(button))) continue;
-            AutomationProperties.SetName(button, name);
-            named++;
-        }
-        return named;
+        if (button.Command is not RoutedCommand command || !Names.TryGetValue(command.Name, out var name)) return false;
+        if (!string.IsNullOrEmpty(AutomationProperties.GetName(button))) return false;
+        AutomationProperties.SetName(button, name);
+        return true;
     }
 
-    /// <summary>For a test message: every repeat button found and its command.</summary>
-    internal static string Describe(ScrollBar bar) =>
-        $"{VisualTreeHelper.GetChildrenCount(bar)} child(ren); " + string.Join("; ", RepeatButtons(bar).Select(b =>
+    /// <summary>For a test message: every repeat button found, its command and its name.</summary>
+    internal static string Describe(DependencyObject root) =>
+        string.Join("; ", RepeatButtons(root).Select(b =>
             $"{b.Name} command {(b.Command as RoutedCommand)?.Name ?? b.Command?.GetType().Name ?? "none"} name \"{AutomationProperties.GetName(b)}\""));
 
-    private static IEnumerable<RepeatButton> RepeatButtons(DependencyObject root)
+    internal static IEnumerable<RepeatButton> RepeatButtons(DependencyObject root)
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         {
             var child = VisualTreeHelper.GetChild(root, i);
             if (child is RepeatButton r) yield return r;
-            if (child is Track track)
-            {
-                // The page buttons belong to the Track; they are its children only once it has been laid out.
-                if (track.DecreaseRepeatButton is { } down) yield return down;
-                if (track.IncreaseRepeatButton is { } up) yield return up;
-                continue;
-            }
             foreach (var d in RepeatButtons(child)) yield return d;
         }
     }

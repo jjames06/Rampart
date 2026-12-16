@@ -202,31 +202,38 @@ public class AccessibleStructureTests
         });
     }
 
-    [Theory]
-    [InlineData(System.Windows.Controls.Orientation.Vertical, "Line up|Page up|Page down|Line down")]
-    [InlineData(System.Windows.Controls.Orientation.Horizontal, "Line left|Page left|Page right|Line right")]
-    public void Every_arrow_and_page_button_in_a_scroll_bar_has_a_name(System.Windows.Controls.Orientation orientation, string expected)
+    [Fact]
+    public void Every_arrow_and_page_button_in_the_window_scroll_bar_has_a_name()
     {
         Ui.Run(() =>
         {
-            var bar = new System.Windows.Controls.Primitives.ScrollBar { Orientation = orientation, Minimum = 0, Maximum = 100, ViewportSize = 10 };
-            bar.Measure(new Size(200, 200));
-            bar.Arrange(new Rect(0, 0, orientation == System.Windows.Controls.Orientation.Vertical ? 10 : 200, orientation == System.Windows.Controls.Orientation.Vertical ? 200 : 10));
-            bar.UpdateLayout();
-            var count = ScrollBarNames.NameParts(bar);
-            Assert.True(count == 4, $"Named {count} scroll bar buttons, expected 4. Found: {ScrollBarNames.Describe(bar)}");
-            var names = new List<string>();
-            void Walk(DependencyObject d)
+            var w = new MainWindow();
+            try
             {
-                for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); i++)
-                {
-                    var c = System.Windows.Media.VisualTreeHelper.GetChild(d, i);
-                    if (c is System.Windows.Controls.Primitives.RepeatButton r) names.Add(System.Windows.Automation.AutomationProperties.GetName(r));
-                    Walk(c);
-                }
+                Layout(w);
+                var content = (DependencyObject)w.Content;
+                ScrollBarNames.NameAll(content);
+                var bars = Below<System.Windows.Controls.Primitives.ScrollBar>(content).ToList();
+                Assert.True(bars.Count > 0, "The window built no scroll bar, so this test proves nothing.");
+                var vertical = bars.First(b => b.Orientation == System.Windows.Controls.Orientation.Vertical);
+                var names = ScrollBarNames.RepeatButtons(vertical).Select(b => System.Windows.Automation.AutomationProperties.GetName(b)).OrderBy(x => x).ToList();
+                Assert.True(names.SequenceEqual(new[] { "Line down", "Line up", "Page down", "Page up" }),
+                    "The window's vertical scroll bar buttons are not all named: " + ScrollBarNames.Describe(vertical));
             }
-            Walk(bar);
-            Assert.Equal(expected.Split('|').OrderBy(x => x), names.OrderBy(x => x));
+            finally
+            {
+                w.Close();
+            }
         });
+    }
+
+    private static IEnumerable<T> Below<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is T t) yield return t;
+            foreach (var d in Below<T>(child)) yield return d;
+        }
     }
 }

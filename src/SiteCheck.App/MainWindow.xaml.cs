@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         ConsentNote.Text = ConsentFlow.FirstUseNote;
         UpdateRunHint();
         ScopeGroup.PreviewGotKeyboardFocus += ScopeGroup_PreviewGotKeyboardFocus;
+        ContentRendered += (_, _) => ScrollBarNames.NameAll(this);
         HostBox.Focus();
     }
 
@@ -526,6 +527,7 @@ public partial class MainWindow : Window
             window.Close();
         };
         window.Loaded += (_, _) => box.Focus();
+        window.ContentRendered += (_, _) => ScrollBarNames.NameAll(window);
         DarkTitleBar.Apply(window);
         window.ShowDialog();
         opener?.Focus();
