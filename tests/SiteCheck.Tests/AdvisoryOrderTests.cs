@@ -73,4 +73,27 @@ public class AdvisoryOrderTests
         var bad = AdvisoryDb.PatternsThatDoNotCompile();
         Assert.True(bad.Count == 0, "These version patterns in advisories.json do not compile, so Rampart would never read those versions:\n" + string.Join("\n", bad));
     }
+
+    [Fact]
+    public void The_product_list_builds_on_its_own_whatever_ran_before()
+    {
+        // Found by the random-seed mutation runs: like the catalogue load, the product list is built once and cached,
+        // so mutants in that build (ids 719 and 720) were caught or not depending on which test used it first.
+        // Mutants 745 and 748 (no advisories kept, version placeholder not replaced) had the same problem.
+        var (products, extractors, advisories, jquery) = AdvisoryDb.CompileAgain("""<script src="/js/jquery-1.12.4.min.js"></script>""");
+        var catalogue = AdvisoryDb.ReadCatalogue();
+        Assert.Equal(catalogue.Products, products);
+        Assert.Equal(catalogue.Advisories, advisories);
+        Assert.True(extractors >= 100, $"{extractors} version patterns were built");
+        Assert.Equal("1.12.4", jquery);
+    }
+
+    [Fact]
+    public void Matching_stops_at_exactly_the_hit_limit()
+    {
+        // Mutant 675 (>= becomes >) was caught only when a test with enough hits happened to cover it first.
+        var stack = Enumerable.Range(0, 30).Select(i => new StackHint("jQuery", "1.0." + i, "test")).ToList();
+        var hits = CveCatalog.Match(stack);
+        Assert.Equal(AdvisoryDb.MaxHits, hits.Count);
+    }
 }

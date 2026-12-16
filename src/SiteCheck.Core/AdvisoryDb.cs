@@ -117,6 +117,18 @@ public static class AdvisoryDb
         return (dto.Built ?? "", dto.Products.Count, dto.Products.Sum(p => p.Vulns?.Count ?? 0));
     }
 
+    /// <summary>
+    /// Builds the product list again, not from the cached copy, so a test can check it whatever ran before it (the
+    /// cached build is covered only by the first test that happens to use it).
+    /// </summary>
+    internal static (int Products, int Extractors, int Advisories, string? JqueryVersionRead) CompileAgain(string sampleHtml)
+    {
+        var list = Compile();
+        var jquery = list.FirstOrDefault(p => p.Name == "jQuery");
+        return (list.Count, list.Sum(p => p.Extractors.Count), list.Sum(p => p.Vulns.Count),
+            jquery is null ? null : FirstVersion(jquery.Extractors, sampleHtml));
+    }
+
     /// <summary>Every version pattern in advisories.json that does not compile (a test keeps this empty).</summary>
     internal static IReadOnlyList<string> PatternsThatDoNotCompile() =>
         Load().Products.SelectMany(p => (p.Extractors ?? new List<string>()).Select(x => (p.Name, x)))
