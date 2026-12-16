@@ -50,12 +50,12 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Radio group behaviour: Tab or Shift+Tab into the scope choices lands on the chosen one. WPF's Once mode on its
-    /// own returns to whichever choice the arrow keys last visited, which may not be the chosen one. A mouse click is
-    /// left alone, so clicking a choice still focuses and chooses it.
+    /// own returns to whichever choice the arrow keys last visited, which may not be the chosen one. Only a Tab or
+    /// Shift+Tab press is redirected: a click, an arrow key or a screen reader moving focus is left alone.
     /// </summary>
-    internal static RadioButton? KeyboardEntryTarget(RadioButton standard, RadioButton assessment, object? newFocus, object? oldFocus, Visual group, bool fromKeyboard)
+    internal static RadioButton? KeyboardEntryTarget(RadioButton standard, RadioButton assessment, object? newFocus, object? oldFocus, Visual group, bool fromTab)
     {
-        if (!fromKeyboard || newFocus is not RadioButton target || target.IsChecked == true) return null;
+        if (!fromTab || newFocus is not RadioButton target || target.IsChecked == true) return null;
         if (!group.IsAncestorOf(target)) return null;
         if (oldFocus is Visual old && (old == group || group.IsAncestorOf(old))) return null;
         var chosen = standard.IsChecked == true ? standard : assessment.IsChecked == true ? assessment : null;
@@ -63,12 +63,12 @@ public partial class MainWindow : Window
     }
 
     private bool _scopeFocusFallback;
+    private bool _tabFocusMove;
 
     private void ScopeGroup_PreviewGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         if (_scopeFocusFallback) return;
-        var chosen = KeyboardEntryTarget(StandardScope, AssessmentScope, e.NewFocus, e.OldFocus, ScopeGroup,
-            InputManager.Current.MostRecentInputDevice is KeyboardDevice);
+        var chosen = KeyboardEntryTarget(StandardScope, AssessmentScope, e.NewFocus, e.OldFocus, ScopeGroup, _tabFocusMove);
         if (chosen is null) return;
         e.Handled = true;
         // The original move was cancelled; if the chosen scope cannot take focus, let it land where Tab meant it to.
@@ -83,6 +83,13 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // Tab and Shift+Tab move focus while this key press is handled. Remember that for the scope redirect, and
+        // forget it once the press is done, so a later focus move (a screen reader, a click) is left alone.
+        if (e.Key == Key.Tab)
+        {
+            _tabFocusMove = true;
+            Dispatcher.BeginInvoke(() => _tabFocusMove = false, DispatcherPriority.Input);
+        }
         if (e.Key == Key.Escape && _runCts != null)
         {
             e.Handled = true;

@@ -186,14 +186,15 @@ public class AccessibleStructureTests
                 w.AssessmentScope.IsChecked = true;
                 Assert.True(w.StandardScope.IsChecked == false);
                 // Tab or Shift+Tab from the permission box onto the unchosen standard scope: go to the chosen one.
-                Assert.Same(w.AssessmentScope, MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.StandardScope, w.PermissionBox, w.ScopeGroup, fromKeyboard: true));
-                // Already on the chosen one, an arrow key inside the group, or a mouse click: nothing changes.
-                Assert.Null(MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.AssessmentScope, w.PermissionBox, w.ScopeGroup, fromKeyboard: true));
-                Assert.Null(MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.StandardScope, w.AssessmentScope, w.ScopeGroup, fromKeyboard: true));
-                Assert.Null(MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.StandardScope, w.PermissionBox, w.ScopeGroup, fromKeyboard: false));
+                Assert.Same(w.AssessmentScope, MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.StandardScope, w.PermissionBox, w.ScopeGroup, fromTab: true));
+                // Already on the chosen one, an arrow key inside the group, or a focus move that is not a Tab press
+                // (a click or a screen reader): nothing changes.
+                Assert.Null(MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.AssessmentScope, w.PermissionBox, w.ScopeGroup, fromTab: true));
+                Assert.Null(MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.StandardScope, w.AssessmentScope, w.ScopeGroup, fromTab: true));
+                Assert.Null(MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.StandardScope, w.PermissionBox, w.ScopeGroup, fromTab: false));
                 // While a check runs the choices are disabled; focus is not sent to a disabled one.
                 w.AssessmentScope.IsEnabled = false;
-                Assert.Null(MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.StandardScope, w.PermissionBox, w.ScopeGroup, fromKeyboard: true));
+                Assert.Null(MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.StandardScope, w.PermissionBox, w.ScopeGroup, fromTab: true));
             }
             finally
             {
