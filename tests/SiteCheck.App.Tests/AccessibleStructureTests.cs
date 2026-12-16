@@ -212,10 +212,17 @@ public class AccessibleStructureTests
             {
                 Layout(w);
                 var content = (DependencyObject)w.Content;
-                ScrollBarNames.NameAll(content);
                 var bars = Below<System.Windows.Controls.Primitives.ScrollBar>(content).ToList();
                 Assert.True(bars.Count > 0, "The window built no scroll bar, so this test proves nothing.");
                 var vertical = bars.First(b => b.Orientation == System.Windows.Controls.Orientation.Vertical);
+                // With nothing to scroll the bar is collapsed and its parts are not built; build them as when it shows.
+                vertical.Visibility = Visibility.Visible;
+                vertical.ApplyTemplate();
+                vertical.Measure(new Size(10, 600));
+                vertical.Arrange(new Rect(0, 0, 10, 600));
+                vertical.UpdateLayout();
+                Assert.True(ScrollBarNames.RepeatButtons(vertical).Count() == 4, "The scroll bar parts were not built: " + ScrollBarNames.Describe(vertical));
+                ScrollBarNames.NameAll(content);
                 var names = ScrollBarNames.RepeatButtons(vertical).Select(b => System.Windows.Automation.AutomationProperties.GetName(b)).OrderBy(x => x).ToList();
                 Assert.True(names.SequenceEqual(new[] { "Line down", "Line up", "Page down", "Page up" }),
                     "The window's vertical scroll bar buttons are not all named: " + ScrollBarNames.Describe(vertical));
