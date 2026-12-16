@@ -173,4 +173,58 @@ public class AccessibleStructureTests
             w.Close();
         });
     }
+
+    [Fact]
+    public void Entering_the_scope_group_from_the_keyboard_goes_to_the_chosen_choice_and_a_click_is_left_alone()
+    {
+        Ui.Run(() =>
+        {
+            var w = new MainWindow();
+            try
+            {
+                w.AssessmentScope.IsChecked = true;
+                Assert.True(w.StandardScope.IsChecked == false);
+                // Tab or Shift+Tab from the permission box onto the unchosen standard scope: go to the chosen one.
+                Assert.Same(w.AssessmentScope, MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.StandardScope, w.PermissionBox, w.ScopeGroup, fromKeyboard: true));
+                // Already on the chosen one, an arrow key inside the group, or a mouse click: nothing changes.
+                Assert.Null(MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.AssessmentScope, w.PermissionBox, w.ScopeGroup, fromKeyboard: true));
+                Assert.Null(MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.StandardScope, w.AssessmentScope, w.ScopeGroup, fromKeyboard: true));
+                Assert.Null(MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.StandardScope, w.PermissionBox, w.ScopeGroup, fromKeyboard: false));
+                // While a check runs the choices are disabled; focus is not sent to a disabled one.
+                w.AssessmentScope.IsEnabled = false;
+                Assert.Null(MainWindow.KeyboardEntryTarget(w.StandardScope, w.AssessmentScope, w.StandardScope, w.PermissionBox, w.ScopeGroup, fromKeyboard: true));
+            }
+            finally
+            {
+                w.Close();
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(System.Windows.Controls.Orientation.Vertical, "Line up|Page up|Page down|Line down")]
+    [InlineData(System.Windows.Controls.Orientation.Horizontal, "Line left|Page left|Page right|Line right")]
+    public void Every_arrow_and_page_button_in_a_scroll_bar_has_a_name(System.Windows.Controls.Orientation orientation, string expected)
+    {
+        Ui.Run(() =>
+        {
+            var bar = new System.Windows.Controls.Primitives.ScrollBar { Orientation = orientation, Minimum = 0, Maximum = 100, ViewportSize = 10 };
+            bar.Measure(new Size(200, 200));
+            bar.Arrange(new Rect(0, 0, orientation == System.Windows.Controls.Orientation.Vertical ? 10 : 200, orientation == System.Windows.Controls.Orientation.Vertical ? 200 : 10));
+            bar.UpdateLayout();
+            Assert.Equal(4, ScrollBarNames.NameParts(bar));
+            var names = new List<string>();
+            void Walk(DependencyObject d)
+            {
+                for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); i++)
+                {
+                    var c = System.Windows.Media.VisualTreeHelper.GetChild(d, i);
+                    if (c is System.Windows.Controls.Primitives.RepeatButton r) names.Add(System.Windows.Automation.AutomationProperties.GetName(r));
+                    Walk(c);
+                }
+            }
+            Walk(bar);
+            Assert.Equal(expected.Split('|').OrderBy(x => x), names.OrderBy(x => x));
+        });
+    }
 }

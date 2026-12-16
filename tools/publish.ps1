@@ -61,7 +61,7 @@ function Publish-Desktop([string]$rid, [string]$folder) {
   Copy-Item (Join-Path $root "docs\lawful-use.md") (Join-Path $dest "lawful-use.md") -Force
   Copy-Item (Join-Path $root "docs\TESTING.txt") (Join-Path $dest "TESTING.txt") -Force
   Copy-Item (Join-Path $root "licenses\APACHE-2.0.txt") $dest -Force
-  # The Avalonia, SkiaSharp, HarfBuzzSharp, Inter font and other licence texts the testing copies need (THIRD-PARTY.md).
+  # The .NET runtime, ProtectedData, Avalonia, SkiaSharp, HarfBuzzSharp, Inter font and other licence texts the testing copies need (THIRD-PARTY.md).
   Copy-Item (Join-Path $root "licenses") (Join-Path $dest "licenses") -Recurse -Force
   "Built $dest"
 }
@@ -79,6 +79,10 @@ Copy-Item (Join-Path $root "docs\TESTING.txt") (Join-Path $out "TESTING.txt") -F
 Copy-Item (Join-Path $root "docs\signing.md") (Join-Path $out "signing.md") -Force
 Copy-Item (Join-Path $root "docs\what-is-checked.md") (Join-Path $out "what-is-checked.md") -Force
 Copy-Item (Join-Path $root "licenses\APACHE-2.0.txt") $out -Force
+# Rampart.exe is self-contained: the .NET runtime, WPF and ProtectedData licence and notices go beside it (THIRD-PARTY.md).
+foreach ($name in @("DOTNET-MIT.txt", "DOTNET-RUNTIME-THIRD-PARTY-NOTICES.txt", "PROTECTEDDATA-THIRD-PARTY-NOTICES.txt")) {
+  Copy-Item (Join-Path $root "licenses\$name") $out -Force
+}
 
 function Zip-Folder([string]$folder, [string]$zipName) {
   $src = Join-Path $out $folder

@@ -1,0 +1,72 @@
+// CODEMAP FILE: src/SiteCheck.App/ScrollBarNames.cs
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Role: Names the arrow and page buttons inside every WPF scroll bar ("Line up", "Page down" and so on, the names Windows gives its own scroll bar buttons), so a screen reader does not meet them as just "button, unavailable".
+// Called by: MainWindow's static constructor (one class handler for every ScrollBar in the app, including the text windows).
+// Calls: WPF only.
+// Invariants: Names only. It never changes what a button does, whether it is enabled, or the scroll bar's look. A part it does not recognise is left as it is.
+// Map: docs/CODEMAP.md. Read that file first for the run/load graph.
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace SiteCheck.App;
+
+internal static class ScrollBarNames
+{
+    private static bool _registered;
+
+    /// <summary>The name for each scroll bar command, as Windows names its own scroll bar buttons.</summary>
+    internal static readonly IReadOnlyDictionary<ICommand, string> Names = new Dictionary<ICommand, string>
+    {
+        [ScrollBar.LineUpCommand] = "Line up",
+        [ScrollBar.LineDownCommand] = "Line down",
+        [ScrollBar.PageUpCommand] = "Page up",
+        [ScrollBar.PageDownCommand] = "Page down",
+        [ScrollBar.LineLeftCommand] = "Line left",
+        [ScrollBar.LineRightCommand] = "Line right",
+        [ScrollBar.PageLeftCommand] = "Page left",
+        [ScrollBar.PageRightCommand] = "Page right",
+    };
+
+    /// <summary>Names the parts of every scroll bar as it loads. Safe to call more than once.</summary>
+    internal static void Register()
+    {
+        if (_registered) return;
+        _registered = true;
+        EventManager.RegisterClassHandler(typeof(ScrollBar), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((sender, _) => { if (sender is ScrollBar bar) NameParts(bar); }));
+    }
+
+    /// <summary>Gives each arrow and page button in <paramref name="bar"/> its name; returns how many it named.</summary>
+    internal static int NameParts(ScrollBar bar)
+    {
+        bar.ApplyTemplate();
+        var named = 0;
+        foreach (var button in RepeatButtons(bar))
+        {
+            if (button.Command is not { } command || !Names.TryGetValue(command, out var name)) continue;
+            if (string.IsNullOrEmpty(AutomationProperties.GetName(button))) AutomationProperties.SetName(button, name);
+            named++;
+        }
+        return named;
+    }
+
+    private static IEnumerable<RepeatButton> RepeatButtons(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is RepeatButton r) yield return r;
+            if (child is Track track)
+            {
+                // The page buttons belong to the Track; they are its children only once it has been laid out.
+                if (track.DecreaseRepeatButton is { } down) yield return down;
+                if (track.IncreaseRepeatButton is { } up) yield return up;
+                continue;
+            }
+            foreach (var d in RepeatButtons(child)) yield return d;
+        }
+    }
+}

@@ -35,13 +35,39 @@ public partial class MainWindow : Window
     private CheckReport? _report;
     private CancellationTokenSource? _runCts;
 
+    static MainWindow() => ScrollBarNames.Register();
+
     public MainWindow()
     {
         InitializeComponent();
         DarkTitleBar.Apply(this);
         ConsentNote.Text = ConsentFlow.FirstUseNote;
         UpdateRunHint();
+        ScopeGroup.PreviewGotKeyboardFocus += ScopeGroup_PreviewGotKeyboardFocus;
         HostBox.Focus();
+    }
+
+    /// <summary>
+    /// Radio group behaviour: Tab or Shift+Tab into the scope choices lands on the chosen one. WPF's Once mode on its
+    /// own returns to whichever choice the arrow keys last visited, which may not be the chosen one. A mouse click is
+    /// left alone, so clicking a choice still focuses and chooses it.
+    /// </summary>
+    internal static RadioButton? KeyboardEntryTarget(RadioButton standard, RadioButton assessment, object? newFocus, object? oldFocus, Visual group, bool fromKeyboard)
+    {
+        if (!fromKeyboard || newFocus is not RadioButton target || target.IsChecked == true) return null;
+        if (!group.IsAncestorOf(target)) return null;
+        if (oldFocus is Visual old && (old == group || group.IsAncestorOf(old))) return null;
+        var chosen = standard.IsChecked == true ? standard : assessment.IsChecked == true ? assessment : null;
+        return chosen is { IsEnabled: true } && chosen != target ? chosen : null;
+    }
+
+    private void ScopeGroup_PreviewGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        var chosen = KeyboardEntryTarget(StandardScope, AssessmentScope, e.NewFocus, e.OldFocus, ScopeGroup,
+            InputManager.Current.MostRecentInputDevice is KeyboardDevice);
+        if (chosen is null) return;
+        e.Handled = true;
+        Dispatcher.BeginInvoke(() => chosen.Focus(), DispatcherPriority.Input);
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)

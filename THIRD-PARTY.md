@@ -13,6 +13,19 @@ Apache-2.0 code and data may be combined with this GPLv3 program. The combinatio
 
 Cloudflare Radar URL Scanner, Cloudflare Observatory, and Flan Scan are **not** included. Radar is a hosted service whose API data is CC BY-NC 4.0. Flan Scan is an Nmap wrapper and would change this program into a port scanner. Details are in `docs/cve-catalogue.md`.
 
+## The .NET runtime and Microsoft packages in every download
+
+`Rampart.exe` and the Linux and macOS testing copies are self-contained: each carries the .NET runtime it runs on, so nothing has to be installed first. Read from each package's own metadata (`.nuspec`) and licence files at the versions this repository builds with (December 2026):
+
+| Shipped in | Part | Version | Licence | Copyright | Licence text |
+| --- | --- | --- | --- | --- | --- |
+| `Rampart.exe` and all three zips | The .NET runtime (Microsoft.NETCore.App, for win-x64, linux-x64, osx-x64 and osx-arm64) | 10.0 (the patch release the .NET SDK bundles when the release is built; 10.0.16 as of this writing) | MIT | .NET Foundation and Contributors | `licenses/DOTNET-MIT.txt`, and the projects the runtime includes, each with its own notice, in `licenses/DOTNET-RUNTIME-THIRD-PARTY-NOTICES.txt` |
+| `Rampart.exe` only | The Windows Desktop runtime (Microsoft.WindowsDesktop.App: WPF) | 10.0 (as above) | MIT | .NET Foundation and Contributors | `licenses/DOTNET-MIT.txt` (its package carries only this licence, no separate notices file) |
+| `Rampart.exe` and all three zips | System.Security.Cryptography.ProtectedData (protects a saved report for one Windows user; on Linux and macOS it is present but not used) | 11.0.1 | MIT | Microsoft Corporation | `licenses/DOTNET-MIT.txt`, and its package's notices in `licenses/PROTECTEDDATA-THIRD-PARTY-NOTICES.txt` |
+| `Rampart.exe` and all three zips | DnsClient (above) | 1.8.0 | Apache License 2.0 | MichaCo and contributors | `APACHE-2.0.txt` |
+
+The two notices files are Microsoft's, unchanged except that the one dash character each contains (in the Bit Twiddling Hacks notice) is written as a hyphen. `tools/publish.ps1` puts the `licenses` folder in each zip and places `DOTNET-MIT.txt` and both notices files beside `Rampart.exe` in the release.
+
 ## The Linux and macOS testing copies
 
 The Linux and macOS zips (`Rampart-linux-x64.zip`, `Rampart-osx-x64.zip`, `Rampart-osx-arm64.zip`) are built from `src/SiteCheck.Desktop` and ship these packages as well. The Windows `Rampart.exe` does not include them. The licences below are read from each package's own metadata (`.nuspec`) and licence files, at the versions in `src/SiteCheck.Desktop/SiteCheck.Desktop.csproj` and its restore graph (December 2026):

@@ -371,17 +371,11 @@ public class ContrastThemeTests
             try
             {
                 ContrastTheme.Apply(res, true);
-                var expanders = Below<Expander>(w).ToList();
-                Assert.True(expanders.Count >= 9, $"Only {expanders.Count} finding sections were built; expected three on each of three cards.");
+                LayOut(w);
+                var expanders = Below<Expander>((DependencyObject)w.Content).ToList();
+                Assert.True(expanders.Count >= 9, $"Only {expanders.Count} finding sections were built; expected three on each of three cards. Texts: " + string.Join(" | ", Texts(w).Take(40)));
                 foreach (var e in expanders) e.IsExpanded = true;
-                var content = (FrameworkElement)w.Content;
-                for (var pass = 0; pass < 3; pass++)
-                {
-                    content.Measure(new Size(1280, 9000));
-                    content.Arrange(new Rect(0, 0, 1280, 9000));
-                    content.UpdateLayout();
-                    Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
-                }
+                LayOut(w);
                 var wrong = new List<string>();
                 var seen = new List<string>();
                 foreach (var e in expanders)
@@ -406,6 +400,18 @@ public class ContrastThemeTests
                 w.Close();
             }
         });
+    }
+
+    private static void LayOut(Window w)
+    {
+        var content = (FrameworkElement)w.Content;
+        for (var pass = 0; pass < 3; pass++)
+        {
+            content.Measure(new Size(1280, 9000));
+            content.Arrange(new Rect(0, 0, 1280, 9000));
+            content.UpdateLayout();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
+        }
     }
 
     private static IEnumerable<T> Below<T>(DependencyObject root) where T : DependencyObject
