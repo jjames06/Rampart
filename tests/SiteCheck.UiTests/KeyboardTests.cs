@@ -168,6 +168,27 @@ public class KeyboardTests
         Assert.True(assessment.IsChecked == true, "Entering the group with Shift+Tab changed the scope choice.");
     });
 
+    [Fact]
+    public void A_focus_move_that_is_not_a_Tab_press_goes_where_it_was_sent() => RampartApp.Run(app =>
+    {
+        // A screen reader moves focus through UI Automation, not with Tab. Rampart must not redirect that move to
+        // the chosen scope: the reader asked for the standard scope, so focus stays there.
+        var standard = ById(app, "StandardScope");
+        var assessment = ById(app, "AssessmentScope");
+        app.TabTo("StandardScope");
+        app.Press(VirtualKeyShort.DOWN);
+        RampartApp.WaitUntil(() => app.FocusedId() == "AssessmentScope", "Down arrow to the authorized assessment");
+        app.Press(VirtualKeyShort.SPACE);
+        RampartApp.WaitUntil(() => assessment.IsChecked == true, "Space to choose the authorized assessment");
+        app.Press(VirtualKeyShort.TAB);
+        RampartApp.WaitUntil(() => app.FocusedId() == "PermissionBox", "Tab to the first permission box");
+        standard.Focus();
+        RampartApp.WaitUntil(() => app.FocusedId() == "StandardScope",
+            () => $"A UI Automation focus move to the standard scope should stay there, but focus is on {app.FocusedId()}. Check that ScopeGroup_PreviewGotKeyboardFocus only redirects a Tab press.");
+        Assert.Equal("StandardScope", app.SettledFocus());
+        Assert.True(assessment.IsChecked == true, "Moving focus changed the scope choice.");
+    });
+
     private static FlaUI.Core.AutomationElements.RadioButton ById(RampartApp app, string id) => app.ById(id).AsRadioButton();
 
     [Fact]

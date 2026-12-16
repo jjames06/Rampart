@@ -94,8 +94,8 @@ public static class DnsTxt
     private static async Task<DnsAnswer> AskAsync(
         string name, QueryType type, Func<IDnsQueryResponse, IEnumerable<string>> read, CancellationToken cancellationToken)
     {
-        // An unsafe name is never sent. It is not a failed lookup either: the names come from a parsed hostname.
-        if (!Hostname.IsSafeDnsName(name)) return new DnsAnswer(Array.Empty<string>(), null);
+        // An unsafe name is never sent, and the answer says so: no lookup happened, so nothing is known.
+        if (!Hostname.IsSafeDnsName(name)) return new DnsAnswer(Array.Empty<string>(), UnsafeNameReason(name));
         try
         {
             var result = await Lookup.QueryAsync(name, type, cancellationToken: cancellationToken);
@@ -122,10 +122,22 @@ public static class DnsTxt
         catch (Exception ex)
         {
             TestNetwork.Current.Value?.DnsErrorSeen?.Invoke(ex);
-            var why = ex is TimeoutException or OperationCanceledException || ex is DnsResponseException { Code: DnsResponseCode.ConnectionTimeout }
-                ? "the DNS server did not answer in time"
-                : "the DNS lookup failed (" + ex.GetType().Name + ")";
-            return new DnsAnswer(Array.Empty<string>(), why);
+            return new DnsAnswer(Array.Empty<string>(), ExceptionReason(ex));
         }
     }
+
+    /// <summary>Why a name was not looked up, in plain words.</summary>
+    internal static string UnsafeNameReason(string name) =>
+        name.Length > 253 ? "the name is too long to look up" : "the name is not one Rampart looks up";
+
+    /// <summary>A lookup error in plain words. Never the exception's type name, which means nothing to a reader.</summary>
+    internal static string ExceptionReason(Exception ex) => ex switch
+    {
+        TimeoutException or OperationCanceledException => "the lookup timed out",
+        DnsResponseException { Code: DnsResponseCode.ConnectionTimeout } => "the lookup timed out",
+        DnsResponseParseException => "the answer could not be read",
+        System.Net.Sockets.SocketException => "could not reach the DNS server",
+        DnsResponseException => "the DNS server did not give a usable answer",
+        _ => "the lookup stopped for an unexpected reason",
+    };
 }

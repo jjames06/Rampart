@@ -95,10 +95,18 @@ public static class AdvisoryDb
             }
             read++;
             string? version;
-            try { version = FirstVersion(product.Extractors, html); }
+            bool stopped;
+            // The budget is also checked between one product's patterns, so a product with many cannot overrun it.
+            Func<bool> outOfTime = () => timedOut is not null && clock.Elapsed > limit;
+            try { (version, stopped) = FirstVersion(product.Extractors, html, outOfTime); }
             catch (RegexMatchTimeoutException) when (timedOut is not null)
             {
                 timedOut.Add(product.Name);
+                continue;
+            }
+            if (stopped)
+            {
+                timedOut!.Add(product.Name);
                 continue;
             }
             if (version != null)
@@ -117,6 +125,26 @@ public static class AdvisoryDb
     internal static readonly TimeSpan ExtractorTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>The version the first matching pattern names, or null when none matches. A timeout is thrown, not hidden.</summary>
+    /// <summary>
+    /// As <see cref="FirstVersion(IEnumerable{Regex}, string)"/>, and stops before a pattern after the first when
+    /// <paramref name="outOfTime"/> says so; Stopped is then true and no version was read.
+    /// </summary>
+    internal static (string? Version, bool Stopped) FirstVersion(IEnumerable<Regex> extractors, string html, Func<bool> outOfTime)
+    {
+        var first = true;
+        foreach (var rx in extractors)
+        {
+            if (!first && outOfTime()) return (null, true);
+            first = false;
+            var m = rx.Match(html);
+            if (!m.Success || m.Groups.Count < 2) continue;
+            var v = m.Groups[1].Value;
+            if (string.IsNullOrWhiteSpace(v)) continue;
+            return (v, false);
+        }
+        return (null, false);
+    }
+
     internal static string? FirstVersion(IEnumerable<Regex> extractors, string html)
     {
         foreach (var rx in extractors)

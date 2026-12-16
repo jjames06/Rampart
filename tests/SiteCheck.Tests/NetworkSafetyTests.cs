@@ -117,7 +117,7 @@ public class NetworkSafetyTests
 
     private sealed record Run(CheckReport Report, Sent[] Requests, HttpClient[] Clients, (string Name, QueryType Type)[] Queries);
 
-    private static async Task<Run> CheckFakeSite(CheckScope scope, Action<FakeDns>? setDns = null)
+    private static async Task<Run> CheckFakeSite(CheckScope scope, Action<FakeDns>? setDns = null, string host = Host)
     {
         var log = new ConcurrentQueue<Sent>();
         var clients = new ConcurrentQueue<HttpClient>();
@@ -132,7 +132,7 @@ public class NetworkSafetyTests
         };
         try
         {
-            var report = await Checker.RunAsync(Host, null, CancellationToken.None, scope);
+            var report = await Checker.RunAsync(host, null, CancellationToken.None, scope);
             return new Run(report, log.ToArray(), clients.ToArray(), dns.Calls.ToArray());
         }
         finally
@@ -427,6 +427,19 @@ public class NetworkSafetyTests
         var ns = run.Report.Findings.Single(x => x.Title == "Nameservers");
         Assert.Equal(FindingState.Incomplete, ns.State);
         Assert.Contains("could not complete the DNS check for Nameservers", ns.Observation);
+        // Without nameservers the edge is judged from headers only, and it says so.
+        Assert.Contains("(the nameserver lookup did not complete)", run.Report.Findings.Single(x => x.Title == "Public edge").Observation);
+        // The finish steps are about this computer's DNS, not the website's port 443.
+        foreach (var step in run.Report.NextSteps.Where(x => DnsChecks.Contains(x.Related, StringComparer.OrdinalIgnoreCase) || x.Related == "Nameservers"))
+        {
+            var text = string.Join(" ", step.Lines.Select(l => l.Text));
+            Assert.True(text.Contains("can reach its DNS server (the network may block DNS on port 53)", StringComparison.Ordinal),
+                $"The step \"{step.Title}\" does not tell the reader to check their DNS: {text}");
+            Assert.DoesNotContain("443", text);
+            Assert.DoesNotContain("HTTP 429", text);
+        }
+        foreach (var f in run.Report.Findings)
+            Assert.False(f.Observation.Contains("Exception", StringComparison.Ordinal), $"{f.Title} shows an exception type name: {f.Observation}");
         // Only "Finish the check for ..." may follow; a step to publish or fix a record would rest on a lookup that never finished.
         var wrongSteps = run.Report.NextSteps.Where(s => DnsChecks.Contains(s.Related, StringComparer.OrdinalIgnoreCase)
             && !s.Title.StartsWith("Finish the check for ", StringComparison.Ordinal)).Select(s => s.Title).ToList();
@@ -447,6 +460,138 @@ public class NetworkSafetyTests
             var f = run.Report.Findings.Single(x => x.Title == title);
             Assert.True(f.State == FindingState.NotFound, $"After a DNS {how} answer the {title} finding is {f.State}: \"{f.Observation}\". A completed lookup with no record is Not found.");
             Assert.DoesNotContain("could not complete", f.Observation);
+        }
+        Assert.DoesNotContain("nameserver lookup did not complete", run.Report.Findings.Single(x => x.Title == "Public edge").Observation);
+    }
+
+    private static TxtRecord Txt(string name, string text) => new(Info(name, ResourceRecordType.TXT), new[] { text }, new[] { text });
+
+    public static TheoryData<string, string> OddFailures => new()
+    {
+        { "socket", "could not reach the DNS server" },
+        { "parse", "the answer could not be read" },
+        { "other", "the lookup stopped for an unexpected reason" },
+        { "NOTIMP", "the DNS server answered with an error" },
+    };
+
+    [Theory]
+    [MemberData(nameof(OddFailures))]
+    public async Task An_unusual_dns_error_is_named_in_plain_words_never_as_an_exception_type(string how, string reason)
+    {
+        var run = await CheckFakeSite(CheckScope.AuthorizedAssessment, dns =>
+        {
+            if (how == "NOTIMP") dns.Code = (_, _) => DnsHeaderResponseCode.NotImplemented;
+            else dns.Answer = (_, _) => throw (how switch
+            {
+                "socket" => new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.NetworkUnreachable),
+                "parse" => (Exception)new DnsResponseParseException("bad answer", new byte[] { 1, 2, 3 }, 0, 3),
+                _ => new InvalidOperationException("planted"),
+            });
+        });
+        var spf = run.Report.Findings.Single(x => x.Title == "SPF");
+        Assert.Equal(FindingState.Incomplete, spf.State);
+        Assert.Contains(reason, spf.Observation);
+        foreach (var name in new[] { "Exception", "Socket", "DnsResponse", "InvalidOperation", "(" + "(" })
+            Assert.False(spf.Observation.Contains(name, StringComparison.Ordinal), $"The SPF text shows \"{name}\": {spf.Observation}");
+    }
+
+    [Fact]
+    public async Task A_name_too_long_to_look_up_is_a_lookup_that_did_not_happen_not_an_empty_answer()
+    {
+        TestNetwork.Current.Value = new TestNetwork { Dns = FakeDns.Create(out var query) is { } ? query : null };
+        try
+        {
+            var answer = await DnsTxt.AskTxtAsync(new string('a', 250) + ".com", CancellationToken.None);
+            Assert.False(answer.Completed, "A name that was never looked up was reported as a completed lookup with no records.");
+            Assert.Equal("the name is too long to look up", answer.Failure);
+        }
+        finally
+        {
+            TestNetwork.Current.Value = null;
+        }
+    }
+
+    [Fact]
+    public async Task Spf_on_the_parent_name_is_still_found_when_the_www_lookup_failed_and_the_report_says_so()
+    {
+        var run = await CheckFakeSite(CheckScope.Standard, dns =>
+        {
+            dns.Code = (n, t) => t == QueryType.TXT && n == "www.example.com" ? DnsHeaderResponseCode.ServerFailure : DnsHeaderResponseCode.NoError;
+            dns.Answer = (n, t) => t == QueryType.TXT && n == "example.com" ? new[] { Txt(n, "v=spf1 -all") } : Array.Empty<DnsResourceRecord>();
+        }, "www.example.com");
+        var spf = run.Report.Findings.Single(x => x.Title == "SPF");
+        Assert.Equal(FindingState.Present, spf.State);
+        Assert.Contains("We could not complete the lookup for www.example.com", spf.Observation);
+    }
+
+    [Fact]
+    public async Task Spf_is_incomplete_when_the_www_name_has_none_and_the_parent_lookup_failed()
+    {
+        var run = await CheckFakeSite(CheckScope.Standard, dns =>
+            dns.Code = (n, t) => t == QueryType.TXT && n == "example.com" ? DnsHeaderResponseCode.ServerFailure : DnsHeaderResponseCode.NoError,
+            "www.example.com");
+        var spf = run.Report.Findings.Single(x => x.Title == "SPF");
+        Assert.Equal(FindingState.Incomplete, spf.State);
+        Assert.Contains("example.com: the DNS server reported a failure (SERVFAIL)", spf.Observation);
+    }
+
+    [Fact]
+    public async Task Caa_found_on_the_parent_says_the_www_lookup_did_not_complete()
+    {
+        var run = await CheckFakeSite(CheckScope.AuthorizedAssessment, dns =>
+        {
+            dns.Code = (n, t) => t == QueryType.CAA && n == "www.example.com" ? DnsHeaderResponseCode.ServerFailure : DnsHeaderResponseCode.NoError;
+            dns.Answer = (n, t) => t == QueryType.CAA && n == "example.com" ? AnswerFor(n, t) : Array.Empty<DnsResourceRecord>();
+        }, "www.example.com");
+        var caa = run.Report.Findings.Single(x => x.Title == "CAA");
+        Assert.Equal(FindingState.Present, caa.State);
+        Assert.Contains("letsencrypt.org", caa.Observation);
+        Assert.Contains("We could not complete the lookup for www.example.com: the DNS server reported a failure (SERVFAIL)", caa.Observation);
+    }
+
+    [Fact]
+    public async Task A_version_check_that_stops_with_an_error_says_why_in_plain_words()
+    {
+        // A planted pattern list whose only entry is missing makes the version check throw inside its worker.
+        AdvisoryDb.TestPatterns.Value = new List<(string, IReadOnlyList<System.Text.RegularExpressions.Regex>)> { ("Planted", new System.Text.RegularExpressions.Regex[] { null! }) };
+        try
+        {
+            var run = await CheckFakeSite(CheckScope.Standard);
+            var stack = run.Report.Findings.Single(x => x.Title == "Advertised stack");
+            Assert.Equal(FindingState.Incomplete, stack.State);
+            Assert.Contains("We could not read the version numbers on the homepage", stack.Observation);
+            Assert.Contains("run the check again", stack.Observation);
+            Assert.DoesNotContain("Exception", stack.Observation);
+        }
+        finally
+        {
+            AdvisoryDb.TestPatterns.Value = null;
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_dkim_sweep_with_some_failed_selectors(bool oneFound)
+    {
+        var run = await CheckFakeSite(CheckScope.AuthorizedAssessment, dns =>
+        {
+            dns.Code = (n, t) => n.StartsWith("s1._domainkey.", StringComparison.Ordinal) || n.StartsWith("k1._domainkey.", StringComparison.Ordinal)
+                ? DnsHeaderResponseCode.ServerFailure : DnsHeaderResponseCode.NoError;
+            dns.Answer = (n, t) => oneFound && t == QueryType.TXT && n.StartsWith("selector1._domainkey.", StringComparison.Ordinal)
+                ? new[] { Txt(n, "v=DKIM1; k=rsa; p=MIIB") } : Array.Empty<DnsResourceRecord>();
+        });
+        var dkim = run.Report.Findings.Single(x => x.Title == "DKIM");
+        if (oneFound)
+        {
+            Assert.Equal(FindingState.Present, dkim.State);
+            Assert.Contains("selector1._domainkey.example.com", dkim.Observation);
+        }
+        else
+        {
+            Assert.Equal(FindingState.Incomplete, dkim.State);
+            Assert.Contains("could not complete the DNS check for DKIM", dkim.Observation);
+            Assert.DoesNotContain("No DKIM TXT was found", dkim.Observation);
         }
     }
 }

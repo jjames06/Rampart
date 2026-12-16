@@ -151,4 +151,30 @@ public class AdvisoryOrderTests
             AdvisoryDb.TestPatterns.Value = null;
         }
     }
+
+    [Fact]
+    public void The_total_budget_is_also_checked_between_one_products_patterns()
+    {
+        // One product with three patterns: the first does not match and the second would. With no time left, the
+        // product stops after its first pattern and is named as not read, so it cannot overrun the budget.
+        AdvisoryDb.TestPatterns.Value = new List<(string, IReadOnlyList<Regex>)>
+        {
+            ("Planted many", new[] { new Regex("z(z)"), new Regex("a(a)"), new Regex("b(b)") }),
+        };
+        try
+        {
+            var notRead = new List<string>();
+            var hints = AdvisoryDb.DetectFromHtml("aa", notRead, CancellationToken.None, TimeSpan.Zero);
+            Assert.Empty(hints);
+            Assert.Equal(new[] { "Planted many" }, notRead);
+            // With time left the same product is read in full.
+            notRead.Clear();
+            Assert.Equal("a", Assert.Single(AdvisoryDb.DetectFromHtml("aa", notRead, CancellationToken.None, TimeSpan.FromMinutes(1))).Version);
+            Assert.Empty(notRead);
+        }
+        finally
+        {
+            AdvisoryDb.TestPatterns.Value = null;
+        }
+    }
 }

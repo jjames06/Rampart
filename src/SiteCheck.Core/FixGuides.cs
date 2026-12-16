@@ -187,8 +187,23 @@ public static class FixGuides
         return null;
     }
 
+    /// <summary>How a DNS check that did not finish begins its observation (Checker.DnsLookupIncomplete).</summary>
+    internal const string DnsIncompleteStart = "We could not complete the DNS check for ";
+
+    /// <summary>The step for a DNS check that did not finish: about this computer's DNS, never about the website.</summary>
+    internal const string DnsReachLine = "Check that this computer can reach its DNS server (the network may block DNS on port 53), then run the check again.";
+
     private static IReadOnlyList<FixLine> Fallback(Finding f, string hostname, bool nextJs, bool wordpress)
     {
+        if (f.State == FindingState.Incomplete && f.Observation.StartsWith(DnsIncompleteStart, StringComparison.Ordinal))
+        {
+            return new List<FixLine>
+            {
+                L("Read the observation on this card first. It says which DNS lookup did not finish and why."),
+                L(DnsReachLine),
+                L("A DNS lookup that did not finish is not proof the record is missing or present."),
+            };
+        }
         var lines = new List<FixLine>
         {
             L("Read the observation on this card first. It is what this run actually saw on " + hostname + "."),

@@ -1,6 +1,6 @@
 // CODEMAP FILE: src/SiteCheck.App/ScrollBarNames.cs
 // Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
-// Role: Names the arrow and page buttons inside every WPF scroll bar ("Line up", "Page down" and so on, the names Windows gives its own scroll bar buttons), so a screen reader does not meet them as just "button, unavailable".
+// Role: Names the arrow and page buttons inside every WPF scroll bar ("Line up", "Page down", "Column left" and so on, the names Windows gives its own scroll bar buttons in the Microsoft Active Accessibility scroll bar reference), so a screen reader does not meet them as just "button, unavailable".
 // Called by: MainWindow (a class handler for every RepeatButton as it loads, and a walk of each window once its content is drawn: the main window and the text windows).
 // Calls: WPF only.
 // Invariants: Names only. It never changes what a button does, whether it is enabled, or the scroll bar's look. A part it does not recognise is left as it is.
@@ -24,8 +24,8 @@ internal static class ScrollBarNames
         [ScrollBar.LineDownCommand.Name] = "Line down",
         [ScrollBar.PageUpCommand.Name] = "Page up",
         [ScrollBar.PageDownCommand.Name] = "Page down",
-        [ScrollBar.LineLeftCommand.Name] = "Line left",
-        [ScrollBar.LineRightCommand.Name] = "Line right",
+        [ScrollBar.LineLeftCommand.Name] = "Column left",
+        [ScrollBar.LineRightCommand.Name] = "Column right",
         [ScrollBar.PageLeftCommand.Name] = "Page left",
         [ScrollBar.PageRightCommand.Name] = "Page right",
     };

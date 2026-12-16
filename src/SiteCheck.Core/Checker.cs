@@ -171,7 +171,12 @@ public static class Checker
         catch (Exception)
         {
             stack = Array.Empty<StackHint>();
-            findings.Add(IncompleteFinding("Advertised stack"));
+            findings.Add(new Finding(
+                "Advertised stack",
+                FindingState.Incomplete,
+                "We could not read the version numbers on the homepage: the version check stopped with an unexpected error. This is not proof that no version is advertised. Please run the check again.",
+                "The rest of the report still applies.",
+                "A failed version check is not a finding about the hostname."));
         }
 
         IReadOnlyList<string> plugins;
@@ -212,7 +217,11 @@ public static class Checker
         try
         {
             edge = EdgeSurface.Classify(ns.Record, headers, stack);
-            findings.Add(EdgeSurface.PublicEdgeFinding(edge));
+            var edgeFinding = EdgeSurface.PublicEdgeFinding(edge);
+            // Without nameservers the edge is judged from the headers alone; say so.
+            if (ns.Failure is not null)
+                edgeFinding = edgeFinding with { Observation = edgeFinding.Observation.TrimEnd() + " " + NsLookupDidNotComplete };
+            findings.Add(edgeFinding);
             findings.AddRange(EdgeSurface.CloudflareSurface(page.Body, headers, edge));
         }
         catch (OperationCanceledException)
@@ -993,16 +1002,23 @@ public static class Checker
             var answer = await DnsTxt.AskTxtAsync(name, ct);
             failure ??= answer.Failure is null ? null : name + ": " + answer.Failure;
             var spf = answer.Records.FirstOrDefault(r => r.StartsWith("v=spf1", StringComparison.OrdinalIgnoreCase));
-            if (spf != null) return new SpfResult(names, spf.Length > 240 ? spf[..240] : spf);
+            if (spf != null) return new SpfResult(names, spf.Length > 240 ? spf[..240] : spf, failure);
         }
         return new SpfResult(names, null, failure);
     }
+
+    internal const string NsLookupDidNotComplete = "(the nameserver lookup did not complete)";
+
+    /// <summary>For a record found on one name while the lookup on another name did not complete.</summary>
+    private static string PartialLookupNote(SpfResult result) => result.Failure is null
+        ? ""
+        : $" We could not complete the lookup for {result.Failure}; the record above was found on another name.";
 
     /// <summary>The Incomplete finding for a DNS check whose lookup did not complete.</summary>
     private static Finding DnsLookupIncomplete(string title, SpfResult result, string method) => new(
         title,
         FindingState.Incomplete,
-        $"We could not complete the DNS check for {title} ({result.Failure}). This is not the same as no record. Please run the check again.",
+        $"We could not complete the DNS check for {title}: {result.Failure}. This is not the same as no record. Please run the check again.",
         method,
         $"A lookup that did not complete says nothing about whether {title} is published.");
 
@@ -1164,7 +1180,7 @@ public static class Checker
             failure ??= answer.Failure is null ? null : name + ": " + answer.Failure;
             if (answer.Records.Count > 0) found.AddRange(answer.Records.Take(4));
         }
-        return new SpfResult(names, found.Count == 0 ? null : string.Join("; ", found.Take(8)), found.Count == 0 ? failure : null);
+        return new SpfResult(names, found.Count == 0 ? null : string.Join("; ", found.Take(8)), failure);
     }
 
     private static async Task<SpfResult> LookupDkimAsync(string hostname, CancellationToken ct)
@@ -1357,7 +1373,7 @@ public static class Checker
 
     private static Finding CaaFinding(SpfResult caa)
     {
-        if (caa.Failure is not null)
+        if (caa.Record is null && caa.Failure is not null)
             return DnsLookupIncomplete("CAA", caa, "Asked the system resolver for CAA on the typed hostname.");
         if (caa.Record is null)
         {
@@ -1371,7 +1387,7 @@ public static class Checker
         return new Finding(
             "CAA",
             FindingState.Present,
-            "CAA is published: " + caa.Record,
+            "CAA is published: " + caa.Record + "." + PartialLookupNote(caa),
             "Asked the system resolver for CAA on the typed hostname.",
             "This program does not evaluate issuewild or iodef mailboxes.");
     }
@@ -1723,7 +1739,7 @@ public static class Checker
 
     private static Finding SpfFinding(SpfResult spf)
     {
-        if (spf.Failure is not null)
+        if (spf.Record is null && spf.Failure is not null)
             return DnsLookupIncomplete("SPF", spf,
                 "Requested TXT through the system DNS resolver (DnsClient) on the hostname and, when the name starts with www, on the parent name. Only records that begin with v=spf1 are counted. Only parsed hostnames are queried.");
         if (spf.Record is null)
@@ -1740,8 +1756,8 @@ public static class Checker
             "SPF",
             open ? FindingState.Attention : FindingState.Present,
             open
-                ? "An SPF record is published, but the all mechanism is +all, all, or ?all, which permits or does not restrict unexpected senders: " + spf.Record + "."
-                : $"An SPF record is published on one of: {string.Join(", ", spf.Names)}.",
+                ? "An SPF record is published, but the all mechanism is +all, all, or ?all, which permits or does not restrict unexpected senders: " + spf.Record + "." + PartialLookupNote(spf)
+                : $"An SPF record is published on one of: {string.Join(", ", spf.Names)}." + PartialLookupNote(spf),
             "Requested TXT through the system DNS resolver (DnsClient) on the hostname and, when the name starts with www, on the parent name. Only records that begin with v=spf1 are counted. Only parsed hostnames are queried.",
             "Publishing SPF does not prove mail will pass, and this program does not evaluate include: chains.");
     }
