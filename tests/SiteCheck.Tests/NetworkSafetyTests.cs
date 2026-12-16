@@ -397,7 +397,8 @@ public class NetworkSafetyTests
         }
     }
 
-    private static readonly string[] DnsChecks = { "SPF", "DMARC", "MX", "CAA", "DNSSEC" };
+    // Every DNS check that can say a record is missing. Nameservers is checked on its own below.
+    private static readonly string[] DnsChecks = { "SPF", "DMARC", "MX", "CAA", "DNSSEC", "DKIM", "MTA-STS DNS", "BIMI", "TLS-RPT" };
 
     [Theory]
     [InlineData("timeout")]
@@ -423,6 +424,9 @@ public class NetworkSafetyTests
             Assert.Contains("run the check again", f.Observation);
             Assert.DoesNotContain("was found", f.Observation);
         }
+        var ns = run.Report.Findings.Single(x => x.Title == "Nameservers");
+        Assert.Equal(FindingState.Incomplete, ns.State);
+        Assert.Contains("could not complete the DNS check for Nameservers", ns.Observation);
         // Only "Finish the check for ..." may follow; a step to publish or fix a record would rest on a lookup that never finished.
         var wrongSteps = run.Report.NextSteps.Where(s => DnsChecks.Contains(s.Related, StringComparer.OrdinalIgnoreCase)
             && !s.Title.StartsWith("Finish the check for ", StringComparison.Ordinal)).Select(s => s.Title).ToList();

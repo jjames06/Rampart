@@ -182,6 +182,7 @@ public class AccessibleStructureTests
             var w = new MainWindow();
             try
             {
+                Layout(w);
                 w.AssessmentScope.IsChecked = true;
                 Assert.True(w.StandardScope.IsChecked == false);
                 // Tab or Shift+Tab from the permission box onto the unchosen standard scope: go to the chosen one.
@@ -212,7 +213,8 @@ public class AccessibleStructureTests
             bar.Measure(new Size(200, 200));
             bar.Arrange(new Rect(0, 0, orientation == System.Windows.Controls.Orientation.Vertical ? 10 : 200, orientation == System.Windows.Controls.Orientation.Vertical ? 200 : 10));
             bar.UpdateLayout();
-            Assert.Equal(4, ScrollBarNames.NameParts(bar));
+            var count = ScrollBarNames.NameParts(bar);
+            Assert.True(count == 4, $"Named {count} scroll bar buttons, expected 4. Found: {ScrollBarNames.Describe(bar)}");
             var names = new List<string>();
             void Walk(DependencyObject d)
             {

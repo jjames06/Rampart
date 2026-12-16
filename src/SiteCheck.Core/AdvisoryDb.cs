@@ -141,14 +141,14 @@ public static class AdvisoryDb
         return (dto.Built ?? "", dto.Products.Count, dto.Products.Sum(p => p.Vulns?.Count ?? 0));
     }
 
-    /// <summary>
-    /// Builds the product list again, not from the cached copy, so a test can check it whatever ran before it (the
-    /// cached build is covered only by the first test that happens to use it).
-    /// </summary>
     /// <summary>The options of every compiled version pattern, so a test can prove none fell back to backtracking.</summary>
     internal static IReadOnlyList<(string Product, string Pattern, RegexOptions Options)> CompiledPatternOptions() =>
         Compiled.Value.SelectMany(p => p.Extractors.Select(x => (p.Name, x.ToString(), x.Options))).ToList();
 
+    /// <summary>
+    /// Builds the product list again, not from the cached copy, so a test can check it whatever ran before it (the
+    /// cached build is covered only by the first test that happens to use it).
+    /// </summary>
     internal static (int Products, int Extractors, int Advisories, string? JqueryVersionRead) CompileAgain(string sampleHtml)
     {
         var list = Compile();

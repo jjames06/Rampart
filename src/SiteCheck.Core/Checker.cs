@@ -1018,9 +1018,6 @@ public static class Checker
             rec is null && answer.Failure is not null ? name + ": " + answer.Failure : null);
     }
 
-    private static Task<IReadOnlyList<string>> QueryTxtAsync(string name, CancellationToken ct) =>
-        DnsTxt.QueryAsync(name, ct);
-
     private static async Task<HttpResult> ReadMtaStsPolicyAsync(string hostname, CancellationToken ct)
     {
         var policyHost = "mta-sts." + Hostname.Apex(hostname);
@@ -1188,14 +1185,15 @@ public static class Checker
         };
         var tasks = names.Select(async name =>
         {
-            var txt = await QueryTxtAsync(name, ct);
-            return txt.Any(r => r.Contains("v=DKIM1", StringComparison.OrdinalIgnoreCase) || r.Contains("p=", StringComparison.OrdinalIgnoreCase))
-                ? name
-                : null;
+            var answer = await DnsTxt.AskTxtAsync(name, ct);
+            var hit = answer.Records.Any(r => r.Contains("v=DKIM1", StringComparison.OrdinalIgnoreCase) || r.Contains("p=", StringComparison.OrdinalIgnoreCase));
+            return (Found: hit ? name : null, Failure: answer.Failure is null ? null : name + ": " + answer.Failure);
         });
         var results = await Task.WhenAll(tasks);
-        var found = results.Where(n => n != null).Cast<string>().ToArray();
-        return new SpfResult(names, found.Length == 0 ? null : string.Join(", ", found));
+        var found = results.Where(x => x.Found != null).Select(x => x.Found!).ToArray();
+        // No selector found and any lookup failed: the missing one may be the one that failed, so say so.
+        var failure = results.Select(x => x.Failure).FirstOrDefault(x => x != null);
+        return new SpfResult(names, found.Length == 0 ? null : string.Join(", ", found), found.Length == 0 ? failure : null);
     }
 
     /// <summary>A public file answered 429, 5xx or another status that proves nothing: Incomplete, never NotFound.</summary>
@@ -1380,6 +1378,8 @@ public static class Checker
 
     private static Finding DkimFinding(SpfResult dkim)
     {
+        if (dkim.Failure is not null)
+            return DnsLookupIncomplete("DKIM", dkim, "Requested TXT on common selectors (default, google, selector1, selector2, k1, s1, s2, mail, dkim, smtp) under _domainkey plus the apex. Only parsed names are queried.");
         if (dkim.Record is null)
         {
             return new Finding(
@@ -1758,8 +1758,10 @@ public static class Checker
     private static async Task<SpfResult> LookupNsAsync(string hostname, CancellationToken ct)
     {
         var apex = Hostname.Apex(hostname);
-        var recs = await DnsTxt.QueryNsAsync(apex, ct);
-        return new SpfResult(new[] { apex }, recs.Count == 0 ? null : string.Join(", ", recs.Take(8)));
+        var answer = await DnsTxt.AskNsAsync(apex, ct);
+        var recs = answer.Records;
+        return new SpfResult(new[] { apex }, recs.Count == 0 ? null : string.Join(", ", recs.Take(8)),
+            recs.Count == 0 && answer.Failure is not null ? apex + ": " + answer.Failure : null);
     }
 
     private static Finding MxFinding(SpfResult mx)
@@ -1786,6 +1788,8 @@ public static class Checker
 
     private static Finding NsFinding(SpfResult ns)
     {
+        if (ns.Failure is not null)
+            return DnsLookupIncomplete("Nameservers", ns, "Asked the system resolver for NS on the apex name.");
         if (ns.Record is null)
         {
             return new Finding(
@@ -1970,6 +1974,8 @@ public static class Checker
 
     private static Finding MtaStsDnsFinding(SpfResult rec)
     {
+        if (rec.Failure is not null)
+            return DnsLookupIncomplete("MTA-STS DNS", rec, "Requested TXT on _mta-sts. plus the apex. Only parsed names are queried.");
         if (rec.Record is null)
         {
             return new Finding(
@@ -1989,6 +1995,8 @@ public static class Checker
 
     private static Finding BimiFinding(SpfResult rec)
     {
+        if (rec.Failure is not null)
+            return DnsLookupIncomplete("BIMI", rec, "Requested TXT on default._bimi. plus the apex. Only parsed names are queried.");
         if (rec.Record is null)
         {
             return new Finding(
@@ -2008,6 +2016,8 @@ public static class Checker
 
     private static Finding TlsRptFinding(SpfResult rec)
     {
+        if (rec.Failure is not null)
+            return DnsLookupIncomplete("TLS-RPT", rec, "Requested TXT on _smtp._tls. plus the apex. Only parsed names are queried.");
         if (rec.Record is null)
         {
             return new Finding(
@@ -2028,24 +2038,27 @@ public static class Checker
     private static async Task<SpfResult> LookupMtaStsDnsAsync(string hostname, CancellationToken ct)
     {
         var name = "_mta-sts." + Hostname.Apex(hostname);
-        var txt = await QueryTxtAsync(name, ct);
-        var rec = txt.FirstOrDefault(r => r.Contains("STSv1", StringComparison.OrdinalIgnoreCase));
-        return new SpfResult(new[] { name }, rec is null ? null : rec.Length > 240 ? rec[..240] : rec);
+        var answer = await DnsTxt.AskTxtAsync(name, ct);
+        var rec = answer.Records.FirstOrDefault(r => r.Contains("STSv1", StringComparison.OrdinalIgnoreCase));
+        return new SpfResult(new[] { name }, rec is null ? null : rec.Length > 240 ? rec[..240] : rec,
+            rec is null && answer.Failure is not null ? name + ": " + answer.Failure : null);
     }
 
     private static async Task<SpfResult> LookupBimiAsync(string hostname, CancellationToken ct)
     {
         var name = "default._bimi." + Hostname.Apex(hostname);
-        var txt = await QueryTxtAsync(name, ct);
-        var rec = txt.FirstOrDefault(r => r.Contains("v=BIMI1", StringComparison.OrdinalIgnoreCase) || r.Contains("l=", StringComparison.OrdinalIgnoreCase));
-        return new SpfResult(new[] { name }, rec is null ? null : rec.Length > 240 ? rec[..240] : rec);
+        var answer = await DnsTxt.AskTxtAsync(name, ct);
+        var rec = answer.Records.FirstOrDefault(r => r.Contains("v=BIMI1", StringComparison.OrdinalIgnoreCase) || r.Contains("l=", StringComparison.OrdinalIgnoreCase));
+        return new SpfResult(new[] { name }, rec is null ? null : rec.Length > 240 ? rec[..240] : rec,
+            rec is null && answer.Failure is not null ? name + ": " + answer.Failure : null);
     }
 
     private static async Task<SpfResult> LookupTlsRptAsync(string hostname, CancellationToken ct)
     {
         var name = "_smtp._tls." + Hostname.Apex(hostname);
-        var txt = await QueryTxtAsync(name, ct);
-        var rec = txt.FirstOrDefault(r => r.Contains("TLSRPT", StringComparison.OrdinalIgnoreCase));
-        return new SpfResult(new[] { name }, rec is null ? null : rec.Length > 240 ? rec[..240] : rec);
+        var answer = await DnsTxt.AskTxtAsync(name, ct);
+        var rec = answer.Records.FirstOrDefault(r => r.Contains("TLSRPT", StringComparison.OrdinalIgnoreCase));
+        return new SpfResult(new[] { name }, rec is null ? null : rec.Length > 240 ? rec[..240] : rec,
+            rec is null && answer.Failure is not null ? name + ": " + answer.Failure : null);
     }
 }

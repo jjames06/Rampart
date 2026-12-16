@@ -17,17 +17,17 @@ internal static class ScrollBarNames
 {
     private static bool _registered;
 
-    /// <summary>The name for each scroll bar command, as Windows names its own scroll bar buttons.</summary>
-    internal static readonly IReadOnlyDictionary<ICommand, string> Names = new Dictionary<ICommand, string>
+    /// <summary>The name for each scroll bar command (by its command name), as Windows names its own scroll bar buttons.</summary>
+    internal static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        [ScrollBar.LineUpCommand] = "Line up",
-        [ScrollBar.LineDownCommand] = "Line down",
-        [ScrollBar.PageUpCommand] = "Page up",
-        [ScrollBar.PageDownCommand] = "Page down",
-        [ScrollBar.LineLeftCommand] = "Line left",
-        [ScrollBar.LineRightCommand] = "Line right",
-        [ScrollBar.PageLeftCommand] = "Page left",
-        [ScrollBar.PageRightCommand] = "Page right",
+        [ScrollBar.LineUpCommand.Name] = "Line up",
+        [ScrollBar.LineDownCommand.Name] = "Line down",
+        [ScrollBar.PageUpCommand.Name] = "Page up",
+        [ScrollBar.PageDownCommand.Name] = "Page down",
+        [ScrollBar.LineLeftCommand.Name] = "Line left",
+        [ScrollBar.LineRightCommand.Name] = "Line right",
+        [ScrollBar.PageLeftCommand.Name] = "Page left",
+        [ScrollBar.PageRightCommand.Name] = "Page right",
     };
 
     /// <summary>Names the parts of every scroll bar as it loads. Safe to call more than once.</summary>
@@ -39,19 +39,25 @@ internal static class ScrollBarNames
             new RoutedEventHandler((sender, _) => { if (sender is ScrollBar bar) NameParts(bar); }));
     }
 
-    /// <summary>Gives each arrow and page button in <paramref name="bar"/> its name; returns how many it named.</summary>
+    /// <summary>Gives each unnamed arrow and page button in <paramref name="bar"/> its name; returns how many it named.</summary>
     internal static int NameParts(ScrollBar bar)
     {
         bar.ApplyTemplate();
         var named = 0;
         foreach (var button in RepeatButtons(bar))
         {
-            if (button.Command is not { } command || !Names.TryGetValue(command, out var name)) continue;
-            if (string.IsNullOrEmpty(AutomationProperties.GetName(button))) AutomationProperties.SetName(button, name);
+            if (button.Command is not RoutedCommand command || !Names.TryGetValue(command.Name, out var name)) continue;
+            if (!string.IsNullOrEmpty(AutomationProperties.GetName(button))) continue;
+            AutomationProperties.SetName(button, name);
             named++;
         }
         return named;
     }
+
+    /// <summary>For a test message: every repeat button found and its command.</summary>
+    internal static string Describe(ScrollBar bar) =>
+        $"{VisualTreeHelper.GetChildrenCount(bar)} child(ren); " + string.Join("; ", RepeatButtons(bar).Select(b =>
+            $"{b.Name} command {(b.Command as RoutedCommand)?.Name ?? b.Command?.GetType().Name ?? "none"} name \"{AutomationProperties.GetName(b)}\""));
 
     private static IEnumerable<RepeatButton> RepeatButtons(DependencyObject root)
     {

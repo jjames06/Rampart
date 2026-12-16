@@ -48,4 +48,4 @@ Docs: this file, `what-is-checked.md`, `lawful-use.md`, `KNOWN-ISSUES.md`.
 
 Site: `/rampart` lists every check group in the same order as the handbook, including enterprise portals, without a wall of scanner jargon.
 
-Public pin: **1.9.5** (December 2026: the Windows app is easier to use with a screen reader and the keyboard, the Linux and macOS testing copies are readable in the Desert contrast theme, and version numbers are read reliably on a busy computer).
+Public pin: **1.9.5** (December 2026: the Windows app is easier to use with a screen reader and the keyboard, version numbers are read reliably on a busy computer, and a DNS lookup that does not finish is reported as incomplete, not as a missing record).

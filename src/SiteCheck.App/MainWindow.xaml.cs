@@ -61,13 +61,23 @@ public partial class MainWindow : Window
         return chosen is { IsEnabled: true } && chosen != target ? chosen : null;
     }
 
+    private bool _scopeFocusFallback;
+
     private void ScopeGroup_PreviewGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
+        if (_scopeFocusFallback) return;
         var chosen = KeyboardEntryTarget(StandardScope, AssessmentScope, e.NewFocus, e.OldFocus, ScopeGroup,
             InputManager.Current.MostRecentInputDevice is KeyboardDevice);
         if (chosen is null) return;
         e.Handled = true;
-        Dispatcher.BeginInvoke(() => chosen.Focus(), DispatcherPriority.Input);
+        // The original move was cancelled; if the chosen scope cannot take focus, let it land where Tab meant it to.
+        var target = (RadioButton)e.NewFocus;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (chosen.Focus()) return;
+            _scopeFocusFallback = true;
+            try { target.Focus(); } finally { _scopeFocusFallback = false; }
+        }, DispatcherPriority.Input);
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
