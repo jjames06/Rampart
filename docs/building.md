@@ -92,7 +92,7 @@ Mutation testing checks the tests themselves. Stryker.NET makes many small chang
 
 `.github/workflows/mutation.yml` runs it on Linux by hand (Actions, **Mutation tests**, **Run workflow**), every Monday, and on pull requests that are ready for review and change `src/SiteCheck.Core`, `tests/SiteCheck.Tests` or the mutation setup. Each run tests every file, because a changed-files-only score cannot be compared with the whole-project floor. The job fails, with a plain message, when the score falls under the floor (`thresholds.break` in `tests/SiteCheck.Tests/stryker-config.json`), when Stryker.NET errors, or when it writes no report. The HTML, JSON and Markdown reports are uploaded as the `mutation-report` artifact, and the score per file is on the run's summary page.
 
-To run it on your own PC (unit tests only, no network, about 6 minutes on 8 cores):
+To run it on your own PC (unit tests only, no network; about 6 minutes on 8 cores before 1.9.5, and expect about twice that now, because the fake-network tests reach about 600 more mutants. On GitHub's Linux runner a full run went from 14 to between 30 and 38 minutes):
 
 ```
 dotnet tool restore

@@ -37,7 +37,7 @@ jobs:
     name: Stryker.NET on SiteCheck.Core
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 65
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
@@ -69,8 +69,10 @@ jobs:
           dotnet tool list --local
       # The exit code is saved, not acted on here, so the next step can say plainly what went wrong.
       # Under the job limit, so a hang stops here and the next step can still say why.
+      # 1.9.5: the fake-network tests reach about 600 more mutants, so a full run now takes 30 to 38 minutes
+      # (14 before); 55 leaves room for a slow runner.
       - name: Run Stryker.NET
-        timeout-minutes: 38
+        timeout-minutes: 55
         working-directory: tests/SiteCheck.Tests
         run: |
           set +e
