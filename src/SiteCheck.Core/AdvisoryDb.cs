@@ -94,8 +94,9 @@ public static class AdvisoryDb
                 continue;
             }
             read++;
-            string? version;
-            bool stopped;
+            // Both start with a value so a mutation tool can remove any one statement below and still compile.
+            string? version = null;
+            var stopped = false;
             // The budget is also checked between one product's patterns, so a product with many cannot overrun it.
             Func<bool> outOfTime = () => timedOut is not null && clock.Elapsed > limit;
             try { (version, stopped) = FirstVersion(product.Extractors, html, outOfTime); }
