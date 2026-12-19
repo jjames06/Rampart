@@ -1,6 +1,6 @@
 # Rampart changelog
 
-## 1.9.5 (December 2026, not yet released)
+## 1.9.5 (December 19, 2026)
 
 An accessibility and honesty release. The Windows app is easier to use with a screen reader and the keyboard, Rampart no longer drops an advertised version number when the computer is busy, and a DNS lookup that does not finish is no longer reported as a missing record. Rampart requests the same addresses from a website as in 1.9.4, and the wording of the two permission boxes is the same. The only change a website sees is the version number in the User-Agent, which now reads 1.9.5.
 
