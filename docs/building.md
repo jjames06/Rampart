@@ -67,6 +67,16 @@ Three tests skip outside CI: the one that needs a hosts-file entry mapping `RAMP
 
 The test collections, and the tests within each class, run in a random order on every run, so a test that depends on another one fails. Classes that share a collection keep their fixed order. The first line of the run prints the seed; set `RAMPART_TEST_SEED` to that number to repeat the same order.
 
+### Dash check
+
+We do not use em or en dashes. CI runs `tools/check_dashes.py` on every pull request and push to main, and it fails on any tracked text file that has one, naming the file and line. Run it yourself from the repository root:
+
+```
+python -I tools/check_dashes.py
+```
+
+`.dash-allowlist` lists the files it skips, each with a reason. Today that is only `data/advisories.json`, whose advisory summaries are copied word for word from Retire.js and the GitHub Advisory Database.
+
 ### Screen reader tests (NVDA)
 
 The NVDA tests (`tests/nvda`) start the real NVDA screen reader and the published `Rampart.exe`, press keys through NVDA the way a screen-reader user would, and check what NVDA actually says. They cover:

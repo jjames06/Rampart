@@ -158,7 +158,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | `tests/SiteCheck.Tests/SiteCheck.Tests.csproj` | xUnit test project referencing Core. No network to live origins in CI. |
 | `tests/SiteCheck.Tests/TlsFactsTests.cs` | Locks protocol labels and expiry-window copy. |
 | `tools/build-advisories.mjs` | Release-time builder for data/advisories.json from Retire.js jsrepository.json and GitHub Advisory npm packages (next, react, vue, …). |
-| `.github/workflows/ci.yml` | GitHub Actions: Release build of `SiteCheck.sln` plus `dotnet test` on Windows; `dotnet test` plus a Release build of `SiteCheck.Desktop` on Linux. Uses the SDK in `global.json`. Read-only token. |
+| `.github/workflows/ci.yml` | GitHub Actions: Release build of `SiteCheck.sln` plus `dotnet test` on Windows; `dotnet test` plus a Release build of `SiteCheck.Desktop` on Linux; the dash check (`tools/check_dashes.py` on the runner's Python 3) on Linux. Uses the SDK in `global.json`. Read-only token. |
 | `.github/workflows/mutation.yml` | Mutation tests: Stryker.NET on `SiteCheck.Core` with `tests/SiteCheck.Tests` on Linux, by hand, weekly, and on ready pull requests that change Core, the unit tests or the mutation setup. Full run every time. Fails under the floor in `stryker-config.json`, on a Stryker error, or when the report is missing (`tools/mutation-score.py`). Uploads the HTML, JSON and Markdown reports. Read-only token. |
 | `.github/workflows/codeql.yml` | CodeQL code scanning, security-extended suite: C# built by hand from `SiteCheck.sln` on Windows, and the GitHub Actions workflows. Push, pull request, weekly. Only this job may write security events. |
 | `.github/workflows/release-build.yml` | Manual release build: `tools/publish.ps1`, a Windows launch smoke test of `Rampart.exe`, then an artifact upload. Never creates or edits a GitHub Release. |
@@ -176,6 +176,8 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 | Path | Why it has no CODEMAP header |
 |------|------------------------------|
 | `data/advisories.json` | Generated. Run `node tools/build-advisories.mjs`. |
+| `tools/check_dashes.py` | Company dash checker, copied byte for byte (SHA-256 6c6cc40f8430ad8821982d228eb12d8c6787e329c05b06addb4aa45923465c1d), so it has no header of its own. Fails on an em or en dash in any tracked text file. Run `python -I tools/check_dashes.py` from the repository root. `.gitattributes` keeps it LF so the hash holds on every checkout. |
+| `.dash-allowlist` | Files the dash check skips on purpose, each with its reason. Today only `data/advisories.json` (upstream advisory text). An entry that matches no file fails the check. |
 | `global.json` | Selects the .NET 10.0 SDK. Every project targets net10.0, and the Avalonia 12 source generators need its compiler. |
 | `dist/` | Publish output. |
 | `SiteCheck.sln` | Solution wrapper for Core, App, Desktop and Tests; projects above are the map. `SiteCheck.Maui` stays out because it needs the MAUI workloads. The WPF app targets net10.0-windows, so on Linux or macOS the solution needs `-p:EnableWindowsTargeting=true`. |
