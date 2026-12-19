@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/AvaloniaPixelContrastTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: The drawn-contrast gate (WCAG 2.2 AA, SC 1.4.3 and 1.4.11). Renders the real Avalonia main window (first open, a check running, results with every panel open) and the About Rampart, Lawful use and Licence and warranty windows with the Skia renderer on Avalonia's headless platform, in the shipped dark look, the Fluent light variant (reported only while App.axaml pins Dark), the four Windows 11 contrast themes and the off-Windows high contrast palette. Text: the resolved foreground brush of every visible text element (with opacity) against the background read from the drawn frame, at 4.5:1, or 3:1 for large text; text of a control that is turned off is reported, not gated. Non-text parts, read from the drawn pixels at 3:1: the keyboard focus ring on every focusable control (or, for a control that fills its window, its own focused edge), the progress bar fill against its track and the card, the hostname box border, and the tick box and scope choice outlines and marks. Set RAMPART_CONTRAST_FRAMES to a folder to save each measured view as a PNG.
 // Called by: dotnet test (Windows and Linux).
 // Calls: Avalonia.Headless with Avalonia.Skia, SiteCheck.Desktop.MainWindow, ContrastPalette, SystemPalette.
@@ -79,10 +79,7 @@ public class AvaloniaPixelContrastTests
     /// </summary>
     private static readonly Dictionary<string, (int Count, string Reason)> KnownFailures = new(StringComparer.Ordinal)
     {
-        ["text | Desert contrast theme | Main window, results | panel: text #3D3D3D on #2B2B2B"] = (20,
-            "The open Details, When to do this / when to skip and How to fix this panels keep the Fluent dark theme's panel fill #2B2B2B in high contrast " +
-            "(ExpanderContentBackground is not in ContrastPalette.FluentRoles), so Desert's dark WindowText #3D3D3D on it is 1.30:1. " +
-            "Fix in a product release: give the panel fill the Window role."),
+        // Empty since 1.9.5: the Desert panel fill (1.30:1) is fixed by giving ExpanderContentBackground the Window role.
     };
 
     // ---------------------------------------------------------------- tests

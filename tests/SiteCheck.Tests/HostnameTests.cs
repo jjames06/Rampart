@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/HostnameTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Locks accept/reject table: public DNS names in, IPs (any spelling, including number-only names)/localhost/home suffixes/ports out.
 // Called by: dotnet test.
 // Calls: Hostname.Parse.

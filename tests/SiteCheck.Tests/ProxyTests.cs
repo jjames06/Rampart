@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/ProxyTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Locks the direct-connection rule: pinned connections never go through a proxy (a proxy would turn a HEAD or GET into a CONNECT sent to the website), and a network that only allows a proxy gets one plain message instead of a pile of Incomplete cards.
 // Called by: dotnet test.
 // Calls: Checker.PinnedHandler, Checker.ProxyConfiguredFor, Checker.StopsForProxy, Checker.ProxyLimitFor, Checker.ProxySetForAsync, Checker.ProxyOnlyMessage.

@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.App/MainWindow.xaml.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Windows WPF shell for Rampart.exe. Consent → Checker.RunAsync → FindingGuide → ReportProtect on save.
 // Called by: User. Enter in the hostname box or a permission box runs a check (ConsentFlow.EnterStartsCheck); Escape stops a running check.
 // Calls: SiteCheck.Core only for the actual check.
@@ -35,17 +35,61 @@ public partial class MainWindow : Window
     private CheckReport? _report;
     private CancellationTokenSource? _runCts;
 
+    static MainWindow() => ScrollBarNames.Register();
+
     public MainWindow()
     {
         InitializeComponent();
         DarkTitleBar.Apply(this);
         ConsentNote.Text = ConsentFlow.FirstUseNote;
         UpdateRunHint();
+        ScopeGroup.PreviewGotKeyboardFocus += ScopeGroup_PreviewGotKeyboardFocus;
+        ContentRendered += (_, _) => ScrollBarNames.NameAll(this);
         HostBox.Focus();
+    }
+
+    /// <summary>
+    /// Radio group behaviour: Tab or Shift+Tab into the scope choices lands on the chosen one. WPF's Once mode on its
+    /// own returns to whichever choice the arrow keys last visited, which may not be the chosen one. Only a Tab or
+    /// Shift+Tab press is redirected: a click, an arrow key or a screen reader moving focus is left alone.
+    /// </summary>
+    internal static RadioButton? KeyboardEntryTarget(RadioButton standard, RadioButton assessment, object? newFocus, object? oldFocus, Visual group, bool fromTab)
+    {
+        if (!fromTab || newFocus is not RadioButton target || target.IsChecked == true) return null;
+        if (!group.IsAncestorOf(target)) return null;
+        if (oldFocus is Visual old && (old == group || group.IsAncestorOf(old))) return null;
+        var chosen = standard.IsChecked == true ? standard : assessment.IsChecked == true ? assessment : null;
+        return chosen is { IsEnabled: true } && chosen != target ? chosen : null;
+    }
+
+    private bool _scopeFocusFallback;
+    private bool _tabFocusMove;
+
+    private void ScopeGroup_PreviewGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (_scopeFocusFallback) return;
+        var chosen = KeyboardEntryTarget(StandardScope, AssessmentScope, e.NewFocus, e.OldFocus, ScopeGroup, _tabFocusMove);
+        if (chosen is null) return;
+        e.Handled = true;
+        // The original move was cancelled; if the chosen scope cannot take focus, let it land where Tab meant it to.
+        var target = (RadioButton)e.NewFocus;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (chosen.Focus()) return;
+            _scopeFocusFallback = true;
+            try { target.Focus(); } finally { _scopeFocusFallback = false; }
+        }, DispatcherPriority.Input);
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // Tab and Shift+Tab move focus while this key press is handled. Remember that for the scope redirect, and
+        // forget it once the press is done, so a later focus move (a screen reader, a click) is left alone.
+        if (e.Key == Key.Tab)
+        {
+            _tabFocusMove = true;
+            Dispatcher.BeginInvoke(() => _tabFocusMove = false, DispatcherPriority.Input);
+        }
         if (e.Key == Key.Escape && _runCts != null)
         {
             e.Handled = true;
@@ -178,6 +222,7 @@ public partial class MainWindow : Window
         MoveFocus(ConsentFlow.FocusWhenCheckStarts);
         StatusText.Text = "Resolving public Internet addresses.";
         SectionList.ItemsSource = null;
+        SectionList.Visibility = Visibility.Collapsed;
         NextList.ItemsSource = null;
         StackList.ItemsSource = null;
         LimitsBox.Visibility = Visibility.Collapsed;
@@ -192,29 +237,7 @@ public partial class MainWindow : Window
         {
             var report = await Checker.RunAsync(hostText, progress, ct, SelectedScope());
             outcome = RunOutcome.Finished;
-            _report = report;
-            SectionList.ItemsSource = ToSections(report.Findings, report.NextSteps);
-            if (report.NextSteps.Count > 0)
-            {
-                NextList.ItemsSource = report.NextSteps;
-                NextBox.Visibility = Visibility.Visible;
-            }
-            LimitsList.ItemsSource = report.Limits;
-            LimitsBox.Visibility = Visibility.Visible;
-            SummaryTitle.Text = report.Hostname;
-            SummaryScope.Text = report.Authorization.ScopeName;
-            var attn = report.Findings.Count(f => f.State == FindingState.Attention);
-            var missing = report.Findings.Count(f => f.State == FindingState.NotFound);
-            var incomplete = report.Findings.Count(f => f.State == FindingState.Incomplete);
-            var present = report.Findings.Count(f => f.State == FindingState.Present);
-            var extra = report.NextSteps.Count == 0
-                ? "No further steps were generated for this run."
-                : $"{report.NextSteps.Count} next step{(report.NextSteps.Count == 1 ? "" : "s")} apply to this run.";
-            SummaryBody.Text = $"Checked {report.CheckedAt:yyyy-MM-dd HH:mm} UTC using {string.Join(", ", report.PublicAddresses)}. {attn} need attention, {missing} not found, {incomplete} could not complete, {present} present. {extra}";
-            StackList.ItemsSource = report.Stack
-                .Select(s => s.Version is null ? s.Product : $"{s.Product} {s.Version}")
-                .ToList();
-            SummaryBox.Visibility = Visibility.Visible;
+            ShowReport(report);
             StatusText.Text = SummaryBody.Text;
             CopyButton.IsEnabled = true;
             SaveButton.IsEnabled = true;
@@ -253,6 +276,38 @@ public partial class MainWindow : Window
             Announce(StatusText);
             Announce(ConsentNote, AutomationLiveSetting.Polite);
         }
+    }
+
+    /// <summary>
+    /// Puts a finished report on screen: the summary, the next steps, the findings list (hidden until now, so an
+    /// empty list is never on screen) and the limits.
+    /// </summary>
+    internal void ShowReport(CheckReport report)
+    {
+        _report = report;
+        SectionList.ItemsSource = ToSections(report.Findings, report.NextSteps);
+        SectionList.Visibility = Visibility.Visible;
+        if (report.NextSteps.Count > 0)
+        {
+            NextList.ItemsSource = report.NextSteps;
+            NextBox.Visibility = Visibility.Visible;
+        }
+        LimitsList.ItemsSource = report.Limits;
+        LimitsBox.Visibility = Visibility.Visible;
+        SummaryTitle.Text = report.Hostname;
+        SummaryScope.Text = report.Authorization.ScopeName;
+        var attn = report.Findings.Count(f => f.State == FindingState.Attention);
+        var missing = report.Findings.Count(f => f.State == FindingState.NotFound);
+        var incomplete = report.Findings.Count(f => f.State == FindingState.Incomplete);
+        var present = report.Findings.Count(f => f.State == FindingState.Present);
+        var extra = report.NextSteps.Count == 0
+            ? "No further steps were generated for this run."
+            : $"{report.NextSteps.Count} next step{(report.NextSteps.Count == 1 ? "" : "s")} apply to this run.";
+        SummaryBody.Text = $"Checked {report.CheckedAt:yyyy-MM-dd HH:mm} UTC using {string.Join(", ", report.PublicAddresses)}. {attn} need attention, {missing} not found, {incomplete} could not complete, {present} present. {extra}";
+        StackList.ItemsSource = report.Stack
+            .Select(s => s.Version is null ? s.Product : $"{s.Product} {s.Version}")
+            .ToList();
+        SummaryBox.Visibility = Visibility.Visible;
     }
 
     private UIElement FocusElement(FocusTarget target) => target switch
@@ -479,6 +534,7 @@ public partial class MainWindow : Window
             window.Close();
         };
         window.Loaded += (_, _) => box.Focus();
+        window.ContentRendered += (_, _) => ScrollBarNames.NameAll(window);
         DarkTitleBar.Apply(window);
         window.ShowDialog();
         opener?.Focus();
@@ -611,6 +667,7 @@ public partial class MainWindow : Window
         return new FindingView
         {
             Title = f.Title,
+            CardName = f.Title + (card is null ? "" : ", card " + card),
             State = ReportText.StateLabel(f.State),
             StateKind = StateKindOf(f.State),
             Observation = f.Observation,
@@ -648,6 +705,8 @@ public sealed class FindingSectionView
 public sealed class FindingView
 {
     public string Title { get; set; } = "";
+    /// <summary>The title, plus ", card 2" when two cards share it. Names the card's expanders ("Details for HTTPS").</summary>
+    public string CardName { get; set; } = "";
     public string State { get; set; } = "";
     /// <summary>Present, Attention or Incomplete (<see cref="MainWindow.StateKindOf"/>).</summary>
     public string StateKind { get; set; } = "Incomplete";

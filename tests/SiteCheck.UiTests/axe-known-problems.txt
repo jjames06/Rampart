@@ -4,9 +4,4 @@
 # so this file always matches the app. We prefer fixing over listing: each line here has a proposed fix in the
 # pull request that added it, and fixing one needs a numbered Rampart release.
 
-# The results list (SectionList) is empty until a check finishes, and an empty WPF ItemsControl reports no screen
-# position while it still says it is on screen. Proposed fix: Visibility="Collapsed" on SectionList in
-# src/SiteCheck.App/MainWindow.xaml, set to Visible in Run_Click when a report arrives (like SummaryBox), and
-# AutomationProperties.Name="Findings" so a screen reader can find the results by name.
-normal | BoundingRectangleNotNull | List(50008) | SectionList |
-contrast | BoundingRectangleNotNull | List(50008) | SectionList |
+# None today. The results list (SectionList) lines were fixed in 1.9.5: the list is collapsed until a report arrives.

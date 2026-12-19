@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.Core/Fingerprint.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Product/version from Server/X-Powered-By/generator meta/script comments. Feeds AdvisoryDb. Plugin slugs are not versions.
 // Called by: Checker after headers + HTML.
 // Calls: StackHint records.
@@ -32,7 +32,14 @@ public static class Fingerprint
 
     public static IReadOnlyList<StackHint> FromPublicSurface(
         IReadOnlyDictionary<string, string> headers,
-        string? html)
+        string? html) => FromPublicSurface(headers, html, null);
+
+    /// <summary>As above; a product whose version pattern ran out of time is named in <paramref name="timedOut"/>.</summary>
+    public static IReadOnlyList<StackHint> FromPublicSurface(
+        IReadOnlyDictionary<string, string> headers,
+        string? html,
+        ICollection<string>? timedOut,
+        CancellationToken cancellationToken = default)
     {
         var hints = new List<StackHint>();
         AddHeaderProduct(hints, headers, "X-Powered-By");
@@ -57,7 +64,7 @@ public static class Fingerprint
             foreach (Match m in Generator.Matches(html)) AddGenerator(hints, m.Groups[1].Value);
             foreach (Match m in GeneratorAlt.Matches(html)) AddGenerator(hints, m.Groups[1].Value);
             AddHtmlStack(hints, html);
-            hints.AddRange(AdvisoryDb.DetectFromHtml(html));
+            hints.AddRange(AdvisoryDb.DetectFromHtml(html, timedOut, cancellationToken));
         }
 
         return hints

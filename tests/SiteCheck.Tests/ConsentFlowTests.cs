@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/ConsentFlowTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Locks the per-check confirmation rule: a check runs only with both boxes ticked, the boxes clear after every check that started, and every message names what to do in plain words.
 // Called by: dotnet test.
 // Calls: ConsentFlow, LawfulUse.

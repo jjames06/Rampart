@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/AvaloniaCopyNameTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Builds the real Avalonia MainWindow on the headless platform, fills it with two fix panels and reads the automation name and help text of each fix-line Copy button through its automation peer. Every name must be unique and say which line it copies; the visible label stays "Copy".
 // Called by: dotnet test (Windows and Linux).
 // Calls: Avalonia.Headless, SiteCheck.Desktop.MainWindow.ToSections, FindingGuide.CopyName and CopyHelp.

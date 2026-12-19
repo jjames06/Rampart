@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/AvaloniaDrawnTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Runs the real Avalonia App (App.axaml styles and resources, the Fluent theme) on Avalonia's headless platform and reads what controls actually end up with after their templates are applied, for example the opacity of the hostname box's example text, in normal mode and with high contrast simulated through ContrastPalette.Apply.
 // Called by: dotnet test (Windows and Linux).
 // Calls: Avalonia.Headless, SiteCheck.Desktop.App, ContrastPalette.

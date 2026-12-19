@@ -3,9 +3,7 @@
 # A problem the tests find that is not listed fails the run. A listed line the tests no longer find also fails,
 # so this file always matches the app and can only shrink. Fixing one needs a numbered Rampart release.
 
-# P17 (small items): the results list (SectionList in src/SiteCheck.App/MainWindow.xaml) has no name.
-# Proposed fix: AutomationProperties.Name="Findings" on SectionList, and Visibility="Collapsed" until a report arrives.
-results list | NVDA says 'list' with no name
-
-# Also P17, not checked here: every result card's first expander is named "Details". The offline tests never
-# produce findings, so NVDA never hears those expanders; a person checks them with a screen reader at release.
+# None today. Fixed in 1.9.5: the empty results list was offered before any check and NVDA said just 'list'
+# (the list is now collapsed until a report arrives and is named Findings). The card expanders, now named after
+# their card ("Details for HTTPS"), only appear after a check, so NVDA never hears them here; the in-process
+# tests in tests/SiteCheck.App.Tests/AccessibleStructureTests.cs check their names through UI Automation.

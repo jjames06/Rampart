@@ -25,7 +25,7 @@ The executable is self-contained. The person who runs it does not install the .N
 
 Do not enable `PublishTrimmed`. Trimming has broken WPF resource lookup on this project before. Compression of the single file stays on so the download stays a reasonable size. SmartScreen is about Authenticode, not that flag.
 
-After the EXE is named `Rampart.exe`, `tools\sign-windows.ps1` Authenticode-signs it when `RAMPART_SIGN_PFX` or a Code Signing certificate is present. Keep the product version at 1.9.4 when you only add a signature. Full notes: [signing.md](signing.md).
+After the EXE is named `Rampart.exe`, `tools\sign-windows.ps1` Authenticode-signs it when `RAMPART_SIGN_PFX` or a Code Signing certificate is present. Keep the product version at 1.9.5 when you only add a signature. Full notes: [signing.md](signing.md).
 
 ## User interfaces
 
@@ -45,7 +45,7 @@ dotnet publish src\SiteCheck.Desktop\SiteCheck.Desktop.csproj -c Release -r osx-
 dotnet publish src\SiteCheck.Desktop\SiteCheck.Desktop.csproj -c Release -r osx-arm64 --self-contained true -o dist\osx-arm64
 ```
 
-`tools\publish.ps1` also writes those folders. Zip each folder with `LICENSE`, `NOTICE`, `THIRD-PARTY.md`, `LICENSE.MOBILE`, `how-to-use.md`, `lawful-use.md`, and `TESTING.txt`, then attach `Rampart-linux-x64.zip`, `Rampart-osx-arm64.zip`, and `Rampart-osx-x64.zip` to the v1.9.4 release. Notarize macOS copies with a Developer ID before you treat them as a finished Mac distribution. Store steps: [stores/SUBMIT.md](stores/SUBMIT.md).
+`tools\publish.ps1` also writes those folders. Zip each folder with `LICENSE`, `NOTICE`, `THIRD-PARTY.md`, `LICENSE.MOBILE`, `how-to-use.md`, `lawful-use.md`, `TESTING.txt` and the `licenses` folder (the Avalonia, SkiaSharp, HarfBuzzSharp and Inter font licence texts that THIRD-PARTY.md names), then attach `Rampart-linux-x64.zip`, `Rampart-osx-arm64.zip`, and `Rampart-osx-x64.zip` to the v1.9.5 release. Notarize macOS copies with a Developer ID before you treat them as a finished Mac distribution. Store steps: [stores/SUBMIT.md](stores/SUBMIT.md).
 
 ## Tests
 
@@ -84,7 +84,7 @@ NVDA's speech is heard through a second controller connection to NVDA Remote Acc
 
 Packages are pinned exactly in `tests/nvda/package.json` and its lockfile (`@guidepup/guidepup` 0.41.0, `@guidepup/setup` 0.30.0, which installs NVDA 2026.3.2). Update them only in a pull request, together with `RAMPART_NVDA_BUNDLE` in the workflow.
 
-**Limits.** These tests prove only what NVDA 2026.3.2 said, with its default settings, on GitHub's Windows Server runner. They do not cover JAWS, Narrator, VoiceOver or braille, how the speech sounds, or how easy a person finds the app. A person still checks it with a screen reader before a release. The "Details" expanders on the result cards (all named "Details") are not covered, because the offline tests never produce findings.
+**Limits.** These tests prove only what NVDA 2026.3.2 said, with its default settings, on GitHub's Windows Server runner. They do not cover JAWS, Narrator, VoiceOver or braille, how the speech sounds, or how easy a person finds the app. A person still checks it with a screen reader before a release. NVDA never hears the result cards, because the offline tests never produce findings; the card expanders' names ("Details for HTTPS") and the heading levels are checked through UI Automation in `tests/SiteCheck.App.Tests/AccessibleStructureTests.cs` instead.
 
 ### Mutation tests
 
@@ -92,7 +92,7 @@ Mutation testing checks the tests themselves. Stryker.NET makes many small chang
 
 `.github/workflows/mutation.yml` runs it on Linux by hand (Actions, **Mutation tests**, **Run workflow**), every Monday, and on pull requests that are ready for review and change `src/SiteCheck.Core`, `tests/SiteCheck.Tests` or the mutation setup. Each run tests every file, because a changed-files-only score cannot be compared with the whole-project floor. The job fails, with a plain message, when the score falls under the floor (`thresholds.break` in `tests/SiteCheck.Tests/stryker-config.json`), when Stryker.NET errors, or when it writes no report. The HTML, JSON and Markdown reports are uploaded as the `mutation-report` artifact, and the score per file is on the run's summary page.
 
-To run it on your own PC (unit tests only, no network, about 6 minutes on 8 cores):
+To run it on your own PC (unit tests only, no network; about 6 minutes on 8 cores before 1.9.5, and expect about twice that now, because the fake-network tests reach about 600 more mutants. On GitHub's Linux runner a full run went from 14 to between 30 and 38 minutes):
 
 ```
 dotnet tool restore
@@ -101,9 +101,9 @@ dotnet tool run dotnet-stryker --output ..\..\stryker-output
 python ..\..\tools\mutation-score.py ..\..\stryker-output\reports\mutation-report.json stryker-config.json --local
 ```
 
-`--local` tells the score check that you are reading Stryker's own output; in CI the check also needs Stryker's exit code and fails without it. `dotnet-tools.json` pins the Stryker.NET version. CI sets `RAMPART_TEST_SEED`, so the tests run in the same order on every run. The drawn-contrast Avalonia tests are left out of the mutation run (`test-case-filter`), because they test the Desktop app's look, not Core, and take most of the test time.
+`--local` tells the score check that you are reading Stryker's own output; in CI the check also needs Stryker's exit code and fails without it. `dotnet-tools.json` pins the Stryker.NET version. CI picks a new random `RAMPART_TEST_SEED` on every run and writes it to the job summary, so a test that only passes after another one fails instead of hiding, and any run can be repeated with that seed. The drawn-contrast Avalonia tests are left out of the mutation run (`test-case-filter`), because they test the Desktop app's look, not Core, and take most of the test time.
 
-Current score (15 December 2026, Stryker.NET 5.2.0, Standard level): **28.48%** on the Linux runner (28.61% on Windows), up from 27.47% before the tests in `MutationGuardTests.cs`. The floor is **28%**. For the safety rules: `Hostname.cs` 87.18% (was 70.94%), `PrivateIp.cs` 92.31% (was 79.49%). `Checker.cs` is 15.27%: most of it only runs while connected to a real website. Much of the rest of the gap is wording in `FixGuides.cs`, `Advice.cs` and `EnterpriseSurface.cs`, where a changed sentence is not caught by any test.
+Current score (15 December 2026, Stryker.NET 5.2.0, Standard level, random test order): **32.37%** on the Linux runner (32.08% to 32.37% across three random orders), up from 28.46% before the 1.9.5 network safety and advisory order tests (`NetworkSafetyTests.cs`, `AdvisoryOrderTests.cs`) and 27.47% before `MutationGuardTests.cs`. The floor is **32%**. For the safety rules: `Hostname.cs` 87.18% (was 70.94%), `PrivateIp.cs` 92.31% (was 79.49%). `Checker.cs` is 15.27%: most of it only runs while connected to a real website. Much of the rest of the gap is wording in `FixGuides.cs`, `Advice.cs` and `EnterpriseSurface.cs`, where a changed sentence is not caught by any test.
 
 How to read the report: open `mutation-report.html` and pick a file. **Killed** (or **Timeout**) means a test caught the planted bug. **Survived** means tests ran over that line and none noticed the change. **No coverage** means no test reaches the line at all. The score is caught mutants divided by caught plus survived plus no coverage; compile errors and ignored mutants do not count. Not every survivor is a real gap: some changes make no difference to behaviour (for example removing `RegexOptions.Compiled`), and code that only runs while talking to a real website (sockets, the HTTP client timeout, DNS queries) cannot be reached by tests that never leave the computer. Before raising the floor, measure a new score; never set it above a measured run.
 

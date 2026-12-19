@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.Core/ConsentFlow.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: The per-check confirmation rule and its plain messages, shared by every shell. Both permission boxes must be ticked for each check; they clear on purpose after a check that reached the network, and the shells say so.
 // Called by: SiteCheck.App MainWindow, SiteCheck.Desktop MainWindow, SiteCheck.Maui MainPage.
 // Calls: Hostname.Parse only.

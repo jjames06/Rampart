@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/LookupOutcomeTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Locks how a failed DNS lookup is explained: offline (no network interface up, or only self-assigned and link-local addresses) is told apart, a missing record still mentions the connection because Windows reports some offline lookups as host not found, and the MTA-STS and www/apex lookups use the same outcomes.
 // Called by: dotnet test.
 // Calls: Checker.ClassifyLookupError, Checker.NoPublicAddressMessage, Checker.PolicyHostStop, Checker.SiblingStop.

@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.App.Tests/CopyButtonNameTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Reads the UI Automation name and help text that WPF gives each fix-line Copy button (through its automation peer, as a screen reader sees it) and checks every one is unique and says which line it copies, while the visible label stays "Copy" (WCAG 2.2 SC 2.4.6, 2.5.3, 4.1.2).
 // Called by: dotnet test (Windows only).
 // Calls: SiteCheck.App.MainWindow.ToSections, the real ItemTemplate in MainWindow.xaml, FindingGuide.CopyName and CopyHelp.
@@ -57,6 +57,7 @@ public class CopyButtonNameTests
         {
             var w = new MainWindow();
             w.SectionList.ItemsSource = MainWindow.ToSections(Findings, Steps);
+            w.SectionList.Visibility = Visibility.Visible; // hidden until a report arrives since 1.9.5
             var content = (FrameworkElement)w.Content;
             for (var pass = 0; pass < 3; pass++)
             {
@@ -110,6 +111,7 @@ public class CopyButtonNameTests
             };
             var w = new MainWindow();
             w.SectionList.ItemsSource = MainWindow.ToSections(findings, steps);
+            w.SectionList.Visibility = Visibility.Visible; // hidden until a report arrives since 1.9.5
             var content = (FrameworkElement)w.Content;
             for (var pass = 0; pass < 3; pass++)
             {

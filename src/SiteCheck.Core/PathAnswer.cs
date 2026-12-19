@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.Core/PathAnswer.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: One rule for what an HTTP status on an allowlisted path proves. Only 404 and 410 say "not found"; 401 and 403 say "refused"; no answer, 429, 5xx and any other status say "could not confirm".
 // Called by: LoginSurface, ExposedSurface, PeopleSoftSurface, Checker public-file findings.
 // Calls: None (pure functions).

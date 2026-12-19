@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.Core/AdvisoryDb.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Load embedded data/advisories.json and match advertised product versions against ranges.
 // Called by: Checker via CveCatalog facade. Built at release by tools/build-advisories.mjs.
 // Calls: VersionCmp.
@@ -51,39 +51,145 @@ public static class AdvisoryDb
     public static int ProductCount => CatalogueLoaded ? File.Value.Products.Count : 0;
     public static int AdvisoryCount => CatalogueLoaded ? File.Value.Products.Sum(p => p.Vulns?.Count ?? 0) : 0;
 
-    public static IReadOnlyList<StackHint> DetectFromHtml(string html)
+    public static IReadOnlyList<StackHint> DetectFromHtml(string html) => DetectFromHtml(html, null);
+
+    /// <summary>
+    /// Test seam only: version patterns to use instead of the catalogue's, so a test can make one run out of time.
+    /// The shipped app never sets it.
+    /// </summary>
+    internal static readonly AsyncLocal<IReadOnlyList<(string Name, IReadOnlyList<Regex> Extractors)>?> TestPatterns = new();
+
+    /// <summary>
+    /// The versions the homepage names. A product whose pattern runs out of time is added to <paramref name="timedOut"/>
+    /// and the other products are still read; with no list given, the timeout is thrown.
+    /// </summary>
+    public static IReadOnlyList<StackHint> DetectFromHtml(string html, ICollection<string>? timedOut) =>
+        DetectFromHtml(html, timedOut, CancellationToken.None);
+
+    /// <summary>
+    /// The time all version patterns together may take on one homepage. Each pattern also has
+    /// <see cref="ExtractorTimeout"/>; this stops a page that is slow for many patterns from holding the check for minutes.
+    /// </summary>
+    internal static readonly TimeSpan DetectionBudget = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// As above, and stops between products when <paramref name="cancellationToken"/> is cancelled. With a
+    /// <paramref name="timedOut"/> list, the products not read once <paramref name="budget"/> (default
+    /// <see cref="DetectionBudget"/>) has run out are added to it too, so the report says they were not read.
+    /// </summary>
+    public static IReadOnlyList<StackHint> DetectFromHtml(string html, ICollection<string>? timedOut, CancellationToken cancellationToken, TimeSpan? budget = null)
     {
         if (string.IsNullOrEmpty(html)) return Array.Empty<StackHint>();
         var hints = new List<StackHint>();
-        foreach (var product in Compiled.Value)
+        var products = TestPatterns.Value ?? Compiled.Value.Select(p => (p.Name, (IReadOnlyList<Regex>)p.Extractors)).ToList();
+        var limit = budget ?? DetectionBudget;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var read = 0;
+        foreach (var product in products)
         {
-            string? version = null;
-            string? evidence = null;
-            foreach (var rx in product.Extractors)
+            cancellationToken.ThrowIfCancellationRequested();
+            if (timedOut is not null && read > 0 && clock.Elapsed > limit)
             {
-                Match m;
-                try
-                {
-                    m = rx.Match(html);
-                }
-                catch (RegexMatchTimeoutException)
-                {
-                    continue;
-                }
-                if (!m.Success || m.Groups.Count < 2) continue;
-                var v = m.Groups[1].Value;
-                if (string.IsNullOrWhiteSpace(v)) continue;
-                version = v;
-                evidence = "A script or file URL on the homepage named this version.";
-                break;
+                timedOut.Add(product.Name);
+                continue;
+            }
+            read++;
+            // Both start with a value so a mutation tool can remove any one statement below and still compile.
+            string? version = null;
+            var stopped = false;
+            // The budget is also checked between one product's patterns, so a product with many cannot overrun it.
+            Func<bool> outOfTime = () => timedOut is not null && clock.Elapsed > limit;
+            try { (version, stopped) = FirstVersion(product.Extractors, html, outOfTime); }
+            catch (RegexMatchTimeoutException) when (timedOut is not null)
+            {
+                timedOut.Add(product.Name);
+                continue;
+            }
+            if (stopped)
+            {
+                timedOut!.Add(product.Name);
+                continue;
             }
             if (version != null)
             {
-                hints.Add(new StackHint(product.Name, version, evidence!));
+                hints.Add(new StackHint(product.Name, version, "A script or file URL on the homepage named this version."));
             }
         }
         return hints;
     }
+
+    /// <summary>
+    /// The time each version pattern may take on one homepage. The first match of a pattern builds its matcher, which
+    /// took 81 to 97 ms on a busy PC; the old 50 ms budget then dropped jQuery silently. Every pattern runs without
+    /// backtracking where it can, which is linear in the capped body, so 2 seconds is never reached by a real page.
+    /// </summary>
+    internal static readonly TimeSpan ExtractorTimeout = TimeSpan.FromSeconds(2);
+
+    /// <summary>The version the first matching pattern names, or null when none matches. A timeout is thrown, not hidden.</summary>
+    /// <summary>
+    /// As <see cref="FirstVersion(IEnumerable{Regex}, string)"/>, and stops before a pattern after the first when
+    /// <paramref name="outOfTime"/> says so; Stopped is then true and no version was read.
+    /// </summary>
+    internal static (string? Version, bool Stopped) FirstVersion(IEnumerable<Regex> extractors, string html, Func<bool> outOfTime)
+    {
+        var first = true;
+        foreach (var rx in extractors)
+        {
+            if (!first && outOfTime()) return (null, true);
+            first = false;
+            var m = rx.Match(html);
+            if (!m.Success || m.Groups.Count < 2) continue;
+            var v = m.Groups[1].Value;
+            if (string.IsNullOrWhiteSpace(v)) continue;
+            return (v, false);
+        }
+        return (null, false);
+    }
+
+    internal static string? FirstVersion(IEnumerable<Regex> extractors, string html)
+    {
+        foreach (var rx in extractors)
+        {
+            // A RegexMatchTimeoutException is not caught here: DetectFromHtml names the product, and Checker reports
+            // "Advertised stack" as could not complete, instead of saying the homepage named no version for it.
+            var m = rx.Match(html);
+            if (!m.Success || m.Groups.Count < 2) continue;
+            var v = m.Groups[1].Value;
+            if (string.IsNullOrWhiteSpace(v)) continue;
+            return v;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Reads advisories.json again, not from the cached copy, so a test can check the load whatever ran before it.
+    /// </summary>
+    internal static (string Built, int Products, int Advisories) ReadCatalogue()
+    {
+        var dto = Load();
+        return (dto.Built ?? "", dto.Products.Count, dto.Products.Sum(p => p.Vulns?.Count ?? 0));
+    }
+
+    /// <summary>The options of every compiled version pattern, so a test can prove none fell back to backtracking.</summary>
+    internal static IReadOnlyList<(string Product, string Pattern, RegexOptions Options)> CompiledPatternOptions() =>
+        Compiled.Value.SelectMany(p => p.Extractors.Select(x => (p.Name, x.ToString(), x.Options))).ToList();
+
+    /// <summary>
+    /// Builds the product list again, not from the cached copy, so a test can check it whatever ran before it (the
+    /// cached build is covered only by the first test that happens to use it).
+    /// </summary>
+    internal static (int Products, int Extractors, int Advisories, string? JqueryVersionRead) CompileAgain(string sampleHtml)
+    {
+        var list = Compile();
+        var jquery = list.FirstOrDefault(p => p.Name == "jQuery");
+        return (list.Count, list.Sum(p => p.Extractors.Count), list.Sum(p => p.Vulns.Count),
+            jquery is null ? null : FirstVersion(jquery.Extractors, sampleHtml));
+    }
+
+    /// <summary>Every version pattern in advisories.json that does not compile (a test keeps this empty).</summary>
+    internal static IReadOnlyList<string> PatternsThatDoNotCompile() =>
+        Load().Products.SelectMany(p => (p.Extractors ?? new List<string>()).Select(x => (p.Name, x)))
+            .Where(t => TryCompile(t.x) is null).Select(t => t.Name + ": " + t.x).ToList();
 
     public static IReadOnlyList<(CveCatalog.Entry Entry, StackHint Hint)> Match(IEnumerable<StackHint> stack)
     {
@@ -211,7 +317,7 @@ public static class AdvisoryDb
             return new Regex(
                 source,
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled | RegexOptions.NonBacktracking,
-                TimeSpan.FromMilliseconds(50));
+                ExtractorTimeout);
         }
         catch (ArgumentException)
         {
@@ -220,7 +326,7 @@ public static class AdvisoryDb
                 return new Regex(
                     source,
                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled,
-                    TimeSpan.FromMilliseconds(50));
+                    ExtractorTimeout);
             }
             catch (ArgumentException)
             {

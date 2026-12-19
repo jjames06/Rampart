@@ -1,5 +1,5 @@
 # CODEMAP FILE: .github/workflows/ui-tests.yml
-# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.4
+# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.5
 # Role: Real-app UI tests on every pull request. Publishes Rampart.exe exactly as tools/publish.ps1 does (single-file, self-contained, compressed; unsigned here), starts it, drives it by keyboard through Windows UI Automation (FlaUI) and scans it with Axe.Windows, in the normal theme and with a Windows contrast theme on.
 # Called by: GitHub Actions, pull requests to main that change more than docs.
 # Calls: actions/checkout, actions/setup-dotnet, dotnet publish, dotnet test tests/SiteCheck.UiTests, actions/upload-artifact (failure screenshots and scan files).

@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/PrivateIpParityTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.4
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
 // Role: Runs the shared address parity table (data/address-parity.tsv) through PrivateIp so Rampart and the company website give the same answer for every row.
 // Called by: dotnet test.
 // Calls: PrivateIp.IsBlocked(string), PrivateIp.IsBlocked(IPAddress).
