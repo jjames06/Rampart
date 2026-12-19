@@ -1,4 +1,4 @@
 # Files that may keep em or en dashes on purpose. Read by tools/check_dashes.py.
 # One path or glob per line, then "#" and the reason. An entry that matches no
 # tracked file fails the check, so remove an entry when its file goes away.
-data/advisories.json # third-party advisory summaries (Retire.js and GitHub Advisory Database) copied word for word by tools/build-advisories.mjs; we do not edit upstream text
+data/advisories.json # catalogue built 2026-11-26, before tools/build-advisories.mjs replaced dashes in third-party summaries; the app replaces them on display (AdvisoryDb.PlainText); remove this entry at the next catalogue rebuild

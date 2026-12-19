@@ -69,13 +69,13 @@ The test collections, and the tests within each class, run in a random order on 
 
 ### Dash check
 
-We do not use em or en dashes. CI runs `tools/check_dashes.py` on every pull request and push to main, and it fails on any tracked text file that has one, naming the file and line. Run it yourself from the repository root:
+We do not use em or en dashes. CI runs `tools/check_dashes.py` on every pull request to main and every push to main, and it fails on any tracked text file that has one, naming the file and line. Run it yourself from the repository root:
 
 ```
 python -I tools/check_dashes.py
 ```
 
-`.dash-allowlist` lists the files it skips, each with a reason. Today that is only `data/advisories.json`, whose advisory summaries are copied word for word from Retire.js and the GitHub Advisory Database.
+`.dash-allowlist` lists the files it skips, each with a reason. Today that is only `data/advisories.json`. The catalogue was built on November 26, 2026, before `tools/build-advisories.mjs` began replacing dashes in third-party advisory summaries, so four summaries still have one. The app replaces them when it shows a summary (`AdvisoryDb.PlainText`). Remove the entry when the catalogue is next rebuilt; we do not rebuild it outside a release, because it ships with the app.
 
 ### Screen reader tests (NVDA)
 

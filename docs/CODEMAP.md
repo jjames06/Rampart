@@ -177,7 +177,7 @@ Open any `.cs` / `.xaml` / tool. The top of the file answers: what is this, who 
 |------|------------------------------|
 | `data/advisories.json` | Generated. Run `node tools/build-advisories.mjs`. |
 | `tools/check_dashes.py` | Company dash checker, copied byte for byte (SHA-256 6c6cc40f8430ad8821982d228eb12d8c6787e329c05b06addb4aa45923465c1d), so it has no header of its own. Fails on an em or en dash in any tracked text file. Run `python -I tools/check_dashes.py` from the repository root. `.gitattributes` keeps it LF so the hash holds on every checkout. |
-| `.dash-allowlist` | Files the dash check skips on purpose, each with its reason. Today only `data/advisories.json` (upstream advisory text). An entry that matches no file fails the check. |
+| `.dash-allowlist` | Files the dash check skips on purpose, each with its reason. Today only `data/advisories.json`, built before the builder replaced dashes; remove the entry at the next catalogue rebuild. An entry that matches no file fails the check. |
 | `global.json` | Selects the .NET 10.0 SDK. Every project targets net10.0, and the Avalonia 12 source generators need its compiler. |
 | `dist/` | Publish output. |
 | `SiteCheck.sln` | Solution wrapper for Core, App, Desktop and Tests; projects above are the map. `SiteCheck.Maui` stays out because it needs the MAUI workloads. The WPF app targets net10.0-windows, so on Linux or macOS the solution needs `-p:EnableWindowsTargeting=true`. |
