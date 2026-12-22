@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/ProbeHonestyRound9Tests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Locks the review round 9 fixes: phpinfo pages are caught from markers in the first 2 KB (April 1 logo case) and lookalikes are not; robots.txt 4xx and security.txt 401 or 403 are Not found with honest wording; the RFC 9309 redirect rule is quoted; a security.txt that is an HTML page or has no Contact line is not a valid file; the Private files wording names what Rampart recognises; the changelog makes no "always carry" claim.
 // Called by: dotnet test.
 // Calls: Checker.PublicFileFinding, FixGuides.Ensure, ExposedSurface. Reads tests/SiteCheck.Tests/Samples/path-bodies (reviewer samples of real phpinfo, mod_status and lookalike pages).

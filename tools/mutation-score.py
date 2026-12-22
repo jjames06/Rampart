@@ -1,5 +1,5 @@
 # CODEMAP FILE: tools/mutation-score.py
-# Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+# Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 # Role: Reads the Stryker.NET JSON report and the floor in tests/SiteCheck.Tests/stryker-config.json, prints the score overall and per file, and fails with a plain message when the run crashed, the report is missing, malformed or empty, the floor is not a valid number, or the score is under the floor.
 # Called by: .github/workflows/mutation.yml; by hand after a local run with --local (see docs/building.md, Mutation tests).
 # Calls: Python standard library only.

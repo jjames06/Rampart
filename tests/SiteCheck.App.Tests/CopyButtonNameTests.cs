@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.App.Tests/CopyButtonNameTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Reads the UI Automation name and help text that WPF gives each fix-line Copy button (through its automation peer, as a screen reader sees it) and checks every one is unique and says which line it copies, while the visible label stays "Copy" (WCAG 2.2 SC 2.4.6, 2.5.3, 4.1.2).
 // Called by: dotnet test (Windows only).
 // Calls: SiteCheck.App.MainWindow.ToSections, the real ItemTemplate in MainWindow.xaml, FindingGuide.CopyName and CopyHelp.

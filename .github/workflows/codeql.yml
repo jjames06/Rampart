@@ -1,5 +1,5 @@
 # CODEMAP FILE: .github/workflows/codeql.yml
-# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.5
+# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.6
 # Role: CodeQL code scanning with the security-extended query suite. C# is built by hand (dotnet build SiteCheck.sln) on windows-latest so the WPF app, XAML-generated code and Avalonia source-generated code are all compiled and extracted. GitHub Actions workflows are scanned without a build.
 # Called by: GitHub Actions (push to main, pull requests to main, weekly schedule, manual run).
 # Calls: actions/checkout, actions/setup-dotnet, github/codeql-action init/analyze, dotnet build.
@@ -53,8 +53,8 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      # v4.39.6. SHA pin, not a floating tag.
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      # v4.39.7 (fixes GHSA-r4rr-x8p7-qv2x), resolved through the GitHub API to this commit. SHA pin, not a floating tag.
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
@@ -64,6 +64,6 @@ jobs:
       - if: matrix.build-mode == 'manual'
         name: Build SiteCheck.sln for CodeQL
         run: dotnet build SiteCheck.sln -c Release --nologo --no-incremental -p:UseSharedCompilation=false
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: "/language:${{ matrix.language }}"

@@ -1,4 +1,4 @@
-Rampart 1.9.5 extra-desktop testing copy
+Rampart 1.9.6 extra-desktop testing copy
 ========================================
 
 The recommended public program is the Windows file Rampart.exe.

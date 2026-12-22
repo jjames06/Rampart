@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/AdvisoryOrderTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Locks the advisory catalogue against the order problems found in December 2026 (P18): the version-reading patterns have a time budget a slow, busy PC cannot hit on its first match, the catalogue load is tested on its own in every test order, and a match that only a constraint-style range can give is asserted, so a broken constraint check is caught.
 // Called by: dotnet test.
 // Calls: AdvisoryDb, CveCatalog, Fingerprint.

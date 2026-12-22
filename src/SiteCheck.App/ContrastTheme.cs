@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.App/ContrastTheme.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Windows contrast themes (WCAG 2.2 SC 1.4.3, 1.4.11). Swaps every palette brush and effect in App.xaml for the user's own Windows system colours while a contrast theme is on, and puts the App.xaml values back when it is off. Follows the theme live.
 // Called by: App.xaml.cs (startup, SystemParameters.StaticPropertyChanged, SystemEvents.UserPreferenceChanged). tests/SiteCheck.App.Tests links this file.
 // Calls: System.Windows.SystemColors only.

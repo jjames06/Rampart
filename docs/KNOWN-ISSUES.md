@@ -10,7 +10,9 @@
 
 ## Linux and macOS
 
-The zips on the v1.9.5 release are testing copies. Linux needs `chmod +x Rampart`. macOS Gatekeeper may ask to open from Finder. [TESTING.txt](TESTING.txt).
+The zips on the v1.9.6 release are testing copies. Linux needs `chmod +x Rampart`. macOS Gatekeeper may ask to open from Finder. [TESTING.txt](TESTING.txt).
+
+The Linux testing copy does not follow a high contrast setting. Avalonia 12.2.2, the user interface library the testing copies are built on, never reports high contrast on Linux (its Linux settings reader, `Avalonia.FreeDesktop/DBusPlatformSettings.cs`, reads only the colour scheme and accent colour), so the Linux copy always uses its normal colours. On macOS Avalonia does report it; we have not yet tried that on a Mac.
 
 ## iPhone and Android
 

@@ -1,0 +1,9 @@
+{
+  "_about": "Parts of the Stryker.NET mutation run (tools/mutation-shards.py, .github/workflows/mutation.yml). Each listed file is owned by one part; the rest part owns every other file in src/SiteCheck.Core. Balanced by tested mutants in the 2026-12-21 full run (Killed, Survived and Timeout): checker 944, words 845, surfaces 931, rest about 1263 in many small files.",
+  "shards": [
+    { "name": "checker", "files": ["Checker.cs"] },
+    { "name": "words", "files": ["FixGuides.cs", "Advice.cs"] },
+    { "name": "surfaces", "files": ["EnterpriseSurface.cs", "LoginSurface.cs", "PrivateIp.cs", "AdvisoryDb.cs"] },
+    { "name": "rest", "rest": true }
+  ]
+}

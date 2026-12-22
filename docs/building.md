@@ -25,7 +25,7 @@ The executable is self-contained. The person who runs it does not install the .N
 
 Do not enable `PublishTrimmed`. Trimming has broken WPF resource lookup on this project before. Compression of the single file stays on so the download stays a reasonable size. SmartScreen is about Authenticode, not that flag.
 
-After the EXE is named `Rampart.exe`, `tools\sign-windows.ps1` Authenticode-signs it when `RAMPART_SIGN_PFX` or a Code Signing certificate is present. Keep the product version at 1.9.5 when you only add a signature. Full notes: [signing.md](signing.md).
+After the EXE is named `Rampart.exe`, `tools\sign-windows.ps1` Authenticode-signs it when `RAMPART_SIGN_PFX` or a Code Signing certificate is present. Keep the product version at 1.9.6 when you only add a signature. Full notes: [signing.md](signing.md).
 
 ## User interfaces
 
@@ -45,7 +45,7 @@ dotnet publish src\SiteCheck.Desktop\SiteCheck.Desktop.csproj -c Release -r osx-
 dotnet publish src\SiteCheck.Desktop\SiteCheck.Desktop.csproj -c Release -r osx-arm64 --self-contained true -o dist\osx-arm64
 ```
 
-`tools\publish.ps1` also writes those folders. Zip each folder with `LICENSE`, `NOTICE`, `THIRD-PARTY.md`, `LICENSE.MOBILE`, `how-to-use.md`, `lawful-use.md`, `TESTING.txt` and the `licenses` folder (the Avalonia, SkiaSharp, HarfBuzzSharp and Inter font licence texts that THIRD-PARTY.md names), then attach `Rampart-linux-x64.zip`, `Rampart-osx-arm64.zip`, and `Rampart-osx-x64.zip` to the v1.9.5 release. Notarize macOS copies with a Developer ID before you treat them as a finished Mac distribution. Store steps: [stores/SUBMIT.md](stores/SUBMIT.md).
+`tools\publish.ps1` also writes those folders. Zip each folder with `LICENSE`, `NOTICE`, `THIRD-PARTY.md`, `LICENSE.MOBILE`, `how-to-use.md`, `lawful-use.md`, `TESTING.txt` and the `licenses` folder (the Avalonia, SkiaSharp, HarfBuzzSharp and Inter font licence texts that THIRD-PARTY.md names), then attach `Rampart-linux-x64.zip`, `Rampart-osx-arm64.zip`, and `Rampart-osx-x64.zip` to the v1.9.6 release. Notarize macOS copies with a Developer ID before you treat them as a finished Mac distribution. Store steps: [stores/SUBMIT.md](stores/SUBMIT.md).
 
 ## Tests
 
@@ -85,7 +85,7 @@ The NVDA tests (`tests/nvda`) start the real NVDA screen reader and the publishe
 - Check this hostname: its name and "button";
 - the results list: its name and "list";
 - a press with a box missing: the permission note is spoken, and UI Automation reports it as assertive;
-- after a check of a private test name, which Rampart's private-address rule stops before any connection: the status line is spoken once, the app raises its LiveRegionChanged event exactly once (counted through UI Automation, because NVDA can merge two announcements that come back to back), and UI Automation reports it as polite;
+- after a check of a private test name, which Rampart's private-address rule stops before any connection: the status line is spoken once, the app raises its LiveRegionChanged event exactly once (counted through UI Automation, because NVDA can merge two announcements that come back to back), UI Automation reports it as polite, no other control raises LiveRegionChanged (a planted extra announcement was shown to fail this check in 1.9.6), and a second press with both boxes cleared makes the permission note assertive;
 - the Tab order: box 1, box 2, Check this hostname, then Open report.
 
 NVDA's speech is heard through a second controller connection to NVDA Remote Access on the runner (127.0.0.1) that sends no keys; if it drops, the tests fail with "lost the NVDA speech connection" instead of reporting silence. Keys go through Guidepup, and Space is pressed only after UI Automation confirms, read only, that focus is on the intended control. They match key words, not whole sentences. A wait for speech gives NVDA 15 seconds and, if it runs out, fails with everything NVDA said, for example `NVDA did not say 'Check this hostname' and 'button' within 15 seconds. It said: ...`. Known problems are listed exactly in `tests/nvda/known-problems.txt`; a new problem fails the run, and so does a listed one that is fixed.
@@ -100,7 +100,7 @@ Packages are pinned exactly in `tests/nvda/package.json` and its lockfile (`@gui
 
 Mutation testing checks the tests themselves. Stryker.NET makes many small changes to `SiteCheck.Core` (each one a planted bug, called a mutant: `>` becomes `>=`, `&&` becomes `||`, a line is removed), runs the unit tests against each one, and reports which ones no test notices. A mutant that survives is a bug the tests would miss.
 
-`.github/workflows/mutation.yml` runs it on Linux by hand (Actions, **Mutation tests**, **Run workflow**), every Monday, and on pull requests that are ready for review and change `src/SiteCheck.Core`, `tests/SiteCheck.Tests` or the mutation setup. Each run tests every file, because a changed-files-only score cannot be compared with the whole-project floor. The job fails, with a plain message, when the score falls under the floor (`thresholds.break` in `tests/SiteCheck.Tests/stryker-config.json`), when Stryker.NET errors, or when it writes no report. The HTML, JSON and Markdown reports are uploaded as the `mutation-report` artifact, and the score per file is on the run's summary page.
+`.github/workflows/mutation.yml` runs it on Linux by hand (Actions, **Mutation tests**, **Run workflow**), every Monday, and on pull requests that are ready for review and change `src/SiteCheck.Core`, `tests/SiteCheck.Tests` or the mutation setup. Each run tests every file, because a changed-files-only score cannot be compared with the whole-project floor. Since 1.9.6 the run is split into parts that run side by side, because one full run had grown to 39 to 50 minutes and ran out of its 55 minute limit three times on December 19. `tools/mutation-shards.json` lists the parts: each named part owns the files it lists, and the rest part owns every other file in `src/SiteCheck.Core`. Each part runs Stryker.NET with `--mutate` patterns for its own files and `--break-at 0`, then the score job merges the part reports with `tools/mutation-shards.py` (each file taken only from the part that owns it) and checks the merged score against the floor with `tools/mutation-score.py`. The run fails, with a plain message, when the merged score falls under the floor (`thresholds.break` in `tests/SiteCheck.Tests/stryker-config.json`), when Stryker.NET errors in any part, when a part writes no report or hits Safe Mode, or when a file is missing from the part that owns it. Each part's HTML, JSON and Markdown reports are uploaded as a `mutation-part-NAME` artifact, the merged JSON as `mutation-report`, and the score per file is on the run's summary page. To rebalance the parts, move file names in `tools/mutation-shards.json`; the plan job refuses a file listed twice or a file Core no longer has.
 
 To run it on your own PC (unit tests only, no network; about 6 minutes on 8 cores before 1.9.5, and expect about twice that now, because the fake-network tests reach about 600 more mutants. On GitHub's Linux runner a full run went from 14 to between 30 and 38 minutes):
 

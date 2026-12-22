@@ -1,6 +1,6 @@
 <!--
   CODEMAP FILE: tests/SiteCheck.Tests/SiteCheck.Tests.csproj
-  Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+  Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
   Role: xUnit test project referencing Core. No network to live origins in CI.
   Called by: dotnet test; tools/publish.ps1 should run tests first.
   Calls: SiteCheck.Core; SiteCheck.Desktop (ContrastPalette and the App resources); Avalonia.Headless runs the real Avalonia App without a window (AvaloniaDrawnTests).
@@ -21,13 +21,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia.Headless" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
     <!-- Draws real frames with the same Skia renderer the app uses, so the drawn-contrast tests can read pixels. -->
-    <PackageReference Include="Avalonia.Skia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
     <PackageReference Include="coverlet.collector" Version="10.1.1" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
 
   <ItemGroup>

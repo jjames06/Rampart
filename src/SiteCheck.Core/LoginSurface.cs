@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.Core/LoginSurface.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Allowlisted GET of common public sign-in and admin paths. Brochure sites whose admin paths answer 404 or 410 (or 401/403, "refused or not found") are Present, not Attention. No answer, 429, 5xx or another status is Incomplete (PathAnswer), never "not published".
 // Called by: Checker parallel probes. ProbeNamedPathsAsync is shared with ExposedSurface and PeopleSoftSurface.
 // Calls: HttpClient GET only, no auth, no POST.

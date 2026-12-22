@@ -32,7 +32,7 @@ The Linux and macOS zips (`Rampart-linux-x64.zip`, `Rampart-osx-x64.zip`, `Rampa
 
 | Shipped in the zips | Version | Licence | Copyright | Licence text |
 | --- | --- | --- | --- | --- |
-| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Skia, Avalonia.HarfBuzz, Avalonia.X11, Avalonia.FreeDesktop, Avalonia.FreeDesktop.AtSpi, Avalonia.Native (macOS, including its native `libAvaloniaNative.dylib`), Avalonia.Remote.Protocol, Avalonia.Fonts.Inter (the code) | 12.2.1 | MIT | The AvaloniaUI Project (AvaloniaUI OÜ) | `licenses/AVALONIA-MIT.txt` |
+| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Skia, Avalonia.HarfBuzz, Avalonia.X11, Avalonia.FreeDesktop, Avalonia.FreeDesktop.AtSpi, Avalonia.Native (macOS, including its native `libAvaloniaNative.dylib`), Avalonia.Remote.Protocol, Avalonia.Fonts.Inter (the code) | 12.2.2 | MIT | The AvaloniaUI Project (AvaloniaUI OÜ) | `licenses/AVALONIA-MIT.txt` |
 | Inter font files inside Avalonia.Fonts.Inter (Inter 3.019: Thin, Light, Regular, Medium, SemiBold, Bold) | 3.019 | SIL Open Font License 1.1 (the fonts themselves, as their own name tables say) | The Inter Project Authors | `licenses/INTER-OFL-1.1.txt` |
 | SkiaSharp and its native library (`libSkiaSharp.so`, `libSkiaSharp.dylib`) | 3.119.4 | MIT | Xamarin, Inc. and Microsoft Corporation | `licenses/SKIASHARP-HARFBUZZSHARP-MIT.txt` |
 | HarfBuzzSharp and its native library (`libHarfBuzzSharp.so`, `libHarfBuzzSharp.dylib`) | 8.3.1.3 | MIT | Xamarin, Inc. and Microsoft Corporation | `licenses/SKIASHARP-HARFBUZZSHARP-MIT.txt` |

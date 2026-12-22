@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/BodyDecodeTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Locks body decoding: one leading UTF-8 byte-order mark is dropped, so a Notepad-saved security.txt is read correctly, an HTML soft 404 with a BOM is not mistaken for a leaked file, and a real leaked file with a BOM is still flagged.
 // Called by: dotnet test.
 // Calls: Checker.DecodeBody, Checker.PublicFileFinding, ExposedSurface.LooksLeaked.

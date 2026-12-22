@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.UiTests/RampartApp.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Starts one real Rampart.exe for one test, finds its controls through UI Automation, sends real keyboard input, saves a screenshot when a test fails, and always stops the process it started.
 // Called by: every test class in tests/SiteCheck.UiTests.
 // Calls: FlaUI UIA3, the published Rampart.exe named by RAMPART_EXE.

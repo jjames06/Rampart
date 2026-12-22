@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/AccessibleNameTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Locks an accessible name on every input and button in both window layouts (WCAG 2.2 SC 4.1.2 Name, Role, Value; SC 1.3.1 Info and Relationships). A text box needs AutomationProperties.Name or LabeledBy, because a label beside it or a placeholder is not its name. A button, permission box, scope choice or Details header gets its name from its own text content or from AutomationProperties.Name.
 // Called by: dotnet test.
 // Calls: nothing outside the test project. Reads src/SiteCheck.App/MainWindow.xaml, MainWindow.xaml.cs and src/SiteCheck.Desktop/MainWindow.axaml, MainWindow.axaml.cs as text.

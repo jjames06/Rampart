@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/MutationGuardTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Tests added from the mutation testing run (.github/workflows/mutation.yml). Each one kills a planted bug that no other test caught in the safety rules: hostname length, label and suffix rules, the DNS name guard, the private-address parser and its near misses, redirects off, the refused-connection note, the response size cap and the path allowlist.
 // Called by: dotnet test; dotnet dotnet-stryker (tests/SiteCheck.Tests/stryker-config.json).
 // Calls: Hostname, PrivateIp, Checker.PinnedHandler, Checker.FailureNote, Checker.DecodeBody, Checker.HasUsableAddress; by reflection the private Checker.ReadCappedBodyAsync and Checker.ReadPublicPathAsync (no product change, so the names are checked and a rename fails loudly).
