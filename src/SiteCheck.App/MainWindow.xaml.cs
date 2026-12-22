@@ -275,6 +275,7 @@ public partial class MainWindow : Window
             MoveFocus(ConsentFlow.FocusAfterCheck(outcome));
             Announce(StatusText);
             Announce(ConsentNote, AutomationLiveSetting.Polite);
+            Announce(RunHint); // PLANTED BUG for the L-B proof: a third live announcement. Reverted in the next commit.
         }
     }
 
