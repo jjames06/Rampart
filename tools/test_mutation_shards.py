@@ -11,7 +11,7 @@ import json
 import os
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("mutation_shards", os.path.join(HERE, "mutation-shards.py"))
@@ -80,9 +80,17 @@ class Workspace:
 
     def merge(self):
         out = os.path.join(self.dir, "merged")
-        with redirect_stdout(io.StringIO()):
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             code = ms.merge(self.manifest, self.core, self.parts, out)
         return out, code
+
+    def add_core_file(self, rel):
+        path = os.path.join(self.core, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "w").close()
+
+    def part_dir(self, name):
+        return os.path.join(self.parts, f"mutation-part-{name}")
 
 
 class ManifestTests(unittest.TestCase):
@@ -199,6 +207,98 @@ class MergeTests(unittest.TestCase):
         os.remove(os.path.join(self.ws.parts, "mutation-part-rest", "exit-code.txt"))
         _, code = self.ws.merge()
         self.assertNotEqual("0", code)
+
+    # Review of PR #53 (December 22): Stryker.NET 5.2.0 lists every project file in every part's report and marks the
+    # mutants outside a part's --mutate patterns Ignored with the reason "Removed by mutate filter".
+    def test_an_owned_file_whose_mutants_the_mutate_filter_removed_fails(self):
+        self.ws.part("checker", report({"Checker.cs": [{"id": "1", "status": "Ignored", "statusReason": "Removed by mutate filter"}]}))
+        self.ws.part("words", report({"Advice.cs": mutants("Killed"), "FixGuides.cs": mutants("Killed")}))
+        self.ws.part("rest", report({"Hostname.cs": mutants("Killed"), "Models.cs": []}))
+        with self.assertRaises(SystemExit):
+            self.ws.merge()
+
+    def test_an_ignored_mutant_for_another_reason_is_kept(self):
+        self.ws.part("checker", report({"Checker.cs": [{"id": "1", "status": "Ignored", "statusReason": "Removed by block already covered filter"}]}))
+        self.ws.part("words", report({"Advice.cs": mutants("Killed"), "FixGuides.cs": mutants("Killed")}))
+        self.ws.part("rest", report({"Hostname.cs": mutants("Killed"), "Models.cs": []}))
+        _, code = self.ws.merge()
+        self.assertEqual("0", code)
+
+    def test_a_core_file_that_no_report_lists_fails(self):
+        self.ws.add_core_file("Extra.cs")
+        self.ws.good_parts()
+        with self.assertRaises(SystemExit):
+            self.ws.merge()
+
+    def test_build_output_under_core_is_not_expected_in_the_report(self):
+        self.ws.add_core_file("obj/Release/net10.0/Generated.cs")
+        self.ws.add_core_file("bin/Release/Other.cs")
+        self.ws.good_parts()
+        _, code = self.ws.merge()
+        self.assertEqual("0", code)
+
+    def test_two_core_files_with_a_listed_name_are_refused_by_merge(self):
+        # **/Checker.cs would match both, so the owner of Sub/Checker.cs would be unclear.
+        self.ws.add_core_file("Sub/Checker.cs")
+        self.ws.good_parts()
+        with self.assertRaises(SystemExit):
+            self.ws.merge()
+
+    def test_a_part_name_file_that_names_another_part_fails(self):
+        self.ws.good_parts()
+        with open(os.path.join(self.ws.part_dir("words"), "part-name.txt"), "w") as f:
+            f.write("checker\n")
+        with self.assertRaises(SystemExit):
+            self.ws.merge()
+
+    def test_a_missing_safe_mode_count_fails(self):
+        self.ws.good_parts()
+        os.remove(os.path.join(self.ws.part_dir("rest"), "safe-mode-count.txt"))
+        with self.assertRaises(SystemExit):
+            self.ws.merge()
+
+    def test_a_safe_mode_count_that_is_not_a_number_fails(self):
+        self.ws.good_parts()
+        with open(os.path.join(self.ws.part_dir("rest"), "safe-mode-count.txt"), "w") as f:
+            f.write("missing\n")
+        with self.assertRaises(SystemExit):
+            self.ws.merge()
+
+    def test_a_report_file_outside_the_project_folder_fails(self):
+        rep = report({"Checker.cs": mutants("Killed")})
+        rep["files"]["/elsewhere/Checker.cs"] = rep["files"].pop(f"{ROOT}/Checker.cs")
+        self.ws.part("checker", rep)
+        self.ws.part("words", report({"Advice.cs": mutants("Killed"), "FixGuides.cs": mutants("Killed")}))
+        self.ws.part("rest", report({"Hostname.cs": mutants("Killed"), "Models.cs": []}))
+        with self.assertRaises(SystemExit):
+            self.ws.merge()
+
+    def test_an_unreadable_report_fails(self):
+        self.ws.good_parts()
+        with open(os.path.join(self.ws.part_dir("words"), "reports", "mutation-report.json"), "w") as f:
+            f.write("{not json")
+        with self.assertRaises(SystemExit):
+            self.ws.merge()
+
+
+class CheckRefusalTests(unittest.TestCase):
+    def setUp(self):
+        self.ws = Workspace()
+
+    def tearDown(self):
+        self.ws.tmp.cleanup()
+
+    def test_two_core_files_with_a_listed_name_are_refused_by_check(self):
+        self.ws.add_core_file("Sub/Checker.cs")
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            ms.check(self.ws.manifest, self.ws.core)
+
+    def test_a_failure_message_goes_to_stderr_so_it_never_becomes_a_mutate_pattern(self):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err), self.assertRaises(SystemExit):
+            ms.mutate_patterns(self.ws.manifest, "nope")
+        self.assertEqual("", out.getvalue())
+        self.assertIn("nope", err.getvalue())
 
 
 if __name__ == "__main__":
