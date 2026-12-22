@@ -1,6 +1,6 @@
 # Rampart changelog
 
-## 1.9.6 (December 2026, not yet released)
+## 1.9.6 (December 22, 2026)
 
 A maintenance release. Rampart checks websites exactly as in 1.9.5: it requests the same addresses, and the wording of the two permission boxes is the same. The only change a website sees is the version number in the User-Agent, which now reads 1.9.6.
 
