@@ -3,7 +3,7 @@
 # Role: Splits the Stryker.NET mutation run into parts that run side by side, and merges their reports back into one, so .github/workflows/mutation.yml finishes well under its time limit (S17: one full run took about 47 of its 55 minutes). The parts are listed in tools/mutation-shards.json: named parts own the files they list, and the one "rest" part owns every other file in src/SiteCheck.Core.
 # Called by: .github/workflows/mutation.yml ("check" in the plan job, "patterns" in each part, "merge" in the score job); tests in tools/test_mutation_shards.py.
 # Calls: Python standard library only.
-# Invariants: Never passes quietly. A missing part, a part with no report, a part that hit Stryker.NET Safe Mode, or a file that its owning part did not report is a failure with a plain message. Each file in the merged report comes only from the part that owns it, so no mutant is counted twice and none is lost. The score floor itself is checked by tools/mutation-score.py on the merged report.
+# Invariants: Never passes quietly. A missing part, a part with no report, a part that hit Stryker.NET Safe Mode, a Core file that its owning part did not report, an owned file whose mutants the mutate filter removed, or two Core files with a listed name is a failure with a plain message on stderr. Each file in the merged report comes only from the part that owns it, so no mutant is counted twice and none is lost. The score floor itself is checked by tools/mutation-score.py on the merged report.
 # Map: docs/CODEMAP.md
 """Split and merge the Stryker.NET mutation run.
 
@@ -26,9 +26,45 @@ FILE = re.compile(r"^[A-Za-z0-9_.-]+\.cs$")
 
 
 def fail(message):
-    print(f"::error::{message}")
-    print(f"FAILED: {message}")
+    # stderr, so a failure text can never be read as --mutate patterns or as the part list.
+    print(f"::error::{message}", file=sys.stderr)
+    print(f"FAILED: {message}", file=sys.stderr)
     sys.exit(1)
+
+
+def core_files(core_dir):
+    """Every .cs file under core_dir, as a path relative to it with / separators. Build output (bin, obj) is skipped."""
+    if not os.path.isdir(core_dir):
+        fail(f"The Core folder {core_dir} does not exist, so the parts cannot be checked against it.")
+    found = []
+    for dirpath, dirnames, filenames in os.walk(core_dir):
+        dirnames[:] = sorted(d for d in dirnames if d.lower() not in ("bin", "obj"))
+        for name in sorted(filenames):
+            if name.endswith(".cs"):
+                rel = os.path.relpath(os.path.join(dirpath, name), core_dir).replace(os.sep, "/")
+                found.append(rel)
+    if not found:
+        fail(f"{core_dir} has no .cs files, so a mutation run there would test nothing.")
+    return found
+
+
+def basename(rel):
+    return rel.rsplit("/", 1)[-1]
+
+
+def check_core(listed, core_dir):
+    """Each listed name must match exactly one file under core_dir, because its pattern **/NAME matches every folder."""
+    files = core_files(core_dir)
+    for name, owner in listed.items():
+        matches = [rel for rel in files if basename(rel) == name]
+        if not matches:
+            fail(f"The part '{owner}' lists {name}, but {core_dir} has no such file. A renamed or deleted file must be updated in the part list.")
+        if len(matches) > 1:
+            fail(
+                f"The part '{owner}' lists {name}, but {core_dir} has {len(matches)} files with that name ({', '.join(matches)}). "
+                f"Its pattern **/{name} would take all of them, so give the files different names."
+            )
+    return files
 
 
 def load_manifest(manifest_path):
@@ -69,9 +105,7 @@ def load_manifest(manifest_path):
 
 def check(manifest_path, core_dir):
     names, listed, _ = load_manifest(manifest_path)
-    for f, owner in listed.items():
-        if not os.path.isfile(os.path.join(core_dir, f)):
-            fail(f"The part '{owner}' lists {f}, but {core_dir} has no such file. A renamed or deleted file must be updated in the part list.")
+    check_core(listed, core_dir)
     print(json.dumps(names))
     return names
 
@@ -95,7 +129,10 @@ def read_text(path, what):
 
 def merge(manifest_path, core_dir, parts_dir, out_dir):
     names, listed, rest = load_manifest(manifest_path)
-    owner_of = lambda rel: listed.get(rel, rest)  # noqa: E731
+    # A listed name owns the file with that name in any folder, as its **/NAME pattern does; check_core makes sure
+    # there is exactly one such file, so ownership is never ambiguous.
+    files_in_core = check_core(listed, core_dir)
+    owner_of = lambda rel: listed.get(basename(rel), rest)  # noqa: E731
 
     reports, codes = {}, {}
     for name in names:
@@ -143,9 +180,19 @@ def merge(manifest_path, core_dir, parts_dir, out_dir):
                     fail(f"The report of part '{name}' has no mutant list for {rel}.")
                 merged_files[rel] = (key, data)
 
-    for rel, owner in listed.items():
+    # Stryker.NET 5.2.0 lists every project file in every report, and marks the mutants outside a part's --mutate
+    # patterns Ignored with the reason "Removed by mutate filter". In the part that owns the file that must never
+    # happen: it means the part's patterns did not match the file, so its mutants were never tested.
+    for rel, (_, data) in sorted(merged_files.items()):
+        filtered = [m for m in data["mutants"] if "mutate filter" in str(m.get("statusReason", "")).lower()]
+        if filtered:
+            fail(
+                f"Part '{owner_of(rel)}' owns {rel}, but its report says {len(filtered)} of its mutants were removed by the mutate filter, "
+                "so the part's --mutate patterns did not match the file and those mutants were never tested. Check tools/mutation-shards.json."
+            )
+    for rel in files_in_core:
         if rel not in merged_files:
-            fail(f"Part '{owner}' owns {rel} but its report does not list it, so its mutants were never tested.")
+            fail(f"{rel} is in {core_dir} but part '{owner_of(rel)}' did not report it, so its mutants were never tested.")
     for rel, first in seen_anywhere.items():
         if rel not in merged_files:
             fail(f"{rel} belongs to part '{owner_of(rel)}', but only part '{first}' reported it. Part '{owner_of(rel)}' left it out, so its mutants were never tested.")

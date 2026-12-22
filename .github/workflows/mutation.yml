@@ -109,8 +109,13 @@ jobs:
           set +e
           mkdir -p "$PART_OUT"
           echo "$PART" > "$PART_OUT/part-name.txt"
-          mapfile -t patterns < <(python3 -I ../../tools/mutation-shards.py patterns ../../tools/mutation-shards.json "$PART")
-          if [ "${#patterns[@]}" -eq 0 ]; then
+          # Only stdout becomes patterns; the script writes any failure to stderr and exits nonzero, which stops here.
+          if ! list=$(python3 -I ../../tools/mutation-shards.py patterns ../../tools/mutation-shards.json "$PART"); then
+            echo "::error::Could not get the mutate patterns for part $PART from tools/mutation-shards.json. See the message above."
+            exit 1
+          fi
+          mapfile -t patterns <<< "$list"
+          if [ -z "$list" ] || [ "${#patterns[@]}" -eq 0 ]; then
             echo "::error::The part list gave no mutate patterns for part $PART."
             exit 1
           fi

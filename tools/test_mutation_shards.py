@@ -162,7 +162,7 @@ class MergeTests(unittest.TestCase):
 
     def test_a_missing_part_fails(self):
         self.ws.part("checker", report({"Checker.cs": mutants("Killed")}))
-        self.ws.part("rest", report({"Hostname.cs": mutants("Killed")}))
+        self.ws.part("rest", report({"Hostname.cs": mutants("Killed"), "Models.cs": []}))
         with self.assertRaises(SystemExit):
             self.ws.merge()
 
@@ -175,7 +175,7 @@ class MergeTests(unittest.TestCase):
     def test_a_part_that_left_out_a_file_it_owns_fails(self):
         self.ws.part("checker", report({"Checker.cs": mutants("Killed")}))
         self.ws.part("words", report({"Advice.cs": mutants("Killed")}))  # FixGuides.cs missing
-        self.ws.part("rest", report({"Hostname.cs": mutants("Killed")}))
+        self.ws.part("rest", report({"Hostname.cs": mutants("Killed"), "Models.cs": []}))
         with self.assertRaises(SystemExit):
             self.ws.merge()
 
@@ -190,14 +190,14 @@ class MergeTests(unittest.TestCase):
     def test_safe_mode_in_any_part_fails(self):
         self.ws.part("checker", report({"Checker.cs": mutants("Killed")}), safe_mode="1")
         self.ws.part("words", report({"Advice.cs": mutants("Killed"), "FixGuides.cs": mutants("Killed")}))
-        self.ws.part("rest", report({"Hostname.cs": mutants("Killed")}))
+        self.ws.part("rest", report({"Hostname.cs": mutants("Killed"), "Models.cs": []}))
         with self.assertRaises(SystemExit):
             self.ws.merge()
 
     def test_a_part_that_stopped_with_an_error_gives_a_nonzero_exit_code(self):
         self.ws.part("checker", report({"Checker.cs": mutants("Killed")}), exit_code="1")
         self.ws.part("words", report({"Advice.cs": mutants("Killed"), "FixGuides.cs": mutants("Killed")}))
-        self.ws.part("rest", report({"Hostname.cs": mutants("Killed")}))
+        self.ws.part("rest", report({"Hostname.cs": mutants("Killed"), "Models.cs": []}))
         _, code = self.ws.merge()
         self.assertNotEqual("0", code)
         self.assertIn("checker", code)
