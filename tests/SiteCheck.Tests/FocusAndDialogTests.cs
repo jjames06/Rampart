@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/FocusAndDialogTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Locks keyboard focus around a check (WCAG 2.4.3 focus order, 2.4.7 focus visible): focus moves to Stop this check when a check starts and to the next step when it ends; the missing-box message is shown and announced once; the About, Lawful use and Licence text windows close on Escape and give focus back to the button that opened them.
 // Called by: dotnet test.
 // Calls: ConsentFlow. Reads the three shell code-behind files as text.

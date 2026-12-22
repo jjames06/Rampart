@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.App/ScrollBarNames.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Names the arrow and page buttons inside every WPF scroll bar ("Line up", "Page down", "Column left" and so on, the names Windows gives its own scroll bar buttons in the Microsoft Active Accessibility scroll bar reference), so a screen reader does not meet them as just "button, unavailable".
 // Called by: MainWindow (a class handler for every RepeatButton as it loads, and a walk of each window once its content is drawn: the main window and the text windows).
 // Calls: WPF only.

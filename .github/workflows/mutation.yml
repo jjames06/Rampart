@@ -1,5 +1,5 @@
 # CODEMAP FILE: .github/workflows/mutation.yml
-# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.5
+# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.6
 # Role: Mutation tests. Stryker.NET plants small bugs (mutants) in SiteCheck.Core, runs tests/SiteCheck.Tests against each one and reports which ones no test catches. The job fails when the score falls under the floor in tests/SiteCheck.Tests/stryker-config.json, when Stryker errors, or when the report is missing.
 # Called by: GitHub Actions: by hand, weekly, and on ready (not draft) pull requests to main that change Core, the unit tests or the mutation setup.
 # Calls: actions/checkout, actions/setup-dotnet, dotnet tool restore (dotnet-tools.json pins dotnet-stryker), dotnet tool run dotnet-stryker, tools/mutation-score.py, actions/upload-artifact (the HTML, JSON and Markdown reports).
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      # A new random test order on every run (RandomTestOrder.cs). Until 1.9.5 this job pinned one seed, which hid an
+      # A new random test order on every run (RandomTestOrder.cs). Until 1.9.6 this job pinned one seed, which hid an
       # order dependency in the advisory tests (mutants 695 and 701 survived only because of which test ran first).
       # The seed is written to the job summary, so any run can be repeated with RAMPART_TEST_SEED set to it.
       - name: Pick and record the test order seed

@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.Core/DnsTxt.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: SPF, DMARC, MX, NS, CAA, DNSSEC DS/DNSKEY via DnsClient (UDP/TCP 53 to public resolvers). Each Ask method says whether the lookup completed, so a timeout or SERVFAIL is never reported as "no record".
 // Called by: Checker parallel with HTTPS.
 // Calls: DnsClient NuGet (Apache-2.0).

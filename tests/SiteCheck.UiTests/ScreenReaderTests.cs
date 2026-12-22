@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.UiTests/ScreenReaderTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: What a screen reader gets from the real Rampart.exe: names on the hostname box and the status line, the live-region settings on the status line and the permission note, and the UI Automation LiveRegionChanged events the app raises when a press ends.
 // Called by: dotnet test (ui-tests.yml).
 // Calls: RampartApp, FlaUI UIA3 events.

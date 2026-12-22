@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.UiTests/ContrastThemeUiTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Looks at what the real Rampart.exe draws on screen, in the normal theme and with a Windows contrast theme on, and checks every control at start still shows: a check box or radio button's box or circle stands out from what is around it by at least 3:1 (WCAG 1.4.11, label text not counted); for the hostname box and buttons, some text or border stands out from the control's own background by at least 3:1.
 // Called by: dotnet test (ui-tests.yml).
 // Calls: RampartApp, Pixels, HighContrast.

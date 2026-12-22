@@ -1,4 +1,4 @@
-# Honest assessment of Rampart 1.9.5
+# Honest assessment of Rampart 1.9.6
 
 This is a product judgment, not marketing. Jesse asked for a final pass that says what the program actually is.
 
@@ -48,4 +48,4 @@ Docs: this file, `what-is-checked.md`, `lawful-use.md`, `KNOWN-ISSUES.md`.
 
 Site: `/rampart` lists every check group in the same order as the handbook, including enterprise portals, without a wall of scanner jargon.
 
-Public pin: **1.9.5** (December 2026: the Windows app is easier to use with a screen reader and the keyboard, version numbers are read reliably on a busy computer, and a DNS lookup that does not finish is reported as incomplete, not as a missing record).
+Public pin: **1.9.6** (December 2026: a maintenance release that updates the Avalonia user interface library, corrects the 1.9.5 note about high contrast on Linux and splits the mutation tests so they finish in time; Rampart checks websites exactly as 1.9.5 did).

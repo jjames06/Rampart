@@ -1,5 +1,5 @@
 // CODEMAP FILE: src/SiteCheck.Core/TestNetwork.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: The one place tests swap the network for fakes: the HTTP handler, the A and AAAA lookup, the DNS record client and the proxy answer. Lets tests prove the 8 s time limit, the User-Agent, every body cap and the DNS name check without a real connection.
 // Called by: Checker (Handler, NewClient, ResolveAsync, ReadCertificateAsync, ProxySetForAsync) and DnsTxt. Set only by tests/SiteCheck.Tests (internal, InternalsVisibleTo).
 // Calls: nothing.

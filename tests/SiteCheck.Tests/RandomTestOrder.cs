@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/RandomTestOrder.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Runs the test collections in a random order, and the tests within each class in a random order, on every run, so a test that only passes after another test has run fails instead of hiding. Classes that share one collection (the four in the "avalonia" collection) keep xUnit's fixed class order; only the tests inside each class are shuffled. The seed is printed (xunit.runner.json turns on diagnostic messages); set RAMPART_TEST_SEED to that number to repeat the same order.
 // Called by: xUnit, through the TestCaseOrderer and TestCollectionOrderer assembly attributes that SiteCheck.Tests.csproj and SiteCheck.App.Tests.csproj add (the Windows app tests link this file).
 // Calls: nothing outside xUnit.

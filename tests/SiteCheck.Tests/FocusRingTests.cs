@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/FocusRingTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Locks one app-wide keyboard focus indicator (WCAG 2.2 SC 2.4.7 Focus Visible, 1.4.11 Non-text Contrast, 2.4.13 Focus Appearance): a 2 px #F8FAFC outline drawn 2 px outside the whole control, shown for keyboard focus only, used by every focusable style in the Windows app and set app-wide in the Avalonia app.
 // Called by: dotnet test.
 // Calls: nothing outside the test project. Reads src/SiteCheck.App/App.xaml, MainWindow.xaml.cs and src/SiteCheck.Desktop/App.axaml, MainWindow.axaml.cs as text.

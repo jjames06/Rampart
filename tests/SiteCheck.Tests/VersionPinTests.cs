@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/VersionPinTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Locks the public version so every place it lives says the same number: the User-Agent, the three app projects, both Windows manifests, the iOS Info.plist, README and the newest CHANGELOG heading.
 // Called by: dotnet test.
 // Calls: Checker.UserAgent, and reads repository files (no network).

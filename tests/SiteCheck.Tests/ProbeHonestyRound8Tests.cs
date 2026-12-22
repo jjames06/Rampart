@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/ProbeHonestyRound8Tests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Locks the review round 8 honesty fixes: change-password and the RFC files say what each status means (refused, redirect, RFC rules), every sign-in and admin path is listed even when some answered, an admin page that answered is not called a login wall, phpinfo and server status pages are caught, and Copy button names stay unique when cards share a title.
 // Called by: dotnet test.
 // Calls: Checker public-file findings, FixGuides.Ensure, LoginSurface, ExposedSurface, FindingGuide, PathAnswer.

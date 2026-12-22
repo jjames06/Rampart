@@ -1,6 +1,6 @@
 <!--
   CODEMAP FILE: src/SiteCheck.Desktop/SiteCheck.Desktop.csproj
-  Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+  Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
   Role: Avalonia desktop csproj. Publishes linux-x64, osx-x64, osx-arm64 zips via tools/publish.ps1.
   Called by: publish.ps1.
   Calls: SiteCheck.Core.
@@ -16,10 +16,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.9.5</Version>
-    <InformationalVersion>1.9.5</InformationalVersion>
-    <AssemblyVersion>1.9.5.0</AssemblyVersion>
-    <FileVersion>1.9.5.0</FileVersion>
+    <Version>1.9.6</Version>
+    <InformationalVersion>1.9.6</InformationalVersion>
+    <AssemblyVersion>1.9.6.0</AssemblyVersion>
+    <FileVersion>1.9.6.0</FileVersion>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <Product>Rampart</Product>
     <Authors>Jesse Mosier-Bowers</Authors>
@@ -31,10 +31,10 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\SiteCheck.Core\SiteCheck.Core.csproj" />
-    <PackageReference Include="Avalonia" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
     <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE" />
     <EmbeddedResource Include="..\..\docs\lawful-use.md" LogicalName="LAWFUL-USE.md" />

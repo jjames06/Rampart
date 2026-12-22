@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.App.Tests/AccessibleStructureTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: What UI Automation gets from the Windows app's results and scope choices, read through each element's automation peer as a screen reader sees it (P17): the findings list is hidden until a report arrives and is then a List named Findings; the window, section and card titles are headings; each card's Details, When to do this and How to fix this expanders and their header toggles are named after the card; the Scope choices are one Group named Scope with short choice names and the paragraph as help text, and one Tab stop.
 // Called by: dotnet test (Windows only, ci.yml).
 // Calls: SiteCheck.App.MainWindow (ShowReport and the real XAML templates), WPF automation peers.

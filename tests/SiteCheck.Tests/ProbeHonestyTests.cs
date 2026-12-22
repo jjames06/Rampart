@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/ProbeHonestyTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Locks the rule that a path is only called absent when it answered a definite 404 or 410 (or was refused with 401 or 403). No answer, 429, 5xx and other statuses are Incomplete.
 // Called by: dotnet test.
 // Calls: PathAnswer, LoginSurface, ExposedSurface, PeopleSoftSurface, Checker public-file findings.

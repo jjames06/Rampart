@@ -4,7 +4,7 @@
 
 That box is **Microsoft Defender SmartScreen**, not a malware detection.
 
-A scan of the public `Rampart.exe` with Windows Defender (`MpCmdRun -Scan -ScanType 3`) reports **no threats**. SmartScreen still blocks **first run of an unrecognized publisher**. Rampart 1.9.3 and 1.9.2 were shipped **without an Authenticode signature**, 1.9.4 was too, and 1.9.5 is built the same way (`Get-AuthenticodeSignature` status `NotSigned`). Windows then has no trusted publisher to attach reputation to.
+A scan of the public `Rampart.exe` with Windows Defender (`MpCmdRun -Scan -ScanType 3`) reports **no threats**. SmartScreen still blocks **first run of an unrecognized publisher**. Rampart 1.9.3 and 1.9.2 were shipped **without an Authenticode signature**, 1.9.4 was too, and 1.9.6 is built the same way (`Get-AuthenticodeSignature` status `NotSigned`). Windows then has no trusted publisher to attach reputation to.
 
 Choosing **More info**, then **Run anyway**, is the correct path for a copy from this repository or from https://www.operationlockedin.com/rampart until a signed build is released.
 
@@ -12,7 +12,7 @@ A self-signed certificate does **not** fix SmartScreen. The certificate has to c
 
 Signing does **not** instantly silence SmartScreen on a brand-new hash. Microsoft now treats OV, EV, and Artifact Signing the same: the publisher name appears, then reputation builds from clean downloads. An unsigned file never gets that publisher name.
 
-## Windows (WPF `Rampart.exe`, version 1.9.5)
+## Windows (WPF `Rampart.exe`, version 1.9.6)
 
 A signed build ships as a new version number. A file on a published release is never replaced (company release rule), so a signature-only build still gets its own version, changelog entry and website update.
 
@@ -68,7 +68,7 @@ RAMPART_SIGN_PFX_PASSWORD=...
 
 Do not put the PFX in git. `RAMPART_REQUIRE_SIGN=1` makes a missing certificate fail the publish.
 
-## macOS (Avalonia testing zips, version 1.9.5)
+## macOS (Avalonia testing zips, version 1.9.6)
 
 Gatekeeper is the macOS equivalent. It fires because the testing zip has **no Developer ID** and is **not notarized**.
 
@@ -84,13 +84,13 @@ Until that is done, `docs/TESTING.txt` in each zip tells the tester to open from
 
 This Windows PC cannot codesign or notarize a Mac binary.
 
-## Linux (Avalonia testing zip, version 1.9.5)
+## Linux (Avalonia testing zip, version 1.9.6)
 
 There is no SmartScreen. The usual first-run friction is the execute bit and, on some desktops, “untrusted download”. `chmod +x Rampart` then `./Rampart`. Checksums are `SHA256SUMS.txt` on the GitHub release.
 
-## iPhone and Android (MAUI, version 1.9.5)
+## iPhone and Android (MAUI, version 1.9.6)
 
-Store review is the gate, not SmartScreen. Play Protect can still nag an sideloaded APK. Ship through App Store and Google Play with the upload keys in [stores/SUBMIT.md](stores/SUBMIT.md). Application version stays **1.9.5**.
+Store review is the gate, not SmartScreen. Play Protect can still nag an sideloaded APK. Ship through App Store and Google Play with the upload keys in [stores/SUBMIT.md](stores/SUBMIT.md). Application version stays **1.9.6**.
 
 ## After a signed Windows build exists
 

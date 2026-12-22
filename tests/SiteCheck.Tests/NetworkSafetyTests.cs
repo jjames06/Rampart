@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/NetworkSafetyTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Proves the network safety limits without a real connection (P24): a whole check runs against a fake site through TestNetwork, and the tests read what Rampart really sent and read: the 8 second limit on every HTTP client, the exact User-Agent and GET or HEAD only on every request, how many bytes of each body were read (256, 64, 16, 8 and 4 KiB caps), the DNS client's settings, and that no DNS query is sent for a name that fails Hostname.IsSafeDnsName.
 // Called by: dotnet test.
 // Calls: Checker.RunAsync, Checker.NewClient, Checker.PinnedHandler, DnsTxt, TestNetwork, DnsClient record types.
@@ -68,7 +68,7 @@ public class FakeResponse : DispatchProxy
 public class NetworkSafetyTests
 {
     private const string Host = "example.com";
-    private const string UserAgent = "operation-locked-in-rampart/1.9.5";
+    private const string UserAgent = "operation-locked-in-rampart/1.9.6";
     private static readonly IPAddress PublicAddress = IPAddress.Parse("93.184.215.14");
 
     /// <summary>A body larger than every cap, that counts how many bytes Rampart took from it.</summary>

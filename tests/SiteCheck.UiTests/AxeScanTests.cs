@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.UiTests/AxeScanTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Scans the real Rampart.exe main window with Microsoft's Axe.Windows rules (the engine behind Accessibility Insights for Windows FastPass), in the normal theme and with a Windows contrast theme on. Fails on any error that is not in axe-known-problems.txt, and on any line in that file the scan no longer finds.
 // Called by: dotnet test (ui-tests.yml).
 // Calls: Axe.Windows (ScannerFactory), RampartApp, HighContrast.

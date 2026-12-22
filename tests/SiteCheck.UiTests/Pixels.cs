@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.UiTests/Pixels.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Reads what is really drawn on screen: WCAG contrast between drawn colours inside a control, and whether a focus ring is drawn just outside a control's edges.
 // Called by: KeyboardTests (focus visible), ContrastThemeUiTests (every control still shows).
 // Calls: FlaUI Capture (a screenshot of a screen rectangle).

@@ -1,5 +1,5 @@
 # CODEMAP FILE: .github/workflows/release-build.yml
-# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.5
+# Product: Rampart: read-only public-surface hostname checker, public pin 1.9.6
 # Role: Builds the release assets with tools/publish.ps1 on windows-latest, then runs a Windows launch smoke test of Rampart.exe. Uploads dist as an artifact.
 # Called by: GitHub Actions, manual run (workflow_dispatch) from the release tag (vX.Y.Z) of a numbered release. The guard step stops the build when it was started from a branch, from a tag that does not match the version in src/SiteCheck.App/SiteCheck.App.csproj exactly (ordinal, case-sensitive, plain ASCII vX.Y.Z with no hidden characters), or from a tag whose commit is not on main. Older refs (release/1.9.2, v1.9.3 and older branches) carry this workflow without the guard, so start runs only from the new release tag.
 # Calls: actions/checkout, actions/setup-dotnet, tools/publish.ps1, actions/upload-artifact.
@@ -35,7 +35,7 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           if ($env:REF_TYPE -ne 'tag') {
-            throw "Start this workflow from a release tag such as v1.9.5, not from the branch '$env:REF_NAME'. Nothing was built."
+            throw "Start this workflow from a release tag such as v1.9.6, not from the branch '$env:REF_NAME'. Nothing was built."
           }
           [xml]$project = Get-Content -Raw src/SiteCheck.App/SiteCheck.App.csproj
           $version = @($project.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]

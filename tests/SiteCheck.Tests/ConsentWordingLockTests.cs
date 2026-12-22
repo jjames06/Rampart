@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.Tests/ConsentWordingLockTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Locks the visible permission box wording in the Windows (WPF) and Avalonia layout files to the published 1.9.3 text, so a release that changes when the boxes are asked cannot quietly change what they say.
 // Called by: dotnet test.
 // Calls: Reads src/SiteCheck.App/MainWindow.xaml and src/SiteCheck.Desktop/MainWindow.axaml. MAUI binds LawfulUse, locked in ConsentFlowTests.

@@ -1,5 +1,5 @@
 // CODEMAP FILE: tests/SiteCheck.UiTests/KeyboardTests.cs
-// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.5
+// Product: Rampart (oli-site-check), read-only public-surface hostname checker, public pin 1.9.6
 // Role: Keyboard-only use of the real Rampart.exe: the window's accessible name, Tab and Shift+Tab order over every control, a visible focus ring on each stop, and Enter and Space on boxes, buttons and the footer links.
 // Called by: dotnet test (ui-tests.yml).
 // Calls: RampartApp (real exe, real key presses), Pixels (focus ring on screen).

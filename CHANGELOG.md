@@ -1,5 +1,16 @@
 # Rampart changelog
 
+## 1.9.6 (December 2026, not yet released)
+
+A maintenance release. Rampart checks websites exactly as in 1.9.5: it requests the same addresses, and the wording of the two permission boxes is the same. The only change a website sees is the version number in the User-Agent, which now reads 1.9.6.
+
+- A correction to our 1.9.5 notes. They said that, with high contrast on, the open Details, When to do this and How to fix this sections in the Linux and macOS testing copies use the contrast window colour. That is not true on Linux: the user interface library the testing copies are built on (Avalonia) does not tell the app when high contrast is on there, so the Linux copy always shows its normal colours. On a Mac the library does report it, but we have not yet tried it on a Mac. The Windows app, Rampart.exe, follows Windows contrast themes as before.
+- The Linux and macOS testing copies now use Avalonia 12.2.2 (was 12.2.1), a bug-fix update of the library they are built on. Rampart.exe for Windows does not use it.
+- Behind the scenes:
+  - Our mutation tests, which plant small bugs to check that the tests catch them, now run in four parts side by side and then add up one score, so they finish well within their time limit. They had started to run out of time. The score floor is the same.
+  - Our code scanning and test tools are updated to their latest bug-fix versions, including a security fix in the code scanning tool that runs on GitHub, not in Rampart.
+  - The screen reader tests now prove that their check for unexpected screen reader announcements really fails when one is raised.
+
 ## 1.9.5 (December 19, 2026)
 
 An accessibility and honesty release. The Windows app is easier to use with a screen reader and the keyboard, Rampart no longer drops an advertised version number when the computer is busy, and a DNS lookup that does not finish is no longer reported as a missing record. Rampart requests the same addresses from a website as in 1.9.4, and the wording of the two permission boxes is the same. The only change a website sees is the version number in the User-Agent, which now reads 1.9.5.

@@ -1,6 +1,6 @@
 // CODEMAP FILE: tests/nvda/test/rampart.nvda.test.js
 // Product: Rampart (oli-site-check), read-only public-surface hostname checker
-// Role: What the NVDA screen reader really says in the real Rampart.exe: the two permission boxes, Check this hostname, the scope choices (one group named Scope, arrow keys between them), that the empty results list is not offered before a check, the permission note after a press with a box missing (assertive, read through UI Automation), the status line after a private-name check that Rampart's private-address rule stops (polite, announced once and spoken once, CI only), and the Tab order.
+// Role: What the NVDA screen reader really says in the real Rampart.exe: the two permission boxes, Check this hostname, the scope choices (one group named Scope, arrow keys between them), that the empty results list is not offered before a check, the permission note after a press with a box missing (assertive, read through UI Automation), the status line after a private-name check that Rampart's private-address rule stops (polite, raised once and spoken once, no live announcement from any other control, then the permission note assertive after a second press with the boxes cleared; CI only), and the Tab order.
 // Called by: npm test in tests/nvda (.github/workflows/nvda.yml).
 // Calls: Guidepup NVDA (NVDA 2026.3.2 bundle), lib/speech.js, lib/rampart.js, known-problems.txt.
 // Invariants: Throwaway GitHub runners only, never a person's own PC. No test reaches the Internet: offline tests type nothing (an empty hostname is refused before any lookup), and the one check that starts uses a name the CI hosts file maps to private addresses only. Key words are matched, never whole sentences, punctuation or counts of words.
@@ -226,7 +226,7 @@ test("before any check, object navigation goes past the status line without meet
   listProbeRan = true;
 });
 
-test("after a private-name check that Rampart's private-address rule stops, the polite status line is announced once and spoken once, and a second press with both boxes cleared makes the note assertive",
+test("after a private-name check that Rampart's private-address rule stops, the polite status line is raised once and spoken once, nothing but the status line and the permission note raises a live announcement, and a second press with both boxes cleared makes the note assertive",
   { skip: onCi ? false : "Needs the CI hosts-file entry for a private test name." }, async () => {
   const host = process.env.RAMPART_UI_PRIVATE_HOST;
   assert.ok(host, "RAMPART_UI_PRIVATE_HOST is not set. nvda.yml must add the hosts-file entry and set it before the tests.");
