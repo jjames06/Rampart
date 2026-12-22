@@ -1,9 +1,9 @@
 # CODEMAP FILE: .github/workflows/mutation.yml
 # Product: Rampart: read-only public-surface hostname checker, public pin 1.9.6
-# Role: Mutation tests. Stryker.NET plants small bugs (mutants) in SiteCheck.Core, runs tests/SiteCheck.Tests against each one and reports which ones no test catches. The job fails when the score falls under the floor in tests/SiteCheck.Tests/stryker-config.json, when Stryker errors, or when the report is missing.
+# Role: Mutation tests. Stryker.NET plants small bugs (mutants) in SiteCheck.Core, runs tests/SiteCheck.Tests against each one and reports which ones no test catches. Since 1.9.6 the run is split into parts that run side by side (tools/mutation-shards.json); the score job merges their reports into one and checks the whole-project score. It fails when the score falls under the floor in tests/SiteCheck.Tests/stryker-config.json, when any part errors, hits Safe Mode or writes no report, or when a file is missing from the merged report.
 # Called by: GitHub Actions: by hand, weekly, and on ready (not draft) pull requests to main that change Core, the unit tests or the mutation setup.
-# Calls: actions/checkout, actions/setup-dotnet, dotnet tool restore (dotnet-tools.json pins dotnet-stryker), dotnet tool run dotnet-stryker, tools/mutation-score.py, actions/upload-artifact (the HTML, JSON and Markdown reports).
-# Invariants: Read-only token, not kept in the checkout. No network to customer hosts: the unit tests never leave the runner. Every pull request run is a full run, because a since (changed files only) score covers only the changed files and cannot be compared with the whole-project floor. Never raise the floor above a measured score.
+# Calls: actions/checkout, actions/setup-dotnet, dotnet tool restore (dotnet-tools.json pins dotnet-stryker), dotnet tool run dotnet-stryker, tools/mutation-shards.py (and its tests), tools/mutation-score.py, actions/upload-artifact and actions/download-artifact (each part's HTML, JSON and Markdown reports, and the merged JSON report).
+# Invariants: Read-only token, not kept in the checkout. No network to customer hosts: the unit tests never leave the runner. Every run mutates every file of Core, split across the parts, because a since (changed files only) score covers only the changed files and cannot be compared with the whole-project floor. Each part runs with --break-at 0, so only the merged score is held to the floor. Never raise the floor above a measured score, and never lower it.
 # Sisters: ci.yml (unit tests and builds), ui-tests.yml, codeql.yml, commit-policy.yml, release-build.yml.
 # Map: docs/CODEMAP.md
 name: Mutation tests
@@ -23,6 +23,9 @@ on:
       - 'dotnet-tools.json'
       - 'global.json'
       - 'tools/mutation-score.py'
+      - 'tools/mutation-shards.py'
+      - 'tools/mutation-shards.json'
+      - 'tools/test_mutation_shards.py'
       - '.github/workflows/mutation.yml'
 
 permissions:
@@ -33,15 +36,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  stryker:
-    name: Stryker.NET on SiteCheck.Core
+  plan:
+    name: Plan the mutation parts
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    steps:
+      # v7.0.1, resolved through the GitHub API to this commit. SHA pin, not a floating tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The split and merge script is tested before any part relies on it.
+      - name: Test the split and merge script
+        run: python3 -I -m unittest discover -v -s tools -p "test_*.py"
+      # Fails when the part list names a file Core no longer has, lists a file twice, or has no rest part.
+      - name: Check the part list
+        id: parts
+        run: |
+          parts=$(python3 -I tools/mutation-shards.py check tools/mutation-shards.json src/SiteCheck.Core)
+          echo "Mutation parts: $parts" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+
+  stryker:
+    name: Stryker.NET part ${{ matrix.part }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
       STRYKER_OUT: ${{ github.workspace }}/stryker-output
+      PART_OUT: ${{ github.workspace }}/mutation-part
+      PART: ${{ matrix.part }}
     steps:
       # v7.0.1, resolved through the GitHub API to this commit. SHA pin, not a floating tag.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,14 +83,14 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      # A new random test order on every run (RandomTestOrder.cs). Until 1.9.6 this job pinned one seed, which hid an
+      # A new random test order on every run (RandomTestOrder.cs). Until 1.9.5 this job pinned one seed, which hid an
       # order dependency in the advisory tests (mutants 695 and 701 survived only because of which test ran first).
-      # The seed is written to the job summary, so any run can be repeated with RAMPART_TEST_SEED set to it.
+      # Each part draws its own seed and writes it to its job summary, so any part can be repeated with RAMPART_TEST_SEED.
       - name: Pick and record the test order seed
         run: |
           seed=$(( (RANDOM << 15) | RANDOM ))
           echo "RAMPART_TEST_SEED=$seed" >> "$GITHUB_ENV"
-          echo "Test order seed: $seed (set RAMPART_TEST_SEED=$seed to repeat this order)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Part $PART test order seed: $seed (set RAMPART_TEST_SEED=$seed to repeat this order)" | tee -a "$GITHUB_STEP_SUMMARY"
       # dotnet-tools.json pins dotnet-stryker to one exact version from the stryker-mutator owner on nuget.org.
       - name: Restore the pinned Stryker.NET tool
         run: |
@@ -67,30 +99,94 @@ jobs:
             exit 1
           fi
           dotnet tool list --local
-      # The exit code is saved, not acted on here, so the next step can say plainly what went wrong.
-      # Under the job limit, so a hang stops here and the next step can still say why.
-      # 1.9.5: the fake-network tests reach about 600 more mutants, so a full run now takes 30 to 38 minutes
-      # (14 before); 55 leaves room for a slow runner.
-      - name: Run Stryker.NET
-        timeout-minutes: 55
+      # The exit code is saved, not acted on here, so the score job can say plainly what went wrong.
+      # --break-at 0: a part's own score means nothing on its own; the score job holds the merged score to the floor.
+      # A full single run took 39 to 50 minutes on December 21 (S17); each part is meant to take well under 20.
+      - name: Run Stryker.NET on this part
+        timeout-minutes: 30
         working-directory: tests/SiteCheck.Tests
         run: |
           set +e
-          dotnet tool run dotnet-stryker --skip-version-check --output "$STRYKER_OUT"
-          code=$?
+          mkdir -p "$PART_OUT"
+          echo "$PART" > "$PART_OUT/part-name.txt"
+          mapfile -t patterns < <(python3 -I ../../tools/mutation-shards.py patterns ../../tools/mutation-shards.json "$PART")
+          if [ "${#patterns[@]}" -eq 0 ]; then
+            echo "::error::The part list gave no mutate patterns for part $PART."
+            exit 1
+          fi
+          args=()
+          for p in "${patterns[@]}"; do args+=(--mutate "$p"); echo "Mutate pattern: $p"; done
+          start=$(date +%s)
+          dotnet tool run dotnet-stryker --skip-version-check --break-at 0 "${args[@]}" --output "$STRYKER_OUT" 2>&1 | tee "$PART_OUT/stryker.log"
+          code=${PIPESTATUS[0]}
+          end=$(date +%s)
           echo "Stryker.NET exit code: $code"
-          echo "$code" > "$RUNNER_TEMP/stryker-exit-code"
+          echo "$code" > "$PART_OUT/exit-code.txt"
+          echo "Part $PART: Stryker.NET ran for $(( (end - start) / 60 )) min $(( (end - start) % 60 )) s, exit code $code" | tee -a "$GITHUB_STEP_SUMMARY"
           exit 0
-      - name: Check the mutation score floor
+      # Safe Mode (lessons, December 16): after a compile error Stryker.NET can mark every mutant in a whole method
+      # as a compile error, so they are never tested and the score quietly covers less. Counted here, failed on below
+      # and again in the score job.
+      - name: Count Safe Mode and compile errors
         if: ${{ !cancelled() }}
         run: |
-          code=$(cat "$RUNNER_TEMP/stryker-exit-code" 2>/dev/null || echo "missing (the Stryker step did not finish)")
-          python3 -I tools/mutation-score.py "$STRYKER_OUT/reports/mutation-report.json" tests/SiteCheck.Tests/stryker-config.json "$code" "$GITHUB_STEP_SUMMARY"
-      - name: Upload the mutation report
+          mkdir -p "$PART_OUT"
+          log="$PART_OUT/stryker.log"
+          if [ -f "$log" ]; then
+            safe=$(grep -c "Safe Mode!" "$log" || true)
+            grep -E "Safe Mode!|resulted in a compile error|mutants got status CompileError" "$log" || true
+          else
+            safe=missing
+          fi
+          echo "$safe" > "$PART_OUT/safe-mode-count.txt"
+          echo "Part $PART: Safe Mode used $safe time(s)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -d "$STRYKER_OUT/reports" ]; then cp -r "$STRYKER_OUT/reports" "$PART_OUT/reports"; fi
+      - name: Upload this part's results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-part-${{ matrix.part }}
+          path: ${{ env.PART_OUT }}
+          retention-days: 30
+          if-no-files-found: error
+      - name: Stop on Safe Mode
+        if: ${{ !cancelled() }}
+        run: |
+          safe=$(cat "$PART_OUT/safe-mode-count.txt")
+          if [ "$safe" != "0" ]; then
+            echo "::error::Stryker.NET used Safe Mode ($safe) in part $PART, so some mutants were never tested. Read 'Safe Mode!' in the Stryker step log."
+            exit 1
+          fi
+
+  score:
+    name: Mutation score (all parts)
+    needs: [plan, stryker]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # v7.0.1, resolved through the GitHub API to this commit. SHA pin, not a floating tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # v8.0.2, resolved through the GitHub API to this commit. SHA pin, not a floating tag.
+      - name: Download every part's results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutation-part-*
+          path: ${{ runner.temp }}/parts
+      # Fails on a missing part, a part with no report, Safe Mode, or a file its part did not report.
+      - name: Merge the part reports
+        run: python3 -I tools/mutation-shards.py merge tools/mutation-shards.json src/SiteCheck.Core "$RUNNER_TEMP/parts" "$RUNNER_TEMP/merged"
+      - name: Check the mutation score floor
+        run: |
+          code=$(cat "$RUNNER_TEMP/merged/exit-code.txt")
+          python3 -I tools/mutation-score.py "$RUNNER_TEMP/merged/mutation-report.json" tests/SiteCheck.Tests/stryker-config.json "$code" "$GITHUB_STEP_SUMMARY"
+      - name: Upload the merged mutation report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-report
-          path: ${{ env.STRYKER_OUT }}/reports
+          path: ${{ runner.temp }}/merged
           retention-days: 30
           if-no-files-found: error
